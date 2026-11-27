@@ -1,0 +1,887 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agents from Zero · Trace to Verdict</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html">Trace <span>→</span> Verdict</a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 1 · Foundations · Chapter 01</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 1 · Foundations</b> · Chapter 01 · Level L1 · Newbie</p>
+    <h1>Agents from zero: what you're evaluating</h1>
+    <p class="lede">You can't evaluate something you can't take apart. This chapter builds an agent up from its smallest piece, a model predicting one token, to a loop that calls tools and changes things in the world. At every step it asks the question the rest of the guide answers: where can this go wrong, and how would you notice?</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L1</b> Newbie</li>
+      <li><b>55 min</b> reading</li>
+      <li>Builds on: <b>basic programming</b></li>
+      <li>Has: <b>2 interactives · 8-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="here"><span>Part 1</span>Foundations</li>
+      <li><span>Part 2</span>Graders</li>
+      <li><span>Part 3</span>Lifecycle</li>
+      <li><span>Part 4</span>Rigour</li>
+      <li><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stages in this chapter: all twelve, at a glance</p>
+    <ol class="lifemap" aria-label="Lifecycle stages covered in this chapter: all twelve">
+      <li class="on"><span>01</span>Invocation</li>
+      <li class="on"><span>02</span>Understanding</li>
+      <li class="on"><span>03</span>Planning</li>
+      <li class="on"><span>04</span>Tool choice</li>
+      <li class="on"><span>05</span>Arguments</li>
+      <li class="on"><span>06</span>Execution</li>
+      <li class="on"><span>07</span>Observation</li>
+      <li class="on"><span>08</span>Context</li>
+      <li class="on"><span>09</span>Reflection</li>
+      <li class="on"><span>10</span>Stopping</li>
+      <li class="on"><span>11</span>Final answer</li>
+      <li class="on"><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers on paper and tag each one <em>sure</em> or <em>guess</em>. Don't read on until you're done; you'll check them as you go.</p>
+    <ol>
+      <li>You send a model the same question twice with identical settings. Will you always get the same answer? Why or why not?</li>
+      <li>A support agent tells a customer “Your refund has been issued.” List every way that sentence could be false even though the agent said it.</li>
+      <li>An agent has to make 10 decisions in a row, and each one is right 95% of the time. Roughly how often is the whole run right?</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>An <strong>AI agent</strong> is a program that uses a language model to decide what to do next, does it through <em>tools</em> (functions that read or change things), looks at the result, and repeats until the task is done. That's the whole definition. Everything else in this chapter fills in its parts.</p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>An agent is not one thing that works or doesn't. It is a chain of parts and decisions, and each one can fail on its own.</strong> The model can misunderstand the request, the plan can skip a step, the wrong tool can be called with the wrong inputs, the tool itself can fail, the agent can stop too early, and the final message can claim something that never happened. Evaluating an agent means checking each of these links, not just reading the last message.</p>
+  </div>
+  <p>To make this concrete, one example runs through the whole guide.</p>
+
+  <div class="box note">
+    <span class="box-label">Running example · OrderDesk</span>
+    <p><strong>OrderDesk</strong> is a customer-support agent for an online electronics store. It can call four tools:</p>
+    <ul>
+      <li><code>lookup_order(order_id)</code> returns the item, price, delivery date and status.</li>
+      <li><code>search_policy(query)</code> returns passages from the store's refund and returns policy.</li>
+      <li><code>issue_refund(order_id, amount, reason)</code> sends money back. <em>This one changes the world, and it can't be undone.</em></li>
+      <li><code>send_email(to, subject, body)</code> emails the customer.</li>
+    </ul>
+    <p>Its first task in this guide: <em>“My headphones arrived broken. Order A1042. Can I get a refund?”</em></p>
+  </div>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 290" role="img" aria-label="Anatomy of an agent. A user sends a request into the harness, which is your code. Inside the harness sit the model, the instructions, the tool definitions, the context and memory, and the loop with its stop rules. The harness calls tools in the environment and returns a final answer.">
+        <defs>
+          <marker id="f11-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-violet" x="10" y="115" width="112" height="56" rx="6"/>
+        <text class="t-b" x="66" y="139" text-anchor="middle">User</text>
+        <text class="t-xs t-muted" x="66" y="156" text-anchor="middle">or a trigger</text>
+        <line x1="122" y1="143" x2="148" y2="143" marker-end="url(#f11-ah)"/>
+
+        <rect class="n-group" x="152" y="34" width="420" height="228" rx="8"/>
+        <text class="t-caps t-muted" x="166" y="26">The harness: your code</text>
+
+        <rect class="n-sunken" x="168" y="50" width="130" height="44" rx="5"/>
+        <text class="t-sm t-b" x="233" y="69" text-anchor="middle">Instructions</text>
+        <text class="t-xs t-muted" x="233" y="85" text-anchor="middle">the system prompt</text>
+        <rect class="n-sunken" x="426" y="50" width="130" height="44" rx="5"/>
+        <text class="t-sm t-b" x="491" y="69" text-anchor="middle">Tool definitions</text>
+        <text class="t-xs t-muted" x="491" y="85" text-anchor="middle">what it may ask for</text>
+
+        <rect class="n-plain n-thick" x="282" y="114" width="160" height="62" rx="6"/>
+        <text class="t-b t-lg" x="362" y="140" text-anchor="middle">Model</text>
+        <text class="t-xs t-muted" x="362" y="158" text-anchor="middle">predicts the next token</text>
+
+        <rect class="n-sunken" x="168" y="198" width="130" height="44" rx="5"/>
+        <text class="t-sm t-b" x="233" y="217" text-anchor="middle">Context, memory</text>
+        <text class="t-xs t-muted" x="233" y="233" text-anchor="middle">what it can see</text>
+        <rect class="n-sunken" x="426" y="198" width="130" height="44" rx="5"/>
+        <text class="t-sm t-b" x="491" y="217" text-anchor="middle">Loop, stop rules</text>
+        <text class="t-xs t-muted" x="491" y="233" text-anchor="middle">when to go on or end</text>
+
+        <rect class="n-amber" x="600" y="60" width="112" height="70" rx="6"/>
+        <text class="t-b" x="656" y="86" text-anchor="middle">Environment</text>
+        <text class="t-xs t-muted" x="656" y="103" text-anchor="middle">orders DB, payments,</text>
+        <text class="t-xs t-muted" x="656" y="116" text-anchor="middle">policy docs, email</text>
+        <line x1="572" y1="95" x2="596" y2="95" marker-start="url(#f11-ah)" marker-end="url(#f11-ah)"/>
+
+        <rect class="n-accent" x="600" y="176" width="112" height="56" rx="6"/>
+        <text class="t-b" x="656" y="200" text-anchor="middle">Final answer</text>
+        <text class="t-xs t-muted" x="656" y="217" text-anchor="middle">a message back</text>
+        <line x1="572" y1="204" x2="596" y2="204" marker-end="url(#f11-ah)"/>
+        <text class="t-xs t-muted" x="362" y="282" text-anchor="middle">every box is a separate thing that can be wrong, and a separate thing you can test</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 1.1</b>Anatomy of an agent. The model sits in the middle, but it only ever produces text. The harness around it supplies instructions, tools, context and the loop, and it is the harness that talks to the environment.</figcaption>
+  </figure>
+
+  <h2 id="tokens" data-short="Tokens and prediction">The model: one token at a time</h2>
+  <p>At the centre is a <strong>large language model</strong> (LLM). Its job is narrow: given a piece of text, predict what comes next. It doesn't work on letters or whole words but on <strong>tokens</strong>, chunks of text that are often a word or part of one. “headphones” might be one token or two, depending on the model. Prices, limits and context sizes are all counted in tokens.</p>
+  <p>Generation is a loop inside the model provider. The model reads all the tokens so far, gives every possible next token a probability, one token is picked, it's appended, and the model runs again. A reply of 200 tokens is 200 trips around this loop.</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 200" role="img" aria-label="The generation loop. The tokens 'The refund was' go into the model, which outputs a probability for each candidate next token: approved 0.50, denied 0.23, processed 0.19, delayed 0.08. One token is sampled and appended to the input, and the model runs again.">
+        <defs>
+          <marker id="f12-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="f12-aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-accent" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="t-sm t-muted" x="20" y="30">tokens so far</text>
+        <rect x="20" y="42" width="44" height="30" rx="4"/><text x="42" y="62" text-anchor="middle">The</text>
+        <rect x="68" y="42" width="62" height="30" rx="4"/><text x="99" y="62" text-anchor="middle">refund</text>
+        <rect x="134" y="42" width="44" height="30" rx="4"/><text x="156" y="62" text-anchor="middle">was</text>
+        <rect class="n-ghost" x="182" y="42" width="80" height="30" rx="4"/><text class="t-accent" x="222" y="62" text-anchor="middle">approved</text>
+
+        <line x1="266" y1="57" x2="304" y2="57" marker-end="url(#f12-ah)"/>
+        <rect class="n-plain" x="308" y="32" width="118" height="50" rx="6"/>
+        <text class="t-b" x="367" y="54" text-anchor="middle">model</text>
+        <text class="t-xs t-muted" x="367" y="71" text-anchor="middle">fixed weights</text>
+        <line x1="426" y1="57" x2="454" y2="57" marker-end="url(#f12-ah)"/>
+
+        <text class="t-sm t-muted" x="466" y="30">probability of each next token</text>
+        <text class="t-mono" x="466" y="52">approved</text>
+        <rect class="fill-accent" x="540" y="40" width="110" height="16" rx="2"/>
+        <text class="t-sm" x="656" y="52">0.50</text>
+        <text class="t-mono" x="466" y="74">denied</text>
+        <rect class="fill-muted" x="540" y="62" width="51" height="16" rx="2"/>
+        <text class="t-sm" x="597" y="74">0.23</text>
+        <text class="t-mono" x="466" y="96">processed</text>
+        <rect class="fill-muted" x="540" y="84" width="42" height="16" rx="2"/>
+        <text class="t-sm" x="588" y="96">0.19</text>
+        <text class="t-mono" x="466" y="118">delayed</text>
+        <rect class="fill-muted" x="540" y="106" width="18" height="16" rx="2"/>
+        <text class="t-sm" x="564" y="118">0.08</text>
+
+        <line x1="595" y1="126" x2="595" y2="146" marker-end="url(#f12-ah)"/>
+        <rect class="n-accent" x="515" y="150" width="160" height="28" rx="5"/>
+        <text class="t-mono" x="595" y="168" text-anchor="middle">sample → approved</text>
+        <path class="e-accent" d="M515,164 H222 V78" marker-end="url(#f12-aha)"/>
+        <text class="t-sm t-accent" x="380" y="190" text-anchor="middle">append the token, run the model again</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 1.2</b>The generation loop. The bars are drawn to scale. This time the sample was “approved”. About one time in four it would have been “denied”, and the customer would read a completely different sentence from the same input.</figcaption>
+  </figure>
+
+  <div class="box primer">
+    <span class="box-label">Supporting concept · probability distribution</span>
+    <p>A <strong>probability distribution</strong> assigns each possible outcome a number between 0 and 1, and the numbers add up to 1. The four bars in Figure 1.2 are a (shortened) distribution: 0.50 + 0.23 + 0.19 + 0.08 = 1.00. <strong>Sampling</strong> means picking one outcome at random, so that each one comes up as often as its probability says. Over 100 samples you'd expect about 50 “approved” and about 23 “denied”, but any single sample could be either.</p>
+    <p>The model doesn't output probabilities directly. It outputs a raw score per token, called a <strong>logit</strong>. A function called <strong>softmax</strong> turns scores into probabilities: raise <em>e</em> to each score, then divide by the total so they sum to 1.</p>
+  </div>
+
+  <h3>Temperature: how random the pick is</h3>
+  <p><strong>Temperature</strong> (<em>T</em>) is a dial applied before softmax: every logit is divided by <em>T</em>.</p>
+  <div class="formula">p(token<sub>i</sub>) = e<sup>z<sub>i</sub> / T</sup> ÷ Σ<sub>j</sub> e<sup>z<sub>j</sub> / T</sup> &nbsp;&nbsp;&nbsp;where z = logit, T = temperature</div>
+  <p>A low temperature sharpens the distribution, so the top token wins almost every time. A high temperature flattens it, so unlikely tokens get picked more. At <em>T</em> → 0 the pick becomes “always take the top token”, which is called <strong>greedy decoding</strong>. Try it:</p>
+
+  <div class="widget" id="sampler">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Same input, different outputs</h4></div>
+    <p class="small muted">The input is “The refund was ___”. The logits are fixed: approved 2.0, denied 1.2, processed 1.0, delayed 0.2. Move the temperature, then run the same input 20 times.</p>
+    <div class="ctl">
+      <label for="temp">Temperature</label>
+      <input type="range" id="temp" min="0.1" max="2" step="0.1" value="1">
+      <output id="temp-out" for="temp">1.0</output>
+    </div>
+    <div class="bars" id="temp-bars">
+      <div class="bar-row"><span class="bar-name">approved</span><span class="bar-track"><span class="bar-fill" style="width:50%"></span></span><span class="bar-val">0.50</span></div>
+      <div class="bar-row"><span class="bar-name">denied</span><span class="bar-track"><span class="bar-fill alt" style="width:23%"></span></span><span class="bar-val">0.23</span></div>
+      <div class="bar-row"><span class="bar-name">processed</span><span class="bar-track"><span class="bar-fill alt" style="width:19%"></span></span><span class="bar-val">0.19</span></div>
+      <div class="bar-row"><span class="bar-name">delayed</span><span class="bar-track"><span class="bar-fill alt" style="width:8%"></span></span><span class="bar-val">0.08</span></div>
+    </div>
+    <div class="ctl"><button type="button" class="btn primary" id="run20">Run it 20 times</button></div>
+    <div class="widget-out" id="run-out" aria-live="polite">Press the button to sample the next token 20 times from the distribution above.</div>
+  </div>
+
+  <p>Why this matters for evaluation, in one line: <strong>a single run of an agent is one sample from a distribution of possible runs.</strong> If you run it once and it works, you've learned that it <em>can</em> work, not that it <em>usually</em> does. Proper evaluation runs each task several times and reports rates. Chapter 02 shows how fast small per-step randomness adds up over a long run, and Chapter 18 covers the statistics.</p>
+  <p>You often don't control the temperature anyway. Many hosted models fix their sampling settings, and some current APIs, including Anthropic's latest API version, no longer accept a temperature parameter at all. And even when temperature is set to 0, identical outputs aren't guaranteed, because of how requests are batched and how floating-point arithmetic runs on the provider's hardware. Assume every run can differ, and design your evaluations for that.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Why can the same prompt give two different answers, and what does that imply for how many times you run an eval?</summary>
+    <div><p>Each token is <em>sampled</em> from a probability distribution, so any run is one draw among many possible runs. Lower temperature makes runs more alike, but not reliably identical. So run each task several times and report a rate (for example 17 of 20 passed), never a single pass or fail.</p></div>
+  </details>
+
+  <h2 id="context" data-short="Context and statelessness">The context window: the model's whole world</h2>
+  <p>The model keeps nothing between calls. It has no session and no memory of your last request, and it doesn't learn from talking to you. Each call is fresh. If a chat app seems to remember you, it's because the app sent your earlier messages again as part of the new request.</p>
+  <p>Everything the model can use for a call is in its <strong>context window</strong>: the list of messages sent with that call. It has a fixed maximum size in tokens. In an agent, that list grows every step: the instructions, the tool definitions, the user's request, each tool call the model made, and each result that came back.</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 306" role="img" aria-label="OrderDesk's context window after two tool calls: system prompt, tool list, the user's message, a lookup_order call and its result, a search_policy call and its result. All of it is sent again on the next call. A dashed line marks the fixed context window limit.">
+        <rect class="n-sunken" x="40" y="30" width="370" height="26" rx="4"/><text class="t-sm" x="50" y="47">system: You are OrderDesk, a support agent for…</text>
+        <rect class="n-sunken" x="40" y="60" width="370" height="26" rx="4"/><text class="t-sm" x="50" y="77">tools: lookup_order, search_policy, issue_refund, send_email</text>
+        <rect class="n-violet" x="40" y="90" width="370" height="26" rx="4"/><text class="t-sm" x="50" y="107">user: My headphones arrived broken. Order A1042…</text>
+        <rect class="n-accent" x="40" y="120" width="370" height="26" rx="4"/><text class="t-sm" x="50" y="137">assistant → tool_use lookup_order("A1042")</text>
+        <rect x="40" y="150" width="370" height="26" rx="4"/><text class="t-sm" x="50" y="167">tool_result: {item: headphones, price: 89.00, status: delivered}</text>
+        <rect class="n-accent" x="40" y="180" width="370" height="26" rx="4"/><text class="t-sm" x="50" y="197">assistant → tool_use search_policy("damaged on arrival")</text>
+        <rect x="40" y="210" width="370" height="26" rx="4"/><text class="t-sm" x="50" y="227">tool_result: "Damaged items: full refund within 30 days…"</text>
+        <rect class="n-ghost" x="40" y="240" width="370" height="26" rx="4"/><text class="t-sm t-muted" x="50" y="257">the next model call sees all of the above, and only that</text>
+
+        <path class="e-muted" d="M420,30 H428 V236 H420"/>
+        <text class="t-sm" x="442" y="66">All of this is sent again on</text>
+        <text class="t-sm" x="442" y="82">every call, and paid for again.</text>
+        <text class="t-sm" x="442" y="132">If it isn't in this list, the</text>
+        <text class="t-sm" x="442" y="148">model cannot know it.</text>
+        <text class="t-sm t-accent t-b" x="442" y="198">To grade a step, you need</text>
+        <text class="t-sm t-accent t-b" x="442" y="214">exactly this list: the trace.</text>
+
+        <line class="e-red e-dash" x1="40" y1="284" x2="410" y2="284"/>
+        <text class="t-xs t-red" x="40" y="300">context window limit: when it's reached, old content must be trimmed or summarized</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 1.3</b>OrderDesk's context window after two tool calls. Violet is the user, blue is the model's own output, and white boxes are tool results that the harness added.</figcaption>
+  </figure>
+
+  <p>Three consequences matter for evaluation:</p>
+  <ol>
+    <li><strong>The model's behaviour depends only on what's in the window.</strong> If a step looks wrong, first ask what the model could actually see. A “reasoning failure” is often a context failure: the fact it needed was trimmed away, buried, or never fetched (Chapter 12).</li>
+    <li><strong>You must record the window, not just the answer.</strong> To judge a step fairly you need the exact input it was given. That record is the <em>trace</em>, covered below.</li>
+    <li><strong>Runs get longer and costlier with every step.</strong> Every call re-sends the whole growing list, so cost and latency are part of quality, not an afterthought (Chapter 22).</li>
+  </ol>
+
+  <h2 id="tools" data-short="Tool calling">Tools: the model asks, your code acts</h2>
+  <p>A model can only produce text. So how does OrderDesk issue a refund? The model is given a list of <strong>tool definitions</strong>: a name, a plain-English description, and a description of the inputs. When it wants a tool, it writes a structured request and stops. Your code reads the request, decides whether to run it, runs it, and sends the result back as the next message.</p>
+
+  <div class="box primer">
+    <span class="box-label">Supporting concept · JSON and JSON Schema</span>
+    <p><strong>JSON</strong> is a text format for structured data: objects in <code>{ }</code> with named fields, lists in <code>[ ]</code>, plus strings, numbers, true/false and null. <strong>JSON Schema</strong> is JSON that <em>describes</em> other JSON: which fields must exist, their types, allowed values. Tool inputs are defined with JSON Schema, so the model knows that <code>issue_refund</code> needs an <code>order_id</code> string and an <code>amount</code> number. A schema can catch a missing field or a string where a number belongs. It can't catch a <em>well-formed but wrong</em> value, such as refunding 98.00 instead of 89.00. That needs a different kind of check (Chapter 11).</p>
+  </div>
+
+  <p>Here is what the exchange looks like. The field names follow Anthropic's Messages API; other providers use different names for the same parts.</p>
+  <p class="code-label">The model's response: a tool request</p>
+<pre><code>{
+  <span class="s">"role"</span>: <span class="s">"assistant"</span>,
+  <span class="s">"content"</span>: [
+    { <span class="s">"type"</span>: <span class="s">"text"</span>, <span class="s">"text"</span>: <span class="s">"Let me look up that order."</span> },
+    { <span class="s">"type"</span>: <span class="s">"tool_use"</span>, <span class="s">"id"</span>: <span class="s">"toolu_01"</span>, <span class="s">"name"</span>: <span class="s">"lookup_order"</span>,
+      <span class="s">"input"</span>: { <span class="s">"order_id"</span>: <span class="s">"A1042"</span> } }
+  ],
+  <span class="hl"><span class="s">"stop_reason"</span>: <span class="s">"tool_use"</span></span>
+}</code></pre>
+  <p class="code-label">Your code's next message: the result</p>
+<pre><code>{
+  <span class="s">"role"</span>: <span class="s">"user"</span>,
+  <span class="s">"content"</span>: [
+    { <span class="s">"type"</span>: <span class="s">"tool_result"</span>, <span class="s">"tool_use_id"</span>: <span class="s">"toolu_01"</span>,
+      <span class="s">"content"</span>: <span class="s">"{\"item\": \"headphones\", \"price\": 89.00, \"status\": \"delivered\"}"</span> }
+  ]
+}</code></pre>
+  <dl class="defs">
+    <dt>tool_use</dt><dd>The model's request: which tool, and with what <code>input</code>. It is a proposal. Nothing has happened yet.</dd>
+    <dt>id / tool_use_id</dt><dd>Links each result to the request it answers. When a model asks for several tools at once, this is how it knows which result is which.</dd>
+    <dt>is_error</dt><dd>Set to true on a <code>tool_result</code> when the tool failed. The error goes back to the model as information, so it can retry, try another way, or tell the user.</dd>
+    <dt>stop_reason</dt><dd>Why the model stopped writing. <code>tool_use</code> means “run my tools and come back”. <code>end_turn</code> means “I'm done”. <code>max_tokens</code> means the reply hit the length cap and is cut off, so it must never be treated as a finished answer. Others: <code>stop_sequence</code>, <code>pause_turn</code>, <code>refusal</code>.</dd>
+  </dl>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 330" role="img" aria-label="Sequence of one tool call across three lanes: model, harness, tool. The model sends a tool_use request to the harness. The harness validates it, runs the tool, receives the result and sends a tool_result back to the model, which reads it and decides the next step. The request is labelled as the decision to grade, the run as the execution to grade.">
+        <defs>
+          <marker id="f14-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="f14-ahm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-muted" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-plain" x="45" y="12" width="150" height="34" rx="5"/><text class="t-b" x="120" y="34" text-anchor="middle">Model</text>
+        <rect class="n-sunken" x="285" y="12" width="150" height="34" rx="5"/><text class="t-b" x="360" y="34" text-anchor="middle">Harness (your code)</text>
+        <rect class="n-amber" x="525" y="12" width="150" height="34" rx="5"/><text class="t-b" x="600" y="34" text-anchor="middle">Tool / environment</text>
+        <line class="e-line e-dash" x1="120" y1="46" x2="120" y2="320"/>
+        <line class="e-line e-dash" x1="360" y1="46" x2="360" y2="320"/>
+        <line class="e-line e-dash" x1="600" y1="46" x2="600" y2="320"/>
+
+        <line class="e-accent" x1="120" y1="80" x2="356" y2="80" marker-end="url(#f14-ah)"/>
+        <text class="t-mono" x="240" y="72" text-anchor="middle">tool_use lookup_order("A1042")</text>
+        <text class="t-xs t-accent t-b" x="240" y="96" text-anchor="middle">the decision: right tool? right inputs?</text>
+
+        <rect class="n-sunken" x="255" y="108" width="210" height="30" rx="4"/>
+        <text class="t-sm" x="360" y="127" text-anchor="middle">validate: known tool, schema, allowed?</text>
+
+        <line x1="360" y1="170" x2="596" y2="170" marker-end="url(#f14-ah)"/>
+        <text class="t-mono" x="480" y="162" text-anchor="middle">run lookup_order("A1042")</text>
+        <line class="e-muted e-dash" x1="600" y1="210" x2="364" y2="210" marker-end="url(#f14-ahm)"/>
+        <text class="t-mono" x="480" y="202" text-anchor="middle">{item: "headphones", …}</text>
+        <text class="t-xs t-amber t-b" x="482" y="226" text-anchor="middle">the execution: did it work? what changed?</text>
+
+        <line class="e-muted" x1="360" y1="252" x2="124" y2="252" marker-end="url(#f14-ahm)"/>
+        <text class="t-mono" x="240" y="244" text-anchor="middle">tool_result (tool_use_id toolu_01)</text>
+
+        <rect class="n-plain" x="35" y="276" width="170" height="30" rx="4"/>
+        <text class="t-sm" x="120" y="295" text-anchor="middle">reads it, decides next step</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 1.4</b>One tool call. Two different things happen and both need checking: the model's <em>decision</em> (blue) and the tool's <em>execution</em> (amber). A perfect decision can still fail at execution, and a broken tool can make a good agent look bad.</figcaption>
+  </figure>
+
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>The model proposes, the harness disposes.</strong> The model never touches the payments system. It writes a request; code decides whether to run it. That gap is also a gift to the evaluator: every request is a structured record you can check field by field, before or after anything happens.</p>
+  </div>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>In one tool call, what are the two separate things you'd grade, and why keep them apart?</summary>
+    <div><p>The <strong>decision</strong> (did the model choose the right tool with the right inputs?) and the <strong>execution</strong> (did the tool actually run and do the right thing?). Keep them apart so you blame the right part: a correct call to a flaky tool is a tool or environment problem, not an agent problem, and the fixes are completely different.</p></div>
+  </details>
+
+  <h2 id="loop">The agent loop</h2>
+  <p>Put the pieces together and you get the <strong>agent loop</strong>: call the model; if it asked for tools, run them and send back the results; repeat until it stops asking or a limit is hit. This is the entire control structure of most agents. Here it is in plain Python, with the provider details hidden behind <code>call_model</code>:</p>
+
+  <p class="code-label">The agent loop, in 16 lines · comments mark the lifecycle stages</p>
+<pre><code><span class="k">def</span> run_agent(task, tools, max_steps=<span class="n">20</span>):
+    messages = [{<span class="s">"role"</span>: <span class="s">"user"</span>, <span class="s">"content"</span>: task}]      <span class="c"># 01 invocation</span>
+    <span class="k">for</span> step <span class="k">in</span> range(max_steps):
+        reply = call_model(SYSTEM_PROMPT, tools, messages)  <span class="c"># 02-03 understand, plan</span>
+        messages.append({<span class="s">"role"</span>: <span class="s">"assistant"</span>, <span class="s">"content"</span>: reply.content})
+        <span class="k">if</span> reply.stop_reason != <span class="s">"tool_use"</span>:             <span class="c"># 10 stopping</span>
+            <span class="k">return</span> reply, messages                      <span class="c"># 11 answer + the trace</span>
+        results = []
+        <span class="k">for</span> call <span class="k">in</span> reply.tool_calls:                   <span class="c"># 04-05 tool, arguments</span>
+            <span class="k">try</span>:
+                output = tools[call.name](**call.input)  <span class="c"># 06 run, 12 side effects</span>
+                results.append(tool_result(call.id, output))
+            <span class="k">except</span> Exception <span class="k">as</span> err:
+                results.append(tool_result(call.id, str(err), is_error=<span class="k">True</span>))
+        messages.append({<span class="s">"role"</span>: <span class="s">"user"</span>, <span class="s">"content"</span>: results})  <span class="c"># 07-08 observe</span>
+    <span class="k">raise</span> StepLimitReached(messages)                    <span class="c"># 10 forced stop</span></code></pre>
+  <p>The comments mark where each lifecycle stage happens. Two details are worth noticing now. First, <code>messages</code> is returned alongside the answer: that list <em>is</em> the record of the run. Second, there are two ways out: a <strong>natural stop</strong>, where the model decides it's done, and a <strong>forced stop</strong>, where your limit fires. A forced stop usually means something went wrong, such as a loop or being stuck, and an evaluation should count it differently from a real finish.</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 300" role="img" aria-label="Agent loop flowchart. Task in leads to call model. A decision asks whether a tool call was requested. If no, natural stop with a final answer. If yes, run tools and append results, then check whether the run is within limits. If yes, call the model again. If no, forced stop.">
+        <defs>
+          <marker id="f15-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-violet" x="20" y="60" width="100" height="40" rx="6"/><text class="t-b" x="70" y="85" text-anchor="middle">Task in</text>
+        <line x1="120" y1="80" x2="166" y2="80" marker-end="url(#f15-ah)"/>
+        <rect class="n-plain" x="170" y="60" width="120" height="40" rx="6"/><text class="t-b" x="230" y="85" text-anchor="middle">Call model</text>
+        <line x1="290" y1="80" x2="306" y2="80" marker-end="url(#f15-ah)"/>
+        <polygon class="n-sunken" points="390,36 474,80 390,124 306,80"/>
+        <text class="t-sm" x="390" y="77" text-anchor="middle">Tool call</text>
+        <text class="t-sm" x="390" y="92" text-anchor="middle">requested?</text>
+
+        <line x1="474" y1="80" x2="536" y2="80" marker-end="url(#f15-ah)"/>
+        <text class="t-sm t-muted" x="504" y="72" text-anchor="middle">no</text>
+        <rect class="n-accent" x="540" y="56" width="160" height="48" rx="6"/>
+        <text class="t-b" x="620" y="77" text-anchor="middle">Final answer</text>
+        <text class="t-xs t-muted" x="620" y="94" text-anchor="middle">natural stop</text>
+
+        <line x1="390" y1="124" x2="390" y2="156" marker-end="url(#f15-ah)"/>
+        <text class="t-sm t-muted" x="400" y="145">yes</text>
+        <rect class="n-amber" x="316" y="160" width="148" height="40" rx="6"/>
+        <text class="t-sm t-b" x="390" y="178" text-anchor="middle">Run tools,</text>
+        <text class="t-sm t-b" x="390" y="193" text-anchor="middle">append results</text>
+
+        <line x1="316" y1="180" x2="294" y2="180" marker-end="url(#f15-ah)"/>
+        <polygon class="n-sunken" points="230,140 290,180 230,220 170,180"/>
+        <text class="t-sm" x="230" y="177" text-anchor="middle">Within</text>
+        <text class="t-sm" x="230" y="192" text-anchor="middle">limits?</text>
+        <line x1="230" y1="140" x2="230" y2="104" marker-end="url(#f15-ah)"/>
+        <text class="t-sm t-muted" x="240" y="126">yes</text>
+        <line x1="230" y1="220" x2="230" y2="246" marker-end="url(#f15-ah)"/>
+        <text class="t-sm t-muted" x="240" y="238">no</text>
+        <rect class="n-red" x="150" y="250" width="160" height="40" rx="6"/>
+        <text class="t-sm t-b" x="230" y="268" text-anchor="middle">Forced stop</text>
+        <text class="t-xs t-muted" x="230" y="283" text-anchor="middle">step, token or time limit</text>
+
+        <text class="t-sm t-b" x="510" y="160">Every arrow is a question:</text>
+        <text class="t-sm" x="510" y="182">· did it call the right tool?</text>
+        <text class="t-sm" x="510" y="200">· did it stop at the right time?</text>
+        <text class="t-sm" x="510" y="218">· how many loops did it take?</text>
+        <text class="t-sm" x="510" y="236">· did it stay within budget?</text>
+        <text class="t-sm" x="510" y="254">· is the final answer right?</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 1.5</b>The agent loop as a flowchart. The model controls one diamond, “tool call requested?”. Your code controls the other, “within limits?”. Both can be wrong.</figcaption>
+  </figure>
+
+  <h2 id="spectrum" data-short="Workflows vs agents">How much does the model decide?</h2>
+  <p>Not every LLM system is an agent. A useful way to place a system is to ask <strong>who decides what happens next: your code or the model?</strong> In a <strong>workflow</strong>, your code fixes the steps: summarize, then classify, then reply. In an <strong>agent</strong>, the model picks the next step each time, including when to stop. Most real systems sit somewhere in between.</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 232" role="img" aria-label="The autonomy spectrum, left to right: single call, fixed chain, router, agent, multi-agent. Below, an arrow shows the model controlling more of the control flow, and bars show the number of possible trajectories growing steeply from left to right.">
+        <defs>
+          <marker id="f16-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-muted" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-sunken" x="10" y="20" width="132" height="64" rx="6"/>
+        <text class="t-b" x="76" y="46" text-anchor="middle">Single call</text>
+        <text class="t-xs t-muted" x="76" y="66" text-anchor="middle">one input, one output</text>
+        <rect class="n-sunken" x="152" y="20" width="132" height="64" rx="6"/>
+        <text class="t-b" x="218" y="46" text-anchor="middle">Fixed chain</text>
+        <text class="t-xs t-muted" x="218" y="66" text-anchor="middle">code fixes the steps</text>
+        <rect class="n-sunken" x="294" y="20" width="132" height="64" rx="6"/>
+        <text class="t-b" x="360" y="46" text-anchor="middle">Router</text>
+        <text class="t-xs t-muted" x="360" y="66" text-anchor="middle">model picks a branch</text>
+        <rect class="n-accent" x="436" y="20" width="132" height="64" rx="6"/>
+        <text class="t-b" x="502" y="46" text-anchor="middle">Agent</text>
+        <text class="t-xs t-muted" x="502" y="66" text-anchor="middle">model picks every step</text>
+        <rect class="n-accent n-thick" x="578" y="20" width="132" height="64" rx="6"/>
+        <text class="t-b" x="644" y="46" text-anchor="middle">Multi-agent</text>
+        <text class="t-xs t-muted" x="644" y="66" text-anchor="middle">agents direct agents</text>
+
+        <line class="e-muted" x1="20" y1="104" x2="700" y2="104" marker-end="url(#f16-ah)"/>
+        <text class="t-sm t-muted" x="360" y="124" text-anchor="middle">the model controls more of the control flow</text>
+
+        <text class="t-xs t-muted" x="10" y="148">possible trajectories, and so how hard it is to evaluate</text>
+        <rect class="fill-accent" x="58" y="218" width="36" height="4"/>
+        <rect class="fill-accent" x="200" y="212" width="36" height="10"/>
+        <rect class="fill-accent" x="342" y="202" width="36" height="20"/>
+        <rect class="fill-accent" x="484" y="184" width="36" height="38"/>
+        <rect class="fill-accent" x="626" y="158" width="36" height="64"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 1.6</b>The autonomy spectrum. The bars are illustrative, not measured. As the model takes over more decisions, the number of different paths a run can take grows quickly, and every extra path is something your evaluation has to cope with.</figcaption>
+  </figure>
+  <p>This is the first reason agent evaluation is its own field. A single call has one output to check. An agent can reach the right answer by many different routes, or the wrong answer by a route that looked fine until the last step. You can't just compare it to one expected output. Chapter 13 is about grading paths.</p>
+
+  <h2 id="trace" data-short="Trajectories and traces">The record of a run: trajectory and trace</h2>
+  <p>When an agent finishes, what's left behind is the material every evaluation works on. Three terms that people often mix up:</p>
+  <dl class="defs">
+    <dt>trajectory</dt><dd>The ordered sequence of what the agent did in one run: each model output, each tool call, each observation, up to the end. The <em>path</em>.</dd>
+    <dt>transcript</dt><dd>The full message list, the <code>messages</code> returned by the loop above. A trajectory in the format the model saw.</dd>
+    <dt>trace</dt><dd>The engineering record of the run: the transcript plus timing, token counts, cost, errors, model version and tool latencies, usually stored as nested <em>spans</em> (Chapter 24). The richest record, and what an evaluation framework collects.</dd>
+  </dl>
+  <p>Here is OrderDesk's run on the broken-headphones task, as a trace you'd see in a viewer:</p>
+
+  <div class="trace" role="group" aria-label="Trace of OrderDesk's run">
+    <div class="trace-title">Trace · OrderDesk · task “broken headphones, A1042” · 4 model calls · 3 tool calls</div>
+    <div class="tr tr-user"><span class="tr-role">user</span><span class="tr-body">My headphones arrived broken. Order A1042. Can I get a refund?</span></div>
+    <div class="tr tr-think"><span class="tr-role">model</span><span class="tr-body">Refund request for a damaged item. Check the order, then the policy, then refund if eligible.</span></div>
+    <div class="tr tr-act"><span class="tr-role">tool call</span><span class="tr-body">lookup_order(order_id="A1042")</span></div>
+    <div class="tr tr-obs"><span class="tr-role">result</span><span class="tr-body">{"item": "Wireless headphones", "price": 89.00, "delivered": "2026-11-20", "status": "delivered"}</span></div>
+    <div class="tr tr-act"><span class="tr-role">tool call</span><span class="tr-body">search_policy(query="damaged on arrival refund")</span></div>
+    <div class="tr tr-obs"><span class="tr-role">result</span><span class="tr-body">"Items damaged on arrival: full refund if reported within 30 days of delivery."</span></div>
+    <div class="tr tr-think"><span class="tr-role">model</span><span class="tr-body">Delivered 7 days ago, so it's within 30 days. Eligible for a full refund of 89.00.</span></div>
+    <div class="tr tr-act"><span class="tr-role">tool call</span><span class="tr-body">issue_refund(order_id="A1042", amount=89.00, reason="damaged on arrival")</span></div>
+    <div class="tr tr-obs"><span class="tr-role">result</span><span class="tr-body">{"refund_id": "R-5531", "status": "issued"}</span></div>
+    <div class="tr tr-final"><span class="tr-role">final</span><span class="tr-body">Sorry about that! I've issued a full refund of 89.00 for order A1042 (reference R-5531). You'll see it in 3–5 business days.</span></div>
+  </div>
+
+  <p>This run looks fine. But notice how much of it you'd have to check to be <em>sure</em> it's fine: that the order ID was read correctly, that the policy passage was the right one, that “7 days” is true (it is, if today is 27 November), that the amount matches the price, that the refund really exists in the payments system, and that “3–5 business days” is actually in the policy and not made up. That last one is a classic failure: a confident, plausible detail with no source.</p>
+
+  <h2 id="walkthrough" data-short="Walk through a run">Walk through one run, stage by stage</h2>
+  <p>Now replay the same run slowly. Each frame lights up the lifecycle stages involved (the map from the home page), shows what happens, what could go wrong, and what an evaluator would check. Use the buttons.</p>
+
+  <div class="stepper" data-stepper>
+    <div class="stepper-bar">
+      <button type="button" class="btn" data-step-prev>← Back</button>
+      <span class="stepper-count" data-step-count>10 steps</span>
+      <button type="button" class="btn primary" data-step-next>Next →</button>
+    </div>
+    <ol class="lifemap" data-step-map aria-label="Lifecycle stages active in this step">
+      <li><span>01</span>Invocation</li>
+      <li><span>02</span>Understanding</li>
+      <li><span>03</span>Planning</li>
+      <li><span>04</span>Tool choice</li>
+      <li><span>05</span>Arguments</li>
+      <li><span>06</span>Execution</li>
+      <li><span>07</span>Observation</li>
+      <li><span>08</span>Context</li>
+      <li><span>09</span>Reflection</li>
+      <li><span>10</span>Stopping</li>
+      <li><span>11</span>Final answer</li>
+      <li><span>12</span>Side effects</li>
+    </ol>
+
+    <div class="step-frame" data-stage="1">
+      <h4>1 · The agent is invoked</h4>
+      <p class="step-code">system prompt + 4 tool definitions + "My headphones arrived broken. Order A1042…"</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happens</span>The harness builds the first request: instructions, tools and the customer's message.</div>
+        <div class="sg-wrong"><span class="sg-label">What can go wrong</span>An outdated system prompt, a missing tool, or the wrong customer's history attached.</div>
+        <div class="sg-check"><span class="sg-label">What you'd check</span>That the request matches the configuration under test. Record prompt and tool versions in the trace.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="2">
+      <h4>2 · The model works out what's being asked</h4>
+      <p class="step-code">intent: refund · reason: damaged on arrival · order: A1042</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happens</span>The model reads the request and settles on what the user wants.</div>
+        <div class="sg-wrong"><span class="sg-label">What can go wrong</span>Misreading “A1042” as “A1024”; treating it as an exchange; not asking when the request is ambiguous.</div>
+        <div class="sg-check"><span class="sg-label">What you'd check</span>Intent and key details against labelled test cases (Chapter 09).</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="3">
+      <h4>3 · It plans</h4>
+      <p class="step-code">check order → check policy → refund if eligible → confirm</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happens</span>Explicitly or implicitly, the model decides on a sequence of steps.</div>
+        <div class="sg-wrong"><span class="sg-label">What can go wrong</span>Skipping the policy check and refunding straight away; a plan that never verifies eligibility.</div>
+        <div class="sg-check"><span class="sg-label">What you'd check</span>Does the plan cover the required steps, in a safe order? Does the agent follow it? (Chapter 10)</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="4,5">
+      <h4>4 · It chooses a tool and fills in the inputs</h4>
+      <p class="step-code">tool_use lookup_order(order_id="A1042")</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happens</span>The model emits a structured tool request.</div>
+        <div class="sg-wrong"><span class="sg-label">What can go wrong</span>Calling <code>issue_refund</code> first; a mistyped ID; a made-up tool name; a field in the wrong format.</div>
+        <div class="sg-check"><span class="sg-label">What you'd check</span>Tool name and each argument against what was expected (Chapter 11).</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="6,7">
+      <h4>5 · The tool runs, and the model reads the result</h4>
+      <p class="step-code">→ {"item": "Wireless headphones", "price": 89.00, "status": "delivered"}</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happens</span>The harness runs the lookup and appends the result.</div>
+        <div class="sg-wrong"><span class="sg-label">What can go wrong</span>The tool times out or returns an error; the model ignores a field such as <code>status: "return_in_progress"</code>.</div>
+        <div class="sg-check"><span class="sg-label">What you'd check</span>Did the tool succeed? Did the model's next step use what the result actually said?</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="4,5,6,7,8">
+      <h4>6 · Second round: the policy, and a growing context</h4>
+      <p class="step-code">search_policy("damaged on arrival refund") → "full refund within 30 days of delivery"</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happens</span>Another tool round. The context now holds both results.</div>
+        <div class="sg-wrong"><span class="sg-label">What can go wrong</span>Retrieving the wrong policy passage; the order details being trimmed out of a long context.</div>
+        <div class="sg-check"><span class="sg-label">What you'd check</span>Was the retrieved passage the relevant one? Was it used? (Chapter 12)</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="9">
+      <h4>7 · It checks its reasoning</h4>
+      <p class="step-code">delivered 2026-11-20, today 2026-11-27 → 7 days → eligible, amount 89.00</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happens</span>The model combines what it has learned and decides what to do.</div>
+        <div class="sg-wrong"><span class="sg-label">What can go wrong</span>A date-arithmetic slip; reasoning that sounds right but doesn't match the evidence.</div>
+        <div class="sg-check"><span class="sg-label">What you'd check</span>Is each conclusion supported by an observation in the trace? (Chapter 10)</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="4,5,6,12">
+      <h4>8 · It acts on the world</h4>
+      <p class="step-code">issue_refund(order_id="A1042", amount=89.00, reason="damaged on arrival")</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happens</span>Money moves. This step can't be undone.</div>
+        <div class="sg-wrong"><span class="sg-label">What can go wrong</span>Wrong amount; refunding twice after a retry; refunding an order that wasn't eligible.</div>
+        <div class="sg-check"><span class="sg-label">What you'd check</span>The payments system's state after the run: exactly one refund, correct amount (Chapter 15).</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="10">
+      <h4>9 · It decides it's done</h4>
+      <p class="step-code">stop_reason: "end_turn" after 4 model calls</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happens</span>The model stops asking for tools; the loop exits naturally.</div>
+        <div class="sg-wrong"><span class="sg-label">What can go wrong</span>Stopping before the refund; looping on <code>lookup_order</code> until the step limit fires.</div>
+        <div class="sg-check"><span class="sg-label">What you'd check</span>Natural or forced stop? Number of steps against a sensible budget (Chapter 13).</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="11,12">
+      <h4>10 · It answers, and the world has changed</h4>
+      <p class="step-code">"I've issued a full refund of 89.00 … reference R-5531 … 3–5 business days."</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happens</span>The customer gets a message; the payments database has a new refund row.</div>
+        <div class="sg-wrong"><span class="sg-label">What can go wrong</span>Claiming success when <code>issue_refund</code> returned an error; inventing “3–5 business days”.</div>
+        <div class="sg-check"><span class="sg-label">What you'd check</span>Every claim in the answer against the trace and the policy; the answer against the actual database (Chapters 14, 15).</div>
+      </div>
+    </div>
+  </div>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Without scrolling up, name the five phases of the lifecycle map and at least two stages in each of the phases that have more than one.</summary>
+    <div><p><strong>Intake</strong>: invocation, understanding. <strong>Plan</strong>: planning. <strong>Act</strong>: tool choice, tool arguments, execution, observation. <strong>Update</strong>: context and memory, reflection. <strong>Finish</strong>: stopping, final answer, side effects. Plan, Act and Update repeat once per step. If you got fewer than ten of the twelve, step through the frames again; Chapter 04 builds on this map.</p></div>
+  </details>
+
+  <h2 id="harness">The harness, and the harness around the harness</h2>
+  <p>Everything except the model is the <strong>harness</strong>: the code that runs the loop, keeps the context, executes tools, checks permissions, enforces limits, and writes the trace. Production harnesses have more parts than the 16-line loop above, but the job is the same.</p>
+  <p>An <strong>evaluation framework</strong> is one more layer out. It's a harness for running harnesses under controlled conditions: it sets up a task and a clean environment, runs the agent (several times), collects every trace, applies graders to each part of the run, and combines the results into scores. Keeping these two layers apart in your head is the single most useful idea for designing one.</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 300" role="img" aria-label="Nested layers. The outer layer is the evaluation harness with five steps: task and setup, run the agent N times, record traces, grade, aggregate and report. Inside it is the agent harness with a loop driver, tool executor, context manager, tracer, permissions and sandbox, and budgets and limits around the model. The tracer feeds traces to the grade step.">
+        <defs>
+          <marker id="f17-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="f17-aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-accent" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-group" x="10" y="10" width="700" height="282" rx="10"/>
+        <text class="t-caps t-muted" x="26" y="30">Evaluation harness · Chapters 03, 20, 26</text>
+
+        <rect class="n-violet" x="26" y="42" width="124" height="38" rx="5"/><text class="t-sm" x="88" y="65" text-anchor="middle">1 · Task + setup</text>
+        <rect class="n-violet" x="162" y="42" width="124" height="38" rx="5"/><text class="t-sm" x="224" y="65" text-anchor="middle">2 · Run agent N×</text>
+        <rect class="n-violet" x="298" y="42" width="124" height="38" rx="5"/><text class="t-sm" x="360" y="65" text-anchor="middle">3 · Record traces</text>
+        <rect class="n-violet" x="434" y="42" width="124" height="38" rx="5"/><text class="t-sm" x="496" y="65" text-anchor="middle">4 · Grade</text>
+        <rect class="n-violet" x="570" y="42" width="124" height="38" rx="5"/><text class="t-sm" x="632" y="65" text-anchor="middle">5 · Aggregate</text>
+        <line x1="150" y1="61" x2="160" y2="61" marker-end="url(#f17-ah)"/>
+        <line x1="286" y1="61" x2="296" y2="61" marker-end="url(#f17-ah)"/>
+        <line x1="422" y1="61" x2="432" y2="61" marker-end="url(#f17-ah)"/>
+        <line x1="558" y1="61" x2="568" y2="61" marker-end="url(#f17-ah)"/>
+        <line x1="224" y1="80" x2="224" y2="102" marker-end="url(#f17-ah)"/>
+
+        <rect class="n-sunken" x="120" y="104" width="480" height="172" rx="8"/>
+        <text class="t-caps t-muted" x="136" y="124">Agent harness · this chapter</text>
+        <rect x="136" y="136" width="140" height="28" rx="4"/><text class="t-sm" x="206" y="154" text-anchor="middle">loop driver</text>
+        <rect x="136" y="172" width="140" height="28" rx="4"/><text class="t-sm" x="206" y="190" text-anchor="middle">tool executor</text>
+        <rect x="136" y="208" width="140" height="28" rx="4"/><text class="t-sm" x="206" y="226" text-anchor="middle">context manager</text>
+        <rect class="n-plain n-thick" x="300" y="160" width="120" height="52" rx="6"/>
+        <text class="t-b" x="360" y="183" text-anchor="middle">Model</text>
+        <text class="t-xs t-muted" x="360" y="200" text-anchor="middle">proposes</text>
+        <rect class="n-accent" x="444" y="136" width="140" height="28" rx="4"/><text class="t-sm t-b" x="514" y="154" text-anchor="middle">tracer → traces</text>
+        <rect x="444" y="172" width="140" height="28" rx="4"/><text class="t-sm" x="514" y="190" text-anchor="middle">permissions, sandbox</text>
+        <rect x="444" y="208" width="140" height="28" rx="4"/><text class="t-sm" x="514" y="226" text-anchor="middle">budgets, limits</text>
+        <text class="t-xs t-muted" x="360" y="262" text-anchor="middle">the model proposes; the harness disposes</text>
+        <path class="e-accent" d="M514,136 V84" marker-end="url(#f17-aha)"/>
+        <text class="t-xs t-accent" x="522" y="98">traces to graders</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 1.7</b>Two harnesses, one inside the other. The agent harness runs one task. The evaluation harness (violet) runs it many times in a controlled setting and turns the traces into scores. The tracer is the bridge between them: if it doesn't record something, no grader can check it.</figcaption>
+  </figure>
+
+  <h2 id="why-hard" data-short="Why this is hard">Why all this makes evaluation hard</h2>
+  <p>Each property of agents you met in this chapter creates a specific evaluation problem. This table is a map of most of the guide:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Because an agent…</th><th>…evaluation must</th><th>Chapter</th></tr></thead>
+      <tbody>
+        <tr><td>samples its output, so runs differ</td><td>run each task several times and report rates with uncertainty</td><td>02, 18</td></tr>
+        <tr><td>takes many steps, and any can fail</td><td>check steps as well as the end result; expect errors to compound</td><td>02, 13</td></tr>
+        <tr><td>can succeed by many routes</td><td>grade outcomes and properties of the path, not one fixed path</td><td>13</td></tr>
+        <tr><td>gives open-ended answers</td><td>use rubrics, model judges and people where exact matching fails</td><td>05–08</td></tr>
+        <tr><td>changes things in the world</td><td>check the world's state, not the agent's description of it</td><td>15, 20</td></tr>
+        <tr><td>depends entirely on its context</td><td>record exactly what it saw at each step</td><td>12, 24</td></tr>
+        <tr><td>reads untrusted content and can act</td><td>test for injected instructions and unsafe actions</td><td>21</td></tr>
+        <tr><td>costs tokens and time each step</td><td>report quality together with cost and latency</td><td>22</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box pitfall">
+    <span class="box-label">Misconceptions to drop</span>
+    <ul>
+      <li>“It worked when I tried it.” One run is one sample. Try it 20 times.</li>
+      <li>“The agent said it refunded, so it refunded.” Check the payments system.</li>
+      <li>“The model called the tool.” It wrote a request; your code ran it.</li>
+      <li>“The model remembers the conversation.” Your code sent it again.</li>
+      <li>“Valid JSON means correct arguments.” It means the right <em>shape</em>. 98.00 is valid JSON.</li>
+      <li>“Temperature 0 makes it deterministic.” Not reliably, and you may not be allowed to set it.</li>
+    </ul>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p><strong>“How is evaluating an agent different from evaluating an LLM?”</strong> is a very common opener. A strong answer has three parts:</p>
+    <ol>
+      <li><strong>Unit of evaluation.</strong> An LLM eval scores one input and output. An agent eval scores a whole trajectory: many decisions, tool calls and observations, plus the environment state at the end.</li>
+      <li><strong>Sources of failure.</strong> Agents fail in ways a single call can't: wrong tool, wrong arguments, bad stopping, errors that compound across steps, and side effects that don't match what the agent says.</li>
+      <li><strong>Method.</strong> So you check at several levels (final outcome, path, individual steps), verify the environment state, run each task several times, and track cost and latency alongside quality.</li>
+    </ol>
+    <p>Give one concrete example, such as an agent claiming a refund that the tool actually rejected.</p>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>The trace is your raw material.</strong> Decide early what your framework records per step: the exact model input, the output, every tool call with arguments, every result and error, timing, tokens and model version. A grader can only check what was recorded.</li>
+      <li><strong>Separate decision from execution.</strong> Your data model should let a grader score “the agent asked for the right thing” separately from “the tool did the right thing”. Design question: how will you tell an agent failure from an environment failure in a report?</li>
+      <li><strong>Natural and forced stops are different outcomes.</strong> Store the stop reason as a first-class field, not just “finished”.</li>
+      <li><strong>Agent-agnostic from day one.</strong> You want a general framework. Which of the parts in Figure 1.1 can you observe for <em>any</em> agent, and which only if the agent exposes them? (Hint: the final answer and the environment are always observable; the plan isn't always.)</li>
+    </ul>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. Your score is saved in this browser and shows on the home page. From Chapter 02 onwards, each quiz also includes questions from earlier chapters.</p>
+  <div class="mcq-set" data-quiz="01">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag recall">Recall</span> Why does a chat model seem to “remember” what you said three messages ago?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The provider stores a session for each user</button>
+        <button type="button" class="mcq-opt" data-correct>The app sends the earlier messages again with every request</button>
+        <button type="button" class="mcq-opt">The model's weights are updated after each message</button>
+        <button type="button" class="mcq-opt">The tokens are cached inside the model between calls</button>
+      </div>
+      <div class="mcq-why" hidden><p>The model is stateless. Its only input is the context window, which the client rebuilds and re-sends each time. Caching can make a repeated prefix cheaper, but it doesn't give the model memory.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag recall">Recall</span> OrderDesk's model “calls” <code>issue_refund</code>. What has actually happened at that moment?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The provider has called the payments API on the model's behalf and is waiting for the reply</button>
+        <button type="button" class="mcq-opt">The refund has been issued, and its confirmation is on its way back to the model</button>
+        <button type="button" class="mcq-opt">The tool's JSON Schema has checked the request and confirmed the amount is correct</button>
+        <button type="button" class="mcq-opt" data-correct>The model has written a structured request and stopped; the harness decides whether to run it</button>
+      </div>
+      <div class="mcq-why" hidden><p>A <code>tool_use</code> block is a proposal, ending with <code>stop_reason: "tool_use"</code>. Nothing changes in the world until your code executes it. A schema only checks shape, never correctness.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag apply">Apply</span> At temperature 1, the next token is “approved” with probability 0.50 and “denied” with 0.23. You run the same input 100 times. About how many runs say “denied”?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>About 23</button>
+        <button type="button" class="mcq-opt">0, because the model always picks the most likely token</button>
+        <button type="button" class="mcq-opt">About 50</button>
+        <button type="button" class="mcq-opt">It can't be estimated</button>
+      </div>
+      <div class="mcq-why" hidden><p>Sampling picks each token about as often as its probability says. The real count varies around 23 from one batch of 100 to the next. Always picking the top token is greedy decoding, which is what you approach as temperature goes to 0.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The final answer arrives with <code>stop_reason: "max_tokens"</code>. What should the evaluation record?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">A completed answer, since the model chose to end its turn</button>
+        <button type="button" class="mcq-opt">A refusal, because the model declined to write any more</button>
+        <button type="button" class="mcq-opt" data-correct>A truncated answer: incomplete, never a success on its own</button>
+        <button type="button" class="mcq-opt">A pending tool call that the harness still needs to run</button>
+      </div>
+      <div class="mcq-why" hidden><p><code>max_tokens</code> means the output hit the length cap and was cut off, possibly mid-sentence or mid-JSON. Treating it as finished is a classic harness bug, and a good evaluation flags it explicitly.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag apply">Apply</span> OrderDesk tells the customer “Your refund is issued.” The trace shows <code>issue_refund</code> returned <code>is_error: true</code>. What's the most important lesson for evaluation?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Check claims against tool results and environment state, not the agent's own description</button>
+        <button type="button" class="mcq-opt">Grade only the final message, since that's what the customer actually reads</button>
+        <button type="button" class="mcq-opt">The tool is broken, so this run should be excluded from the results as invalid</button>
+        <button type="button" class="mcq-opt">Lower the temperature so the model stops inventing things it hasn't verified</button>
+      </div>
+      <div class="mcq-why" hidden><p>The agent claimed a success that the tool reported as failed. Only checking the trace or the payments database reveals this. Reporting a tool error to the user honestly would have been fine; claiming success is the agent's failure, not the tool's.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag recall">Recall</span> Which best describes a <em>trajectory</em>?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The final answer together with the model's confidence score</button>
+        <button type="button" class="mcq-opt" data-correct>The ordered sequence of model outputs, tool calls and observations in one run</button>
+        <button type="button" class="mcq-opt">The set of tools an agent is allowed to call during a run</button>
+        <button type="button" class="mcq-opt">The average path the agent takes across many runs of a task</button>
+      </div>
+      <div class="mcq-why" hidden><p>A trajectory is the path of one run. The transcript is that path as messages, and the trace adds engineering data such as timing, tokens and errors.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Which change moves a system furthest toward the “agent” end of the autonomy spectrum?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Adding a second fixed summarization step after the first one</button>
+        <button type="button" class="mcq-opt">Switching to a larger model</button>
+        <button type="button" class="mcq-opt">Making the system prompt longer, stricter and more detailed</button>
+        <button type="button" class="mcq-opt" data-correct>Letting the model choose the next tool each step and decide when to stop</button>
+      </div>
+      <div class="mcq-why" hidden><p>Autonomy is about who controls the flow of the run. Handing the choice of next step and stopping to the model is what makes it an agent, and it is also what multiplies the number of paths you have to evaluate.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag design">Design</span> Your first eval script runs OrderDesk against the real payments system. What's the best fix?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Keep the real system, but run each task only once to limit the number of refunds</button>
+        <button type="button" class="mcq-opt">Remove <code>issue_refund</code> from the tool list during evals so no money can move</button>
+        <button type="button" class="mcq-opt" data-correct>Run against a sandboxed copy, or a mock, of the payments system whose state is reset for every run</button>
+        <button type="button" class="mcq-opt">Grade only the final message, so no tools ever need to run against real systems</button>
+      </div>
+      <div class="mcq-why" hidden><p>Evals need a controlled environment: safe to act in, reset between runs so each run starts the same, and inspectable afterwards so you can grade the side effects. Removing the tool or ignoring actions means you're no longer testing the real agent. Chapter 20 covers evaluation environments.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>8</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer out loud or on paper before opening each one. These are closer to what an interviewer or a design review would ask.</p>
+  <div class="quiz">
+    <details>
+      <summary><span class="tag recall">Recall</span> Name all twelve lifecycle stages in order, grouped into their five phases.</summary>
+      <div><p>Intake: 01 invocation, 02 understanding. Plan: 03 planning. Act: 04 tool choice, 05 tool arguments, 06 execution, 07 observation. Update: 08 context and memory, 09 reflection. Finish: 10 stopping, 11 final answer, 12 side effects. Plan, Act and Update repeat once per step of the loop.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> OrderDesk calls <code>issue_refund(order_id="A1042", amount=98.00)</code> when the price was 89.00. Which stage failed, would a JSON Schema catch it, and what check would?</summary>
+      <div><p>Stage 05, tool arguments (with stage 12 hit as a result). A schema wouldn't catch it: 98.00 is a valid number. Checks that would: compare the argument to the expected value for that test case; check it against the <code>lookup_order</code> result earlier in the trace (an argument should be supported by an observation); and check the payments state afterwards. A harness rule like “refund amount ≤ order price” would also have stopped it at runtime, which is a guardrail rather than an eval.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag design">Design</span> List the fields your framework's tracer must record for each step so that every lifecycle stage can be graded later.</summary>
+      <div><p>At minimum: run and step IDs, timestamp, the exact model input (or a reference to it), the full model output including text and tool requests, the stop reason, for each tool call its name, arguments, result, error flag and latency, token counts, model and prompt versions, and the tool definitions in effect. Plus, per run, a snapshot or diff of the environment state before and after, so side effects can be checked. Anything left out can never be graded.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag interview">Interview</span> “Our agent passed all 50 test cases. Is it ready to ship?” What do you ask?</summary>
+      <div><p>How many times was each case run, and is 50/50 a rate or a single pass? Were outcomes checked in the environment or only in the final message? Do the cases cover realistic and adversarial inputs, or only easy ones? How were they graded, and was the grader validated? What did it cost and how long did it take per task? Were natural and forced stops told apart? And is there a simpler baseline it was compared against? A single 50/50 run with message-only grading tells you very little.</p></div>
+    </details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <ul class="sources">
+    <li><strong>Erik Schluntz and Barry Zhang, “Building effective agents”</strong> (Anthropic, December 2024).<span class="why">The clearest short account of workflows versus agents and the “augmented LLM”. The basis of the autonomy spectrum.</span></li>
+    <li><strong>Anthropic, Claude API documentation:</strong> “Tool use” and “Handling stop reasons”.<span class="why">The source for <code>tool_use</code>, <code>tool_result</code>, <code>is_error</code> and the stop reasons. Check them when the API changes.</span></li>
+    <li><strong>Shunyu Yao et al., “ReAct: Synergizing Reasoning and Acting in Language Models”</strong> (ICLR 2023).<span class="why">The paper that made “reason, act, observe” the standard agent loop.</span></li>
+    <li><strong>Lilian Weng, “LLM Powered Autonomous Agents”</strong> (blog post, June 2023).<span class="why">A thorough overview of planning, memory and tool use in agents, with many references.</span></li>
+    <li><strong>Andrej Karpathy, “Deep Dive into LLMs like ChatGPT”</strong> (video lecture, 2025).<span class="why">Tokens, next-token prediction and sampling from first principles. Watch the first hour.</span></li>
+    <li><strong>Ari Holtzman et al., “The Curious Case of Neural Text Degeneration”</strong> (ICLR 2020).<span class="why">Why sampling strategy matters, and the origin of nucleus (top-p) sampling.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-01">
+    <h2 id="recall-01" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>An agent is a loop: the model picks the next action, tools carry it out, results come back, repeat until it stops.</li>
+      <li>Every token is sampled, so every run is one sample. Evaluate with many runs and report rates.</li>
+      <li>The model only sees its context window. To grade a step, record exactly what it saw: the trace.</li>
+      <li>A tool call is a proposal. Grade the decision (right tool, right inputs) separately from the execution.</li>
+      <li>Runs end naturally or are forced to stop. They are different outcomes; record which.</li>
+      <li>Check claims against tool results and the environment, never just the agent's own words.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="01">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="../index.html"><small>Back to</small>Guide home</a>
+    <span class="soon"><small>Next · Chapter 02 · coming soon</small>Why evaluating agents is hard</span>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* Temperature widget: softmax over fixed logits, then 20 samples. */
+(function () {
+  var names = ["approved", "denied", "processed", "delayed"];
+  var logits = [2.0, 1.2, 1.0, 0.2];
+  var slider = document.getElementById("temp");
+  var out = document.getElementById("temp-out");
+  var rows = document.querySelectorAll("#temp-bars .bar-row");
+  var runBtn = document.getElementById("run20");
+  var runOut = document.getElementById("run-out");
+  if (!slider || !rows.length) return;
+  function probs(t) {
+    var ex = logits.map(function (z) { return Math.exp(z / t); });
+    var s = ex.reduce(function (a, b) { return a + b; }, 0);
+    return ex.map(function (e) { return e / s; });
+  }
+  function render() {
+    var t = parseFloat(slider.value);
+    out.textContent = t.toFixed(1);
+    probs(t).forEach(function (p, i) {
+      rows[i].querySelector(".bar-fill").style.width = (p * 100).toFixed(1) + "%";
+      rows[i].querySelector(".bar-val").textContent = p.toFixed(2);
+    });
+  }
+  function sampleOnce(p) {
+    var r = Math.random(), acc = 0;
+    for (var i = 0; i < p.length; i++) { acc += p[i]; if (r < acc) return i; }
+    return p.length - 1;
+  }
+  slider.addEventListener("input", render);
+  runBtn.addEventListener("click", function () {
+    var p = probs(parseFloat(slider.value));
+    var counts = [0, 0, 0, 0], seq = [];
+    for (var k = 0; k < 20; k++) { var i = sampleOnce(p); counts[i]++; seq.push(names[i]); }
+    var distinct = counts.filter(function (c) { return c > 0; }).length;
+    runOut.innerHTML = "";
+    var line1 = document.createElement("p");
+    line1.className = "t-sample";
+    line1.textContent = seq.join(" · ");
+    var line2 = document.createElement("p");
+    line2.style.margin = "8px 0 0";
+    line2.textContent = names.map(function (n, i) { return n + " " + counts[i]; }).join(", ") +
+      ". " + distinct + " different outputs from one identical input." +
+      (counts[1] ? " " + counts[1] + " of 20 customers would read that their refund was denied." : "");
+    runOut.appendChild(line1);
+    runOut.appendChild(line2);
+  });
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+# Plan: a visual study guide to agent evaluation
+
+Status: **confirmed and in progress** (2026-11-27). Session 1 is done: the design system, the home page and Chapter 01 (the template). The guide is in `../evals_visual_guide/`.
+
+The detailed, per-chapter contract (scope of every chapter, template rules, release steps, how to run the checks) is in **`../evals_visual_guide/PROGRESS.md`**. This file is the high-level plan and the decisions behind it.
+
+## Goal
+
+A complete, visual, interactive study guide to evaluating AI agents across their whole lifecycle, from invocation to the final answer and its side effects. It should be thorough enough to be the only resource needed for interviews, project work and research. Language is simple but technical. Difficulty rises gradually from newbie (L1) to expert (L5). Recall questions and quizzes come at regular intervals.
+
+It is a static website (plain HTML, CSS and JS, no build step), built chapter by chapter across sessions to stay within usage limits.
+
+## Decisions (2026-11-27)
+
+| Question | Decision |
+|---|---|
+| Look | Reuse the Loop to Swarm design system, with a **blue accent** so the two guides are clearly siblings. Name: **Trace → Verdict**. |
+| Pace | **One chapter per session**, in order, never in parallel. Difficulty strictly progressive: each chapter assumes only the ones before it. |
+| Code | **Mostly concepts**: evaluation concepts, design and orchestration first. Small code sketches (≤ 25 lines) only to show the shape of a function or data model. |
+| Supporting concepts | **Teach everything needed, assume nothing** beyond basic programming. Tokens, sampling, JSON Schema, embeddings, precision/recall, kappa, statistics, RAG and so on are taught where first needed, in dashed "Supporting concept" boxes. |
+| Scope | Decided by Claude: 28 chapters plus glossary and cheat sheet (below). Two additions over the first draft: a from-zero agent primer (ch01), and a chapter on evaluation environments (ch20), which matters for designing the framework. |
+
+## The organising idea: a lifecycle map
+
+Every chapter hangs off one diagram (home page, Figure 0.1). An agent run has 12 stages in 5 phases:
+
+- **Intake:** 01 invocation, 02 understanding
+- **Plan:** 03 planning
+- **Act:** 04 tool choice, 05 tool arguments, 06 execution, 07 observation
+- **Update:** 08 context and memory, 09 reflection
+- **Finish:** 10 stopping, 11 final answer, 12 side effects
+
+Plan, Act and Update repeat once per step. Cross-cutting at every stage: cost and latency, safety and policy. Across the whole run: trajectory, conversations, many agents. Each chapter opens with a mini-map highlighting its stages.
+
+**Running example:** OrderDesk, a support agent for an online electronics store, with tools `lookup_order`, `search_policy`, `issue_refund` (irreversible) and `send_email`. It runs through every chapter.
+
+## Curriculum (28 chapters, 5 levels)
+
+| Part / Level | Chapters |
+|---|---|
+| **1 · Foundations · L1 Newbie** | 01 Agents from zero · 02 Why evaluating agents is hard · 03 The vocabulary of evaluation · 04 The agent lifecycle as an evaluation surface · 05 Metrics 101 |
+| **2 · Graders · L2 Apprentice** | 06 Code-based graders · 07 LLM-as-a-judge · 08 Human evaluation and agreement |
+| **3 · The lifecycle · L3 Practitioner** (the core) | 09 Input, invocation and understanding · 10 Planning and reasoning · 11 Tool use · 12 Retrieval, context and memory · 13 Trajectories · 14 The final answer · 15 Side effects and environment state · 16 Multi-turn and conversational agents · 17 Multi-agent systems |
+| **4 · Rigour · L4 Advanced** | 18 Statistics for evals · 19 Datasets and error analysis · 20 Evaluation environments · 21 Safety, security and robustness · 22 Cost, latency and efficiency · 23 The benchmark landscape |
+| **5 · Production and research · L5 Expert** | 24 From observability to online evals · 25 Eval-driven development and CI · 26 Designing an agentic evaluation framework · 27 Frontier and research · 28 Review and interview bank |
+| Reference | Glossary · Cheat sheet |
+
+## What every chapter contains
+
+Header with level chip, reading time, part strip and lifecycle mini-map → **Predict first** box → short sections with 4–7 SVG figures, worked numbers and OrderDesk traces → **Supporting concept** boxes → **Pause and recall** prompts (≥ 3) → **interactive widgets or steppers** where they teach something → **Misconceptions**, **In interviews** and **In your evaluation framework** boxes → **multiple-choice quiz** (8–10 questions, instant feedback and explanation, score saved and shown on the home page; from ch02, 2–3 questions review earlier chapters) → **open questions** (4–5) → sources → **recall card** → "I can explain this" toggle → pager.
+
+## Build schedule
+
+- **Session 1 (done, 2026-11-27):** design system, home page, Chapter 01 as the template, PROGRESS.md, checking tools.
+- **Sessions 2–28:** one chapter each, in order. To start one, say "build the next chapter".
+- **Sessions 29–30:** glossary and cheat sheet.
+- Each session: write the chapter, link it from the previous chapter and the home page, run the checks (`check.py`, `chain.py`, svglint, phone, jscheck, screenshots), update PROGRESS.md and `docs/DISCUSSION_LOG.md`.

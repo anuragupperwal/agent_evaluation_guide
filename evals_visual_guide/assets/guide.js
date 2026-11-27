@@ -1,0 +1,233 @@
+/* Trace to Verdict: theme toggle, auto table of contents, "I can explain this" progress,
+   multiple-choice quizzes with saved scores, and steppers.
+   Loaded in <head> without defer so the saved theme applies before first paint.
+   All storage access is wrapped: the guide must work with storage blocked. */
+(function () {
+  var THEME_KEY = "t2v-theme";
+  var DONE_KEY = "t2v-done";
+  var QUIZ_KEY = "t2v-quiz";
+  var root = document.documentElement;
+
+  function read(key) {
+    try { return window.localStorage.getItem(key); } catch (e) { return null; }
+  }
+  function write(key, value) {
+    try { window.localStorage.setItem(key, value); } catch (e) { /* storage unavailable */ }
+  }
+  function readJSON(key, fallback) {
+    try {
+      var v = JSON.parse(read(key) || "null");
+      return v === null ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+  function doneList() {
+    var v = readJSON(DONE_KEY, []);
+    return Array.isArray(v) ? v : [];
+  }
+  function quizStore() {
+    var v = readJSON(QUIZ_KEY, {});
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  }
+
+  var saved = read(THEME_KEY);
+  if (saved === "light" || saved === "dark") root.setAttribute("data-theme", saved);
+
+  function effectiveTheme() {
+    var t = root.getAttribute("data-theme");
+    if (t === "light" || t === "dark") return t;
+    try {
+      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    } catch (e) { return "light"; }
+  }
+
+  function each(list, fn) { Array.prototype.forEach.call(list, fn); }
+
+  /* ---------- multiple-choice quizzes ---------- */
+  function initQuiz(set) {
+    var quizId = set.getAttribute("data-quiz");
+    var items = set.querySelectorAll(".mcq");
+    var scoreEl = set.querySelector("[data-score]");
+    var totalEl = set.querySelector("[data-total]");
+    var resetBtn = set.querySelector("[data-quiz-reset]");
+    if (totalEl) totalEl.textContent = String(items.length);
+
+    function load() {
+      var all = quizStore();
+      var mine = all[quizId];
+      return mine && typeof mine === "object" && mine.answers ? mine : { answers: {}, total: items.length };
+    }
+    function save(state) {
+      var all = quizStore();
+      state.total = items.length;
+      all[quizId] = state;
+      write(QUIZ_KEY, JSON.stringify(all));
+    }
+    function refreshScore(state) {
+      var right = 0;
+      Object.keys(state.answers).forEach(function (k) { if (state.answers[k].ok) right++; });
+      if (scoreEl) scoreEl.textContent = String(right);
+    }
+
+    function show(item, chosenIdx) {
+      var opts = item.querySelectorAll(".mcq-opt");
+      var correctIdx = -1;
+      each(opts, function (o, i) {
+        o.disabled = true;
+        if (o.hasAttribute("data-correct")) { o.classList.add("is-answer"); correctIdx = i; }
+      });
+      var ok = chosenIdx === correctIdx;
+      if (!ok && opts[chosenIdx]) opts[chosenIdx].classList.add("is-wrong");
+      var why = item.querySelector(".mcq-why");
+      if (why) {
+        var v = why.querySelector(".mcq-verdict");
+        if (!v) {
+          v = document.createElement("span");
+          v.className = "mcq-verdict";
+          var first = why.firstElementChild;
+          if (first) first.insertBefore(v, first.firstChild); else why.appendChild(v);
+        }
+        v.className = "mcq-verdict " + (ok ? "ok" : "no");
+        v.textContent = ok ? "Correct. " : "Not quite. ";
+        why.hidden = false;
+      }
+      return ok;
+    }
+    function clear(item) {
+      each(item.querySelectorAll(".mcq-opt"), function (o) {
+        o.disabled = false;
+        o.classList.remove("is-answer", "is-wrong");
+      });
+      var why = item.querySelector(".mcq-why");
+      if (why) why.hidden = true;
+    }
+
+    var state = load();
+    each(items, function (item, qi) {
+      var qid = item.getAttribute("data-q") || String(qi + 1);
+      var opts = item.querySelectorAll(".mcq-opt");
+      if (state.answers[qid] && typeof state.answers[qid].pick === "number") show(item, state.answers[qid].pick);
+      each(opts, function (o, oi) {
+        o.addEventListener("click", function () {
+          if (o.disabled) return;
+          var ok = show(item, oi);
+          state.answers[qid] = { pick: oi, ok: ok };
+          save(state);
+          refreshScore(state);
+        });
+      });
+    });
+    refreshScore(state);
+    if (resetBtn) {
+      resetBtn.addEventListener("click", function () {
+        state = { answers: {}, total: items.length };
+        save(state);
+        each(items, clear);
+        refreshScore(state);
+      });
+    }
+  }
+
+  /* ---------- steppers ---------- */
+  function initStepper(st) {
+    var frames = st.querySelectorAll(".step-frame");
+    if (!frames.length) return;
+    var prev = st.querySelector("[data-step-prev]");
+    var next = st.querySelector("[data-step-next]");
+    var count = st.querySelector("[data-step-count]");
+    var map = st.querySelector("[data-step-map]");
+    var cells = map ? map.querySelectorAll("li") : [];
+    var i = 0;
+    st.classList.add("is-live");
+    function render() {
+      each(frames, function (f, k) { f.hidden = k !== i; });
+      var stages = (frames[i].getAttribute("data-stage") || "").split(",").map(function (s) { return parseInt(s, 10); });
+      each(cells, function (c, k) { c.classList.toggle("on", stages.indexOf(k + 1) !== -1); });
+      if (count) count.textContent = "Step " + (i + 1) + " of " + frames.length;
+      if (prev) prev.disabled = i === 0;
+      if (next) next.disabled = i === frames.length - 1;
+    }
+    if (prev) prev.addEventListener("click", function () { if (i > 0) { i--; render(); } });
+    if (next) next.addEventListener("click", function () { if (i < frames.length - 1) { i++; render(); } });
+    render();
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    /* Theme toggle */
+    var btn = document.getElementById("theme-toggle");
+    function label() {
+      if (btn) btn.textContent = effectiveTheme() === "dark" ? "Light theme" : "Dark theme";
+    }
+    if (btn) {
+      label();
+      btn.addEventListener("click", function () {
+        var next = effectiveTheme() === "dark" ? "light" : "dark";
+        root.setAttribute("data-theme", next);
+        write(THEME_KEY, next);
+        label();
+      });
+    }
+
+    /* Auto table of contents from h2[id] inside main.chapter */
+    var main = document.querySelector("main.chapter");
+    var targets = document.querySelectorAll("[data-toc]");
+    if (main && targets.length) {
+      var heads = main.querySelectorAll("h2[id]");
+      each(targets, function (target) {
+        var ol = document.createElement("ol");
+        each(heads, function (h) {
+          var li = document.createElement("li");
+          var a = document.createElement("a");
+          a.href = "#" + h.id;
+          a.textContent = h.getAttribute("data-short") || h.textContent;
+          li.appendChild(a);
+          ol.appendChild(li);
+        });
+        target.appendChild(ol);
+      });
+    }
+
+    /* Chapter "I can explain this" checkbox */
+    var toggle = document.getElementById("done-toggle");
+    if (toggle) {
+      var ch = toggle.getAttribute("data-chapter");
+      toggle.checked = doneList().indexOf(ch) !== -1;
+      toggle.addEventListener("change", function () {
+        var list = doneList().filter(function (x) { return x !== ch; });
+        if (toggle.checked) list.push(ch);
+        write(DONE_KEY, JSON.stringify(list));
+      });
+    }
+
+    each(document.querySelectorAll(".mcq-set[data-quiz]"), initQuiz);
+    each(document.querySelectorAll("[data-stepper]"), initStepper);
+
+    /* Home page progress: explained chapters and quiz scores */
+    var rows = document.querySelectorAll("[data-ch]");
+    if (rows.length) {
+      var done = doneList();
+      var quiz = quizStore();
+      var count = 0;
+      each(rows, function (r) {
+        var id = r.getAttribute("data-ch");
+        if (done.indexOf(id) !== -1) {
+          r.classList.add("is-done");
+          count++;
+        }
+        var q = quiz[id];
+        if (q && q.answers) {
+          var keys = Object.keys(q.answers);
+          if (keys.length) {
+            var right = keys.filter(function (k) { return q.answers[k].ok; }).length;
+            var when = r.querySelector(".ch-when");
+            if (when) {
+              when.setAttribute("data-score", "· quiz " + right + "/" + (q.total || keys.length));
+              r.classList.add("has-score");
+            }
+          }
+        }
+      });
+      var out = document.getElementById("progress-count");
+      if (out) out.textContent = String(count);
+    }
+  });
+})();

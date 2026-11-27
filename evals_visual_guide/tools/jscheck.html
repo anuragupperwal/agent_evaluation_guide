@@ -1,0 +1,79 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{margin:0}iframe{border:0;width:1280px;height:900px;display:block}</style></head>
+<body>
+<pre id="out">pending</pre>
+<iframe id="f"></iframe>
+<script>
+// jscheck.html?page=<abs path>. Clicks through every interactive part of a page and reports
+// what happened: quizzes (answer, explanation, score, reset), steppers (frames, map), widgets.
+var page = new URLSearchParams(location.search).get("page");
+var f = document.getElementById("f");
+f.src = "file://" + page;
+f.onload = function () {
+  setTimeout(function () {
+    var d = f.contentDocument, w = f.contentWindow, out = [], bad = 0;
+    function ok(cond, msg) { out.push((cond ? "ok   " : "FAIL ") + msg); if (!cond) bad++; }
+    w.onerror = function (m) { out.push("FAIL js error: " + m); bad++; };
+
+    d.querySelectorAll(".mcq-set").forEach(function (set) {
+      var id = set.getAttribute("data-quiz");
+      var items = set.querySelectorAll(".mcq");
+      var reset = set.querySelector("[data-quiz-reset]");
+      if (reset) reset.click();
+      var right = 0;
+      items.forEach(function (it, i) {
+        var opts = it.querySelectorAll(".mcq-opt");
+        var pick = i % 2 === 0 ? it.querySelector("[data-correct]") : opts[0];
+        if (pick.hasAttribute("data-correct")) right++;
+        pick.click();
+        var why = it.querySelector(".mcq-why");
+        ok(why && !why.hidden, "quiz " + id + " q" + (i + 1) + ": explanation shown");
+        ok(Array.prototype.every.call(opts, function (o) { return o.disabled; }), "quiz " + id + " q" + (i + 1) + ": options locked");
+        ok(it.querySelectorAll(".is-answer").length === 1, "quiz " + id + " q" + (i + 1) + ": correct option marked");
+      });
+      var score = set.querySelector("[data-score]");
+      ok(score && score.textContent === String(right), "quiz " + id + ": score " + (score && score.textContent) + " (expected " + right + ")");
+      var store = JSON.parse(w.localStorage.getItem("t2v-quiz") || "{}");
+      ok(store[id] && Object.keys(store[id].answers).length === items.length, "quiz " + id + ": saved to storage");
+      if (reset) {
+        reset.click();
+        ok(score.textContent === "0" && set.querySelectorAll(".mcq-why:not([hidden])").length === 0, "quiz " + id + ": reset clears");
+      }
+    });
+
+    d.querySelectorAll("[data-stepper]").forEach(function (st, si) {
+      var frames = st.querySelectorAll(".step-frame");
+      var next = st.querySelector("[data-step-next]");
+      var prev = st.querySelector("[data-step-prev]");
+      var visible = function () { return Array.prototype.filter.call(frames, function (fr) { return !fr.hidden; }).length; };
+      ok(visible() === 1, "stepper " + si + ": one frame visible at start");
+      ok(prev.disabled, "stepper " + si + ": back disabled at start");
+      for (var k = 1; k < frames.length; k++) next.click();
+      ok(visible() === 1 && !frames[frames.length - 1].hidden, "stepper " + si + ": reaches last frame");
+      ok(next.disabled, "stepper " + si + ": next disabled at end");
+      var want = frames[frames.length - 1].getAttribute("data-stage").split(",").length;
+      var on = st.querySelectorAll("[data-step-map] li.on").length;
+      ok(on === want, "stepper " + si + ": map highlights " + on + " stages (expected " + want + ")");
+      ok(st.querySelector("[data-step-count]").textContent === "Step " + frames.length + " of " + frames.length, "stepper " + si + ": counter text");
+    });
+
+    var run = d.getElementById("run20"), temp = d.getElementById("temp");
+    if (run && temp) {
+      temp.value = "0.1"; temp.dispatchEvent(new w.Event("input"));
+      var top = d.querySelector("#temp-bars .bar-val").textContent;
+      ok(parseFloat(top) > 0.99, "temperature 0.1: top token p=" + top);
+      temp.value = "2"; temp.dispatchEvent(new w.Event("input"));
+      run.click();
+      var txt = d.getElementById("run-out").textContent;
+      ok(/approved \d+, denied \d+, processed \d+, delayed \d+/.test(txt), "20 samples reported: " + txt.slice(0, 80) + "…");
+    }
+
+    var toggle = d.getElementById("done-toggle");
+    if (toggle) { toggle.click(); ok(JSON.parse(w.localStorage.getItem("t2v-done") || "[]").length > 0, "done toggle saves"); toggle.click(); }
+
+    out.push(bad ? bad + " failure(s)" : "all interactive checks passed");
+    document.getElementById("out").textContent = out.join("\n");
+  }, 600);
+};
+</script>
+</body></html>

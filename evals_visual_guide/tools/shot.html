@@ -1,0 +1,24 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;overflow:hidden}iframe{border:0;display:block}</style></head>
+<body>
+<iframe id="f"></iframe>
+<script>
+// shot.html?page=<abs path>&at=<element id>&theme=light|dark&w=1280&h=1300
+// or &sel=<css selector>&n=<index> instead of &at, e.g. &sel=figure.fig&n=3 for the 4th figure
+// Frames one region of a page for a headless screenshot:
+// "$CHROME" --headless=new --hide-scrollbars --allow-file-access-from-files --window-size=1280,1300 \
+//   --virtual-time-budget=3000 --screenshot=out.png "file://$PWD/tools/shot.html?page=...&at=tools&theme=light"
+var q = new URLSearchParams(location.search);
+var f = document.getElementById("f");
+f.width = q.get("w") || 1280;
+f.height = q.get("h") || 1300;
+f.src = "file://" + q.get("page");
+f.onload = function () {
+  var d = f.contentDocument;
+  if (q.get("theme")) d.documentElement.setAttribute("data-theme", q.get("theme"));
+  var el = q.get("at") ? d.getElementById(q.get("at")) :
+    q.get("sel") ? d.querySelectorAll(q.get("sel"))[parseInt(q.get("n") || "0", 10)] : null;
+  if (el) f.contentWindow.scrollTo(0, el.getBoundingClientRect().top + f.contentWindow.scrollY - 70);
+};
+</script>
+</body></html>

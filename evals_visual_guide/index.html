@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trace to Verdict</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="index.html">Trace <span>→</span> Verdict</a>
+    <div class="crumbs">A visual study guide to evaluating AI agents</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page">
+<main class="home">
+
+  <section class="home-hero">
+    <p class="eyebrow">Study guide · <b>agent evaluation, from invocation to final answer</b></p>
+    <h1>Trace to Verdict</h1>
+    <p class="lede">An agent run leaves a trace: every model call, tool call, result and decision, from the moment it is invoked to the final answer and whatever it changed in the world. Evaluation is how you turn that trace into a verdict you can trust. This guide starts from zero, with what an agent is, and ends where the research is today. Each chapter covers one idea in depth, with diagrams, interactive examples, recall prompts and a quiz.</p>
+    <div class="stat-row">
+      <div class="stat"><b>28</b><span>chapters in 5 parts</span></div>
+      <div class="stat"><b>L1 → L5</b><span>newbie to expert</span></div>
+      <div class="stat"><b>~26 h</b><span>reading, plus quizzes</span></div>
+      <div class="stat"><b id="progress-count">0</b><span>chapters you've marked as explained</span></div>
+    </div>
+  </section>
+
+  <h2 id="lifecycle">The lifecycle map</h2>
+  <p class="section-lede">This one diagram organizes the whole guide. An agent run moves through twelve stages in five phases. Each stage can fail on its own, so each one can be measured on its own. Every chapter opens with a small copy of this map with its own stages highlighted. By the end, you should be able to draw it from memory and say, for each stage, what to measure, how to grade it and what usually breaks.</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg xwide" viewBox="0 0 760 426" role="img" aria-label="The agent lifecycle: five phases left to right. Intake has invocation and understanding. Plan has planning. Act has tool choice, tool arguments, execution and observation. Update has context and memory, and reflection. Finish has stopping, final answer and side effects. A loop arrow runs from Update back to Plan. Two bands underneath list concerns that span every stage and the whole run.">
+        <defs>
+          <marker id="lc-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="lc-aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-accent" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="t-sm t-muted" x="3" y="24">one agent run, start to finish →</text>
+
+        <!-- phase headers -->
+        <rect class="n-plain" x="3" y="36" width="130" height="48" rx="6"/>
+        <text class="t-caps t-muted" x="68" y="54" text-anchor="middle">Phase 1</text>
+        <text class="t-b" x="68" y="73" text-anchor="middle">Intake</text>
+        <rect class="n-plain" x="159" y="36" width="130" height="48" rx="6"/>
+        <text class="t-caps t-muted" x="224" y="54" text-anchor="middle">Phase 2</text>
+        <text class="t-b" x="224" y="73" text-anchor="middle">Plan</text>
+        <rect class="n-plain" x="315" y="36" width="130" height="48" rx="6"/>
+        <text class="t-caps t-muted" x="380" y="54" text-anchor="middle">Phase 3</text>
+        <text class="t-b" x="380" y="73" text-anchor="middle">Act</text>
+        <rect class="n-plain" x="471" y="36" width="130" height="48" rx="6"/>
+        <text class="t-caps t-muted" x="536" y="54" text-anchor="middle">Phase 4</text>
+        <text class="t-b" x="536" y="73" text-anchor="middle">Update</text>
+        <rect class="n-plain" x="627" y="36" width="130" height="48" rx="6"/>
+        <text class="t-caps t-muted" x="692" y="54" text-anchor="middle">Phase 5</text>
+        <text class="t-b" x="692" y="73" text-anchor="middle">Finish</text>
+        <line x1="133" y1="60" x2="157" y2="60" marker-end="url(#lc-ah)"/>
+        <line x1="289" y1="60" x2="313" y2="60" marker-end="url(#lc-ah)"/>
+        <line x1="445" y1="60" x2="469" y2="60" marker-end="url(#lc-ah)"/>
+        <line x1="601" y1="60" x2="625" y2="60" marker-end="url(#lc-ah)"/>
+
+        <!-- Intake -->
+        <rect class="n-accent" x="3" y="100" width="130" height="46" rx="5"/>
+        <text class="t-sm t-b" x="13" y="119"><tspan class="t-mono">01</tspan> Invocation</text>
+        <text class="t-xs t-muted" x="13" y="136">input, prompt · ch 09</text>
+        <rect class="n-accent" x="3" y="154" width="130" height="46" rx="5"/>
+        <text class="t-sm t-b" x="13" y="173"><tspan class="t-mono">02</tspan> Understanding</text>
+        <text class="t-xs t-muted" x="13" y="190">intent, routing · ch 09</text>
+
+        <!-- Plan -->
+        <rect class="n-accent" x="159" y="100" width="130" height="46" rx="5"/>
+        <text class="t-sm t-b" x="169" y="119"><tspan class="t-mono">03</tspan> Planning</text>
+        <text class="t-xs t-muted" x="169" y="136">decompose · ch 10</text>
+
+        <!-- Act -->
+        <rect class="n-accent" x="315" y="100" width="130" height="46" rx="5"/>
+        <text class="t-sm t-b" x="325" y="119"><tspan class="t-mono">04</tspan> Tool choice</text>
+        <text class="t-xs t-muted" x="325" y="136">which tool · ch 11</text>
+        <rect class="n-accent" x="315" y="154" width="130" height="46" rx="5"/>
+        <text class="t-sm t-b" x="325" y="173"><tspan class="t-mono">05</tspan> Tool arguments</text>
+        <text class="t-xs t-muted" x="325" y="190">what inputs · ch 11</text>
+        <rect class="n-accent" x="315" y="208" width="130" height="46" rx="5"/>
+        <text class="t-sm t-b" x="325" y="227"><tspan class="t-mono">06</tspan> Execution</text>
+        <text class="t-xs t-muted" x="325" y="244">tool runs · ch 11, 20</text>
+        <rect class="n-accent" x="315" y="262" width="130" height="46" rx="5"/>
+        <text class="t-sm t-b" x="325" y="281"><tspan class="t-mono">07</tspan> Observation</text>
+        <text class="t-xs t-muted" x="325" y="298">reads result · ch 11</text>
+
+        <!-- Update -->
+        <rect class="n-accent" x="471" y="100" width="130" height="46" rx="5"/>
+        <text class="t-sm t-b" x="481" y="119"><tspan class="t-mono">08</tspan> Context, memory</text>
+        <text class="t-xs t-muted" x="481" y="136">what it keeps · ch 12</text>
+        <rect class="n-accent" x="471" y="154" width="130" height="46" rx="5"/>
+        <text class="t-sm t-b" x="481" y="173"><tspan class="t-mono">09</tspan> Reflection</text>
+        <text class="t-xs t-muted" x="481" y="190">self-check · ch 10</text>
+
+        <!-- Finish -->
+        <rect class="n-accent" x="627" y="100" width="130" height="46" rx="5"/>
+        <text class="t-sm t-b" x="637" y="119"><tspan class="t-mono">10</tspan> Stopping</text>
+        <text class="t-xs t-muted" x="637" y="136">when to end · ch 13</text>
+        <rect class="n-accent" x="627" y="154" width="130" height="46" rx="5"/>
+        <text class="t-sm t-b" x="637" y="173"><tspan class="t-mono">11</tspan> Final answer</text>
+        <text class="t-xs t-muted" x="637" y="190">what it says · ch 14</text>
+        <rect class="n-accent" x="627" y="208" width="130" height="46" rx="5"/>
+        <text class="t-sm t-b" x="637" y="227"><tspan class="t-mono">12</tspan> Side effects</text>
+        <text class="t-xs t-muted" x="637" y="244">what it changed · ch 15</text>
+
+        <!-- the loop -->
+        <path class="e-accent" d="M536,200 V330 H224 V148" marker-end="url(#lc-aha)"/>
+        <text class="t-sm t-accent" x="380" y="348" text-anchor="middle">loop: phases 2 to 4 repeat once per step until the agent stops</text>
+
+        <!-- cross-cutting -->
+        <rect class="n-sunken" x="3" y="362" width="754" height="26" rx="5"/>
+        <text class="t-sm" x="13" y="379"><tspan class="t-b">At every stage:</tspan> cost and latency (ch 22) · safety, security and policy (ch 21)</text>
+        <rect class="n-sunken" x="3" y="394" width="754" height="26" rx="5"/>
+        <text class="t-sm" x="13" y="411"><tspan class="t-b">Across the whole run:</tspan> trajectory (ch 13) · conversations (ch 16) · many agents (ch 17)</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 0.1</b>The lifecycle map. Chapter 04 builds it up piece by piece, and Part 3 (Chapters 09–17) gives each stage its own chapter. On a phone, scroll the map sideways.</figcaption>
+  </figure>
+
+  <h2 id="ladder">From newbie to expert</h2>
+  <p class="section-lede">The five parts are five levels, and each one assumes only the levels below it. Nothing is assumed beyond basic programming. Supporting topics such as tokens, sampling, embeddings, statistics and RAG are taught where they're first needed, in dashed “Supporting concept” boxes.</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 760 300" role="img" aria-label="A staircase of five levels rising left to right: L1 Foundations, chapters 1 to 5; L2 Graders, chapters 6 to 8; L3 The lifecycle, chapters 9 to 17; L4 Rigour, chapters 18 to 23; L5 Production and research, chapters 24 to 28.">
+        <rect class="n-sunken" x="10" y="200" width="140" height="80" rx="6"/>
+        <text class="t-caps t-muted" x="22" y="220">L1 · Newbie</text>
+        <text class="t-b" x="22" y="240">Foundations</text>
+        <text class="t-xs t-muted" x="22" y="258">ch 01–05</text>
+
+        <rect class="n-sunken" x="160" y="160" width="140" height="120" rx="6"/>
+        <text class="t-caps t-muted" x="172" y="180">L2 · Apprentice</text>
+        <text class="t-b" x="172" y="200">Graders</text>
+        <text class="t-xs t-muted" x="172" y="218">ch 06–08</text>
+
+        <rect class="n-accent" x="310" y="120" width="140" height="160" rx="6"/>
+        <text class="t-caps t-accent" x="322" y="140">L3 · Practitioner</text>
+        <text class="t-b" x="322" y="160">The lifecycle</text>
+        <text class="t-xs t-muted" x="322" y="178">ch 09–17 · the core</text>
+
+        <rect class="n-sunken" x="460" y="80" width="140" height="200" rx="6"/>
+        <text class="t-caps t-muted" x="472" y="100">L4 · Advanced</text>
+        <text class="t-b" x="472" y="120">Rigour</text>
+        <text class="t-xs t-muted" x="472" y="138">ch 18–23</text>
+
+        <rect class="n-plain n-thick" x="610" y="40" width="140" height="240" rx="6"/>
+        <text class="t-caps t-muted" x="622" y="60">L5 · Expert</text>
+        <text class="t-b" x="622" y="80">Production, research</text>
+        <text class="t-xs t-muted" x="622" y="98">ch 24–28</text>
+
+        <text class="t-sm t-muted" x="750" y="296" text-anchor="end">difficulty rises left to right →</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 0.2</b>The five levels. L3 is the core of the guide: one chapter per lifecycle stage.</figcaption>
+  </figure>
+  <div class="cols-3">
+    <div class="card"><h4>After L1–L2</h4><p class="small">You can explain what an agent is, why evaluating one is harder than testing software, the vocabulary, the basic metrics, and the three kinds of grader with their trade-offs.</p></div>
+    <div class="card"><h4>After L3</h4><p class="small">For any stage of an agent run, you can say what to measure, how to grade it, what usually goes wrong, and which signal in the trace shows it.</p></div>
+    <div class="card"><h4>After L4–L5</h4><p class="small">You can build datasets and environments, report results with honest uncertainty, run evals in CI and production, design a whole evaluation framework, and discuss open research problems.</p></div>
+  </div>
+
+  <h2 id="how">How to study a chapter</h2>
+  <p class="section-lede">Reading alone feels like learning, but most of it is gone within a week. What makes it stick is predicting before you read and recalling after. Every chapter is built around that.</p>
+  <ol class="steps">
+    <li><b>Predict</b>Answer the amber <em>Predict first</em> box on paper before reading. Tag each answer “sure” or “guess”. Wrong guesses show you where to read slowly.</li>
+    <li><b>Read and pause</b>When you hit a <em>Pause and recall</em> strip, answer it from memory before opening it.</li>
+    <li><b>Play</b>Use the interactive widgets and steppers. Change one input and predict the result before you look.</li>
+    <li><b>Quiz</b>Take the multiple-choice quiz (your score is saved), then answer the open questions out loud.</li>
+    <li><b>Explain it back</b>Explain the recall card's lines without notes. Only then tick “I can explain this”.</li>
+    <li><b>Review later</b>Every quiz includes questions from earlier chapters. Retake an old quiz after 1 day, 1 week and 1 month.</li>
+  </ol>
+
+  <h2 id="paths">Three ways through</h2>
+  <div class="paths">
+    <div class="card">
+      <h4>Build an evaluation framework</h4>
+      <p class="seq">01 → 03 → 04 → 06 → 07 → 11 → 13 → 15 → 18 → 20 → 25 → 26</p>
+      <p>The minimum to design and build a general framework that evaluates every stage of an agent run.</p>
+    </div>
+    <div class="card">
+      <h4>Interview preparation</h4>
+      <p class="seq">02 → 03 → 04 → 07 → 13 → 14 → 18 → 23 → 26 → 28</p>
+      <p>The concepts interviewers test most: definitions, LLM judges, trajectories, statistics, benchmarks and system design.</p>
+    </div>
+    <div class="card">
+      <h4>Research depth</h4>
+      <p class="seq">07 → 10 → 13 → 17 → 18 → 21 → 23 → 27</p>
+      <p>The papers behind judges, reasoning faithfulness, multi-agent failure, statistics, safety evals and benchmarks.</p>
+    </div>
+  </div>
+
+  <h2 id="chapters">All chapters</h2>
+  <p class="section-lede">Chapters are released one at a time. Greyed rows aren't written yet. Rows with a blue number are the core path for building an evaluation framework.</p>
+
+  <section class="part-block">
+    <h3><span class="eyebrow">Part 1 · L1 · Newbie</span> Foundations</h3>
+    <p>What an agent is, why evaluating one is hard, the vocabulary, the lifecycle map and basic metrics.</p>
+    <ol class="ch-list">
+      <li class="ch-row is-core" data-ch="01"><a href="chapters/01-agents-from-zero.html"><span class="ch-num">01</span><span class="ch-name">Agents from zero: what you're evaluating</span><span class="ch-when">L1 · 55 min</span><span class="ch-desc">Tokens, sampling, tools and the agent loop, with an eye on where each one can go wrong.</span></a></li>
+      <li class="ch-row" data-ch="02"><div class="ch-link is-soon"><span class="ch-num">02</span><span class="ch-name">Why evaluating agents is hard</span><span class="ch-when">L1 · soon</span><span class="ch-desc">Non-determinism, compounding errors, many valid paths, and evaluation by “vibes”.</span></div></li>
+      <li class="ch-row is-core" data-ch="03"><div class="ch-link is-soon"><span class="ch-num">03</span><span class="ch-name">The vocabulary of evaluation</span><span class="ch-when">L1 · soon</span><span class="ch-desc">Task, trial, transcript, trajectory, grader, rubric, metric, suite, harness, benchmark.</span></div></li>
+      <li class="ch-row is-core" data-ch="04"><div class="ch-link is-soon"><span class="ch-num">04</span><span class="ch-name">The agent lifecycle as an evaluation surface</span><span class="ch-when">L1 · soon</span><span class="ch-desc">The master map: twelve stages, their failure modes, and the signal each leaves.</span></div></li>
+      <li class="ch-row" data-ch="05"><div class="ch-link is-soon"><span class="ch-num">05</span><span class="ch-name">Metrics 101</span><span class="ch-when">L1 · soon</span><span class="ch-desc">From exact match and F1 to semantic similarity, success rate, cost and steps.</span></div></li>
+    </ol>
+  </section>
+
+  <section class="part-block">
+    <h3><span class="eyebrow">Part 2 · L2 · Apprentice</span> Graders: who decides pass or fail</h3>
+    <p>The three ways to turn a run into a score, and how to trust each one.</p>
+    <ol class="ch-list">
+      <li class="ch-row is-core" data-ch="06"><div class="ch-link is-soon"><span class="ch-num">06</span><span class="ch-name">Code-based graders</span><span class="ch-when">L2 · soon</span><span class="ch-desc">Assertions, schemas, unit tests, state checks: fast, cheap and exact where they apply.</span></div></li>
+      <li class="ch-row is-core" data-ch="07"><div class="ch-link is-soon"><span class="ch-num">07</span><span class="ch-name">LLM-as-a-judge</span><span class="ch-when">L2 · soon</span><span class="ch-desc">Rubrics, pointwise and pairwise judging, judge biases, and calibrating against people.</span></div></li>
+      <li class="ch-row" data-ch="08"><div class="ch-link is-soon"><span class="ch-num">08</span><span class="ch-name">Human evaluation and agreement</span><span class="ch-when">L2 · soon</span><span class="ch-desc">Annotation guidelines, Cohen's kappa from scratch, and humans as the reference for judges.</span></div></li>
+    </ol>
+  </section>
+
+  <section class="part-block">
+    <h3><span class="eyebrow">Part 3 · L3 · Practitioner</span> Evaluating the lifecycle</h3>
+    <p>The core of the guide. One chapter per stage of the lifecycle map, then whole runs, conversations and teams of agents.</p>
+    <ol class="ch-list">
+      <li class="ch-row" data-ch="09"><div class="ch-link is-soon"><span class="ch-num">09</span><span class="ch-name">Input, invocation and understanding</span><span class="ch-when">L3 · soon</span><span class="ch-desc">Routing accuracy, asking for clarification, correct refusals, following instructions.</span></div></li>
+      <li class="ch-row" data-ch="10"><div class="ch-link is-soon"><span class="ch-num">10</span><span class="ch-name">Planning and reasoning</span><span class="ch-when">L3 · soon</span><span class="ch-desc">Plan quality, plan adherence, reflection, and whether stated reasoning is faithful.</span></div></li>
+      <li class="ch-row is-core" data-ch="11"><div class="ch-link is-soon"><span class="ch-num">11</span><span class="ch-name">Tool use</span><span class="ch-when">L3 · soon</span><span class="ch-desc">Choosing tools, building arguments, ordering calls, and recovering from errors.</span></div></li>
+      <li class="ch-row" data-ch="12"><div class="ch-link is-soon"><span class="ch-num">12</span><span class="ch-name">Retrieval, context and memory</span><span class="ch-when">L3 · soon</span><span class="ch-desc">RAG metrics from first principles, context loss, memory recall and staleness.</span></div></li>
+      <li class="ch-row is-core" data-ch="13"><div class="ch-link is-soon"><span class="ch-num">13</span><span class="ch-name">Trajectories</span><span class="ch-when">L3 · soon</span><span class="ch-desc">Matching paths, grading each step, loops and waste, and many valid routes.</span></div></li>
+      <li class="ch-row" data-ch="14"><div class="ch-link is-soon"><span class="ch-num">14</span><span class="ch-name">The final answer</span><span class="ch-when">L3 · soon</span><span class="ch-desc">Correctness, groundedness, hallucination, claim-by-claim checking and citations.</span></div></li>
+      <li class="ch-row is-core" data-ch="15"><div class="ch-link is-soon"><span class="ch-num">15</span><span class="ch-name">Side effects and environment state</span><span class="ch-when">L3 · soon</span><span class="ch-desc">Judge what changed in the world, not what the agent says it did.</span></div></li>
+      <li class="ch-row" data-ch="16"><div class="ch-link is-soon"><span class="ch-num">16</span><span class="ch-name">Multi-turn and conversational agents</span><span class="ch-when">L3 · soon</span><span class="ch-desc">Simulated users, goal completion across turns, and handoffs.</span></div></li>
+      <li class="ch-row" data-ch="17"><div class="ch-link is-soon"><span class="ch-num">17</span><span class="ch-name">Multi-agent systems</span><span class="ch-when">L3 · soon</span><span class="ch-desc">Blame attribution, coordination failures, and a taxonomy of multi-agent failures.</span></div></li>
+    </ol>
+  </section>
+
+  <section class="part-block">
+    <h3><span class="eyebrow">Part 4 · L4 · Advanced</span> Rigour</h3>
+    <p>Making results trustworthy: statistics, data, environments, safety, cost and benchmarks.</p>
+    <ol class="ch-list">
+      <li class="ch-row is-core" data-ch="18"><div class="ch-link is-soon"><span class="ch-num">18</span><span class="ch-name">Statistics for evals</span><span class="ch-when">L4 · soon</span><span class="ch-desc">From mean and variance to confidence intervals, the bootstrap, pass@k and sample size.</span></div></li>
+      <li class="ch-row" data-ch="19"><div class="ch-link is-soon"><span class="ch-num">19</span><span class="ch-name">Datasets and error analysis</span><span class="ch-when">L4 · soon</span><span class="ch-desc">Golden sets, synthetic data, mining real traces, and finding failure categories.</span></div></li>
+      <li class="ch-row is-core" data-ch="20"><div class="ch-link is-soon"><span class="ch-num">20</span><span class="ch-name">Evaluation environments</span><span class="ch-when">L4 · soon</span><span class="ch-desc">Sandboxes, mocks, record and replay, resettable state, and making runs repeatable.</span></div></li>
+      <li class="ch-row" data-ch="21"><div class="ch-link is-soon"><span class="ch-num">21</span><span class="ch-name">Safety, security and robustness</span><span class="ch-when">L4 · soon</span><span class="ch-desc">Prompt-injection evals, red-teaming, harmful actions and policy compliance.</span></div></li>
+      <li class="ch-row" data-ch="22"><div class="ch-link is-soon"><span class="ch-num">22</span><span class="ch-name">Cost, latency and efficiency</span><span class="ch-when">L4 · soon</span><span class="ch-desc">Cost per success, latency percentiles, and the accuracy-versus-cost frontier.</span></div></li>
+      <li class="ch-row" data-ch="23"><div class="ch-link is-soon"><span class="ch-num">23</span><span class="ch-name">The benchmark landscape</span><span class="ch-when">L4 · soon</span><span class="ch-desc">SWE-bench, τ-bench, WebArena, GAIA, OSWorld and others, and how to read a leaderboard.</span></div></li>
+    </ol>
+  </section>
+
+  <section class="part-block">
+    <h3><span class="eyebrow">Part 5 · L5 · Expert</span> Production and research</h3>
+    <p>Evaluating agents in production, building a framework, and the frontier.</p>
+    <ol class="ch-list">
+      <li class="ch-row" data-ch="24"><div class="ch-link is-soon"><span class="ch-num">24</span><span class="ch-name">From observability to online evals</span><span class="ch-when">L5 · soon</span><span class="ch-desc">Tracing, sampling live traffic, feedback signals, drift and guardrails.</span></div></li>
+      <li class="ch-row is-core" data-ch="25"><div class="ch-link is-soon"><span class="ch-num">25</span><span class="ch-name">Eval-driven development and CI</span><span class="ch-when">L5 · soon</span><span class="ch-desc">Regression suites, eval gates, the improvement loop, and the tool landscape.</span></div></li>
+      <li class="ch-row is-core" data-ch="26"><div class="ch-link is-soon"><span class="ch-num">26</span><span class="ch-name">Designing an agentic evaluation framework</span><span class="ch-when">L5 · soon</span><span class="ch-desc">A reference architecture and its open design decisions, written as questions.</span></div></li>
+      <li class="ch-row" data-ch="27"><div class="ch-link is-soon"><span class="ch-num">27</span><span class="ch-name">Frontier and research</span><span class="ch-when">L5 · soon</span><span class="ch-desc">Agent-as-a-judge, reward hacking, evaluation awareness, and open problems.</span></div></li>
+      <li class="ch-row" data-ch="28"><div class="ch-link is-soon"><span class="ch-num">28</span><span class="ch-name">Review and interview bank</span><span class="ch-when">L5 · soon</span><span class="ch-desc">Cumulative questions, system design drills, red flags and a review schedule.</span></div></li>
+    </ol>
+    <p class="small muted" style="margin-top:12px">Coming at the end: a glossary of every term, and a one-page cheat sheet of the lifecycle map with the metric and grader for each stage.</p>
+  </section>
+
+  <footer class="site-foot">
+    <p>Written November 2026. Benchmark scores, API fields and tool features change every few months; the concepts change slowly. When an API detail here disagrees with current documentation, trust the documentation. A companion guide to <em>Loop to Swarm</em>, which covers how agents and swarms are built.</p>
+  </footer>
+</main>
+</div>
+</body>
+</html>
