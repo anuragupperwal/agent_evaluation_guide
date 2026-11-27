@@ -68,6 +68,27 @@ f.onload = function () {
       ok(/approved \d+, denied \d+, processed \d+, delayed \d+/.test(txt), "20 samples reported: " + txt.slice(0, 80) + "…");
     }
 
+    // Every widget: move each slider to both ends, press each button, and expect the output to change.
+    d.querySelectorAll(".widget").forEach(function (wg) {
+      var id = wg.id || "(widget)";
+      wg.querySelectorAll('input[type="range"]').forEach(function (r) {
+        var start = r.value;
+        r.value = r.min; r.dispatchEvent(new w.Event("input"));
+        var before = wg.textContent;
+        r.value = r.max; r.dispatchEvent(new w.Event("input"));
+        ok(wg.textContent !== before, "widget " + id + ": slider #" + r.id + " updates the widget");
+        r.value = start; r.dispatchEvent(new w.Event("input"));
+      });
+      wg.querySelectorAll("button").forEach(function (b) {
+        var out = wg.querySelector(".widget-out"), before = out ? out.textContent : wg.textContent;
+        b.click();
+        var after = out ? out.textContent : wg.textContent;
+        ok(after !== before, "widget " + id + ": button '" + b.textContent.trim() + "' changes the output");
+      });
+    });
+    var grid = d.getElementById("cp-grid");
+    if (grid) ok(grid.querySelectorAll(".run-row").length === 20, "compounding widget: 20 simulated runs drawn");
+
     var toggle = d.getElementById("done-toggle");
     if (toggle) { toggle.click(); ok(JSON.parse(w.localStorage.getItem("t2v-done") || "[]").length > 0, "done toggle saves"); toggle.click(); }
 

@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Why Agent Evals Are Hard · Trace to Verdict</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html">Trace <span>→</span> Verdict</a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 1 · Foundations · Chapter 02</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 1 · Foundations</b> · Chapter 02 · Level L1 · Newbie</p>
+    <h1>Why evaluating agents is hard</h1>
+    <p class="lede">Testing ordinary software is a solved problem: same input, same output, compare it to the expected one. Agents break every part of that sentence. This chapter names each difficulty, puts a number on it where it can, and shows why “I tried it and it looked fine” is the most expensive sentence in agent development.</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L1</b> Newbie</li>
+      <li><b>50 min</b> reading</li>
+      <li>Builds on: <b>Chapter 01</b></li>
+      <li>Has: <b>2 interactives · 9-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="here"><span>Part 1</span>Foundations</li>
+      <li><span>Part 2</span>Graders</li>
+      <li><span>Part 3</span>Lifecycle</li>
+      <li><span>Part 4</span>Rigour</li>
+      <li><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stages in this chapter: all twelve, and how errors pass from one to the next</p>
+    <ol class="lifemap" aria-label="Lifecycle stages covered in this chapter: all twelve">
+      <li class="on"><span>01</span>Invocation</li>
+      <li class="on"><span>02</span>Understanding</li>
+      <li class="on"><span>03</span>Planning</li>
+      <li class="on"><span>04</span>Tool choice</li>
+      <li class="on"><span>05</span>Arguments</li>
+      <li class="on"><span>06</span>Execution</li>
+      <li class="on"><span>07</span>Observation</li>
+      <li class="on"><span>08</span>Context</li>
+      <li class="on"><span>09</span>Reflection</li>
+      <li class="on"><span>10</span>Stopping</li>
+      <li class="on"><span>11</span>Final answer</li>
+      <li class="on"><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>You try an agent on a task 3 times and it passes all 3. What's the lowest true success rate you'd still believe it might have?</li>
+      <li>A teammate changes the prompt, and the 5 examples they were trying to fix now all work. What could have gone wrong that they wouldn't see?</li>
+      <li>Name three reasons the same agent on the same task could pass on Monday and fail on Tuesday, other than random sampling.</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>Chapter 01 ended with a table: every property that makes an agent useful also makes it hard to evaluate. This chapter goes through those properties one at a time. They come down to one sentence.</p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>Evaluating an agent means measuring a random, multi-step process that acts in a changing world.</strong> <em>Random</em>: one run is one sample. <em>Multi-step</em>: small errors compound, and causes sit far from symptoms. <em>Acts</em>: it has side effects, so outcomes live in the world, not in the text. <em>Changing world</em>: tools, data and models move under you. Each word adds a difficulty, and each difficulty has a known countermeasure.</p>
+  </div>
+
+  <h2 id="three-kinds" data-short="Three kinds of testing">Three kinds of testing, side by side</h2>
+  <p>It helps to put agent evaluation next to the two things it's most often confused with: testing normal software, and evaluating a single model call.</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 300" role="img" aria-label="Three columns. Testing software: input, function, one output, check equals expected. Evaluating one LLM call: input, model, several possible replies, grade with a rubric or judge. Evaluating an agent: input, agent loop, several possible paths, grade the path, the answer and the world state.">
+        <defs>
+          <marker id="f21-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="t-b" x="120" y="30" text-anchor="middle">Testing software</text>
+        <text class="t-b" x="360" y="30" text-anchor="middle">Evaluating one LLM call</text>
+        <text class="t-b" x="600" y="30" text-anchor="middle">Evaluating an agent</text>
+
+        <rect class="n-violet" x="40" y="50" width="160" height="32" rx="5"/><text class="t-sm" x="120" y="71" text-anchor="middle">input</text>
+        <rect class="n-violet" x="280" y="50" width="160" height="32" rx="5"/><text class="t-sm" x="360" y="71" text-anchor="middle">input</text>
+        <rect class="n-violet" x="520" y="50" width="160" height="32" rx="5"/><text class="t-sm" x="600" y="71" text-anchor="middle">input</text>
+        <line x1="120" y1="82" x2="120" y2="100" marker-end="url(#f21-ah)"/>
+        <line x1="360" y1="82" x2="360" y2="100" marker-end="url(#f21-ah)"/>
+        <line x1="600" y1="82" x2="600" y2="100" marker-end="url(#f21-ah)"/>
+
+        <rect class="n-sunken" x="40" y="104" width="160" height="36" rx="5"/><text class="t-sm t-b" x="120" y="127" text-anchor="middle">function</text>
+        <rect class="n-plain" x="280" y="104" width="160" height="36" rx="5"/><text class="t-sm t-b" x="360" y="127" text-anchor="middle">model</text>
+        <rect class="n-accent" x="520" y="104" width="160" height="36" rx="5"/><text class="t-sm t-b" x="600" y="127" text-anchor="middle">agent loop ↻ tools</text>
+
+        <line x1="120" y1="140" x2="120" y2="158" marker-end="url(#f21-ah)"/>
+        <line x1="360" y1="140" x2="306" y2="158" marker-end="url(#f21-ah)"/>
+        <line x1="360" y1="140" x2="360" y2="158" marker-end="url(#f21-ah)"/>
+        <line x1="360" y1="140" x2="414" y2="158" marker-end="url(#f21-ah)"/>
+        <line x1="600" y1="140" x2="546" y2="158" marker-end="url(#f21-ah)"/>
+        <line x1="600" y1="140" x2="600" y2="158" marker-end="url(#f21-ah)"/>
+        <line x1="600" y1="140" x2="654" y2="158" marker-end="url(#f21-ah)"/>
+
+        <rect x="40" y="162" width="160" height="34" rx="5"/><text class="t-sm" x="120" y="184" text-anchor="middle">one output</text>
+        <rect x="282" y="162" width="48" height="34" rx="5"/><text class="t-xs" x="306" y="183" text-anchor="middle">reply A</text>
+        <rect x="336" y="162" width="48" height="34" rx="5"/><text class="t-xs" x="360" y="183" text-anchor="middle">reply B</text>
+        <rect x="390" y="162" width="48" height="34" rx="5"/><text class="t-xs" x="414" y="183" text-anchor="middle">reply C</text>
+        <rect class="n-amber" x="522" y="162" width="48" height="34" rx="5"/><text class="t-xs" x="546" y="183" text-anchor="middle">path 1</text>
+        <rect class="n-amber" x="576" y="162" width="48" height="34" rx="5"/><text class="t-xs" x="600" y="183" text-anchor="middle">path 2</text>
+        <rect class="n-amber" x="630" y="162" width="48" height="34" rx="5"/><text class="t-xs" x="654" y="183" text-anchor="middle">path 3</text>
+
+        <line x1="120" y1="196" x2="120" y2="214" marker-end="url(#f21-ah)"/>
+        <line x1="360" y1="196" x2="360" y2="214" marker-end="url(#f21-ah)"/>
+        <line x1="600" y1="196" x2="600" y2="214" marker-end="url(#f21-ah)"/>
+        <rect class="n-plain" x="40" y="218" width="160" height="34" rx="5"/><text class="t-sm" x="120" y="240" text-anchor="middle">check: == expected</text>
+        <rect class="n-plain" x="280" y="218" width="160" height="34" rx="5"/><text class="t-sm" x="360" y="240" text-anchor="middle">grade: rubric or judge</text>
+        <rect class="n-plain" x="520" y="218" width="160" height="34" rx="5"/><text class="t-sm" x="600" y="240" text-anchor="middle">grade: path, answer, world</text>
+
+        <text class="t-xs t-muted" x="120" y="280" text-anchor="middle">same input → same output</text>
+        <text class="t-xs t-muted" x="360" y="280" text-anchor="middle">same input → different replies</text>
+        <text class="t-xs t-muted" x="600" y="280" text-anchor="middle">same input → different paths and effects</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 2.1</b>Three kinds of testing. Going left to right, both the unit you check and the number of possible results grow. Amber marks the new thing agents add: paths that act on an environment.</figcaption>
+  </figure>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th></th><th>Software test</th><th>One LLM call</th><th>An agent</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Unit checked</strong></td><td>a function's return value</td><td>one reply</td><td>a whole run: steps, answer and world state</td></tr>
+        <tr><td><strong>Same input twice</strong></td><td>same result</td><td>different wording, sometimes a different answer</td><td>different paths, sometimes different outcomes</td></tr>
+        <tr><td><strong>Expected result</strong></td><td>one exact value</td><td>many acceptable replies</td><td>many acceptable paths and replies</td></tr>
+        <tr><td><strong>Pass criterion</strong></td><td>equality or assertion</td><td>rubric, reference, or judge</td><td>all of those, plus checks on actions and state</td></tr>
+        <tr><td><strong>Environment</strong></td><td>usually none, or mocked</td><td>none</td><td>tools, databases, APIs, users</td></tr>
+        <tr><td><strong>Cost per test</strong></td><td>milliseconds, free</td><td>one model call</td><td>many model calls, tool calls and minutes</td></tr>
+        <tr><td><strong>When it fails, ask</strong></td><td>which line is wrong?</td><td>was the prompt or model wrong?</td><td>which step? agent, environment or grader?</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The rest of the chapter works through the right-hand column.</p>
+
+  <h2 id="randomness" data-short="Non-determinism">Non-determinism, revisited</h2>
+  <p>Chapter 01 showed one source of randomness: each token is sampled. In a real agent there are many more, and they matter differently. Some you can <strong>remove</strong> by holding things fixed. Some you can only <strong>measure</strong>, by running many times.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Source of variation</th><th>OrderDesk example</th><th>Remove or measure?</th></tr></thead>
+      <tbody>
+        <tr><td>Token sampling</td><td>“approved” on one run, “denied” on another</td><td><strong>Measure</strong>: run each task several times</td></tr>
+        <tr><td>Model version</td><td>the provider updates the model behind an alias</td><td><strong>Remove</strong>: pin the exact version, and record it</td></tr>
+        <tr><td>Provider infrastructure</td><td>batching changes outputs even at temperature 0</td><td><strong>Measure</strong>: same as sampling</td></tr>
+        <tr><td>Live tool data</td><td>the order's status changes from “delivered” to “returned”</td><td><strong>Remove</strong>: mocks or a fixed test database (Ch 20)</td></tr>
+        <tr><td>Time</td><td>“within 30 days” is true today and false next month</td><td><strong>Remove</strong>: freeze the clock in tests</td></tr>
+        <tr><td>Retrieval index</td><td>a new policy document changes what <code>search_policy</code> returns</td><td><strong>Remove</strong>: version the index used for evals</td></tr>
+        <tr><td>Ordering and timing</td><td>two parallel tool calls finish in a different order</td><td><strong>Measure</strong>, or make the harness order them</td></tr>
+        <tr><td>Simulated users</td><td>a simulated customer phrases things differently each run (Ch 16)</td><td><strong>Measure</strong>: more trials</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The practical rule: <strong>remove every source you can, then measure what's left.</strong> If you don't pin the model and freeze the data, a change in your score could come from your prompt change or from the world shifting, and you can't tell which. That's the answer to Predict question 3.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Give two sources of variation you can remove and one you can only measure. How do you handle each?</summary>
+    <div><p>Removable: model version (pin it), live tool data (mock it or use a fixed test database), time (freeze the clock), retrieval index (version it). Measure-only: token sampling and provider-side numerical noise. You handle those by running each task several times and reporting a rate, ideally with an uncertainty range (Chapter 18).</p></div>
+  </details>
+
+  <h2 id="compounding" data-short="Errors compound">Errors compound</h2>
+  <p>Here is the difficulty that surprises people most. Each step of an agent run is a chance to go wrong, and a run is only right if <em>every</em> step that matters is right.</p>
+
+  <div class="box primer">
+    <span class="box-label">Supporting concept · multiplying probabilities</span>
+    <p>Two events are <strong>independent</strong> if one happening doesn't change the chance of the other. For independent events, the chance that <em>both</em> happen is the product of their chances. A coin landing heads twice is 0.5 × 0.5 = 0.25. A step being right 95% of the time, twice in a row, is 0.95 × 0.95 ≈ 0.90. For <em>n</em> steps in a row it's 0.95 multiplied by itself <em>n</em> times, written 0.95<sup>n</sup>.</p>
+  </div>
+
+  <div class="formula">P(whole run right) = p<sup>n</sup> &nbsp;&nbsp;&nbsp; p = chance one step is right · n = number of steps<br>0.95<sup>10</sup> ≈ 0.60 &nbsp;&nbsp;·&nbsp;&nbsp; 0.95<sup>30</sup> ≈ 0.21 &nbsp;&nbsp;·&nbsp;&nbsp; 0.99<sup>30</sup> ≈ 0.74</div>
+  <p>That answers Predict question 3 from Chapter 01. Ten decisions that are each 95% reliable give a run that is right only about <strong>60%</strong> of the time. A step accuracy that sounds excellent produces a system that fails four times in ten.</p>
+
+  <figure class="fig">
+    <div class="fig-frame chart-wrap" id="compound-chart">
+      <svg class="dg wide" viewBox="0 0 720 320" role="img" aria-label="Line chart: chance that a whole run is right against the number of steps, from 1 to 30, for three per-step accuracies. At 99% per step the run is still 74% right after 30 steps. At 95% it falls to 60% after 10 steps and 21% after 30. At 90% it falls to 35% after 10 steps and 4% after 30.">
+        <!-- legend -->
+        <line class="ln ln-s1" x1="60" y1="8" x2="84" y2="8"/><text class="t-sm" x="90" y="12">99% per step</text>
+        <line class="ln ln-s2" x1="190" y1="8" x2="214" y2="8"/><text class="t-sm" x="220" y="12">95% per step</text>
+        <line class="ln ln-s3" x1="320" y1="8" x2="344" y2="8"/><text class="t-sm" x="350" y="12">90% per step</text>
+        <!-- grid and axes -->
+        <line class="grid" x1="60" y1="20" x2="640" y2="20"/>
+        <line class="grid" x1="60" y1="80" x2="640" y2="80"/>
+        <line class="grid" x1="60" y1="140" x2="640" y2="140"/>
+        <line class="grid" x1="60" y1="200" x2="640" y2="200"/>
+        <line class="axis" x1="60" y1="260" x2="640" y2="260"/>
+        <text class="t-xs t-muted" x="52" y="24" text-anchor="end">100%</text>
+        <text class="t-xs t-muted" x="52" y="84" text-anchor="end">75%</text>
+        <text class="t-xs t-muted" x="52" y="144" text-anchor="end">50%</text>
+        <text class="t-xs t-muted" x="52" y="204" text-anchor="end">25%</text>
+        <text class="t-xs t-muted" x="52" y="264" text-anchor="end">0%</text>
+        <text class="t-xs t-muted" x="60" y="276" text-anchor="middle">1</text>
+        <text class="t-xs t-muted" x="140" y="276" text-anchor="middle">5</text>
+        <text class="t-xs t-muted" x="240" y="276" text-anchor="middle">10</text>
+        <text class="t-xs t-muted" x="340" y="276" text-anchor="middle">15</text>
+        <text class="t-xs t-muted" x="440" y="276" text-anchor="middle">20</text>
+        <text class="t-xs t-muted" x="540" y="276" text-anchor="middle">25</text>
+        <text class="t-xs t-muted" x="640" y="276" text-anchor="middle">30</text>
+        <text class="t-sm t-muted" x="350" y="300" text-anchor="middle">steps in the run (n)</text>
+        <text class="t-sm t-muted" x="16" y="140" text-anchor="middle" transform="rotate(-90 16 140)">chance the whole run is right</text>
+        <!-- series -->
+        <polyline class="ln ln-s1" points="60,22.4 80,24.8 100,27.1 120,29.5 140,31.8 160,34.0 180,36.3 200,38.5 220,40.8 240,42.9 260,45.1 280,47.3 300,49.4 320,51.5 340,53.6 360,55.7 380,57.7 400,59.7 420,61.7 440,63.7 460,65.7 480,67.6 500,69.5 520,71.4 540,73.3 560,75.2 580,77.0 600,78.9 620,80.7 640,82.5"/>
+        <polyline class="ln ln-s2" points="60,32.0 80,43.4 100,54.2 120,64.5 140,74.3 160,83.6 180,92.4 200,100.8 220,108.7 240,116.3 260,123.5 280,130.3 300,136.8 320,143.0 340,148.8 360,154.4 380,159.7 400,164.7 420,169.4 440,174.0 460,178.3 480,182.4 500,186.2 520,189.9 540,193.4 560,196.8 580,199.9 600,202.9 620,205.8 640,208.5"/>
+        <polyline class="ln ln-s3" points="60,44.0 80,65.6 100,85.0 120,102.5 140,118.3 160,132.5 180,145.2 200,156.7 220,167.0 240,176.3 260,184.7 280,192.2 300,199.0 320,205.1 340,210.6 360,215.5 380,220.0 400,224.0 420,227.6 440,230.8 460,233.7 480,236.4 500,238.7 520,240.9 540,242.8 560,244.5 580,246.0 600,247.4 620,248.7 640,249.8"/>
+        <!-- direct labels at the right end -->
+        <text class="t-sm" x="648" y="86">99%: 74%</text>
+        <text class="t-sm" x="648" y="212">95%: 21%</text>
+        <text class="t-sm" x="648" y="252">90%: 4%</text>
+        <!-- annotation -->
+        <circle class="dot-s2" cx="240" cy="116.3" r="5"/>
+        <text class="t-sm t-b" x="252" y="108">10 steps at 95% each → 60%</text>
+        <!-- hover layer (filled in by script) -->
+        <line class="xhair" id="cc-x" x1="0" y1="20" x2="0" y2="260" visibility="hidden"/>
+        <circle class="dot-s1" id="cc-d1" cx="0" cy="0" r="4" visibility="hidden"/>
+        <circle class="dot-s2" id="cc-d2" cx="0" cy="0" r="4" visibility="hidden"/>
+        <circle class="dot-s3" id="cc-d3" cx="0" cy="0" r="4" visibility="hidden"/>
+        <rect class="hit" id="cc-hit" x="50" y="20" width="600" height="250"/>
+      </svg>
+      <div class="chart-tip" id="cc-tip" hidden></div>
+    </div>
+    <figcaption><b>Figure 2.2</b>How fast reliability falls with run length. Hover over the chart for exact values. This assumes every step is independent and nothing is ever recovered; real agents are messier in both directions (see below).</figcaption>
+    <details class="table-view">
+      <summary>Show as a table</summary>
+      <div class="table-wrap">
+        <table class="compact">
+          <thead><tr><th>Steps</th><th>99% per step</th><th>95% per step</th><th>90% per step</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>99%</td><td>95%</td><td>90%</td></tr>
+            <tr><td>5</td><td>95%</td><td>77%</td><td>59%</td></tr>
+            <tr><td>10</td><td>90%</td><td>60%</td><td>35%</td></tr>
+            <tr><td>20</td><td>82%</td><td>36%</td><td>12%</td></tr>
+            <tr><td>30</td><td>74%</td><td>21%</td><td>4%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </figure>
+
+  <p>Turn it around and the demand on each step is striking. To keep a 20-step run right 90% of the time, each step must be right 0.9<sup>1/20</sup> ≈ <strong>99.5%</strong> of the time. Try different numbers:</p>
+
+  <div class="widget" id="compound">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Watch errors compound</h4></div>
+    <p class="small muted">Set how reliable each step is and how many steps a run has. Then simulate 20 runs: each cell is a step, the first red cell is where the run went wrong, and grey steps after it don't count.</p>
+    <div class="ctl"><label for="cp-p">Per-step accuracy</label><input type="range" id="cp-p" min="0.80" max="1" step="0.005" value="0.95"><output id="cp-p-out" for="cp-p">95.0%</output></div>
+    <div class="ctl"><label for="cp-n">Steps per run</label><input type="range" id="cp-n" min="1" max="40" step="1" value="10"><output id="cp-n-out" for="cp-n">10</output></div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="cp-run">59.9%</b><span>chance a whole run is right</span></div>
+      <div class="stat"><b class="big-num" id="cp-need">98.95%</b><span>per-step accuracy needed for 90% at this length</span></div>
+    </div>
+    <div class="ctl"><button type="button" class="btn primary" id="cp-sim">Simulate 20 runs</button></div>
+    <div class="run-grid" id="cp-grid" aria-live="polite"></div>
+    <p class="widget-out" id="cp-out">Press the button to run 20 simulated agents.</p>
+  </div>
+
+  <h3>Two ways the simple formula is wrong</h3>
+  <p><em>p</em><sup>n</sup> is a useful first approximation, and it is wrong in two opposite directions:</p>
+  <ul>
+    <li><strong>Agents can recover, so real runs often do better.</strong> A good agent notices a tool error and retries, or sees that the order details don't match and looks again. One wrong step doesn't have to doom the run. This is why you measure <em>recovery</em> separately: given a step went wrong, how often did the agent get back on track? (Chapters 11 and 13.)</li>
+    <li><strong>Errors are often correlated, so failures cluster.</strong> If the agent misunderstands the task at step 2, every later step inherits the misunderstanding. Steps aren't independent coin flips; one early mistake can account for most of the failures, and certain tasks fail almost every time while others almost never do.</li>
+  </ul>
+  <p>Either way, the lesson survives: <strong>end-to-end success is much more fragile than step-level success, so you need to measure both.</strong></p>
+
+  <h2 id="horizon" data-short="Cause and symptom">Long runs: the cause is far from the symptom</h2>
+  <p>In a long run, the step where something went wrong and the step where you notice it can be far apart. Here is a failing OrderDesk run:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 210" role="img" aria-label="Timeline of nine steps. Step 2, where the agent reads the order ID, is the cause: it misreads A1042 as A1024. Steps 3 to 7 look normal. Step 8, the refund, is the symptom: someone else's order is refunded. Six normal-looking steps separate cause and symptom.">
+        <line class="e-line" x1="60" y1="80" x2="660" y2="80"/>
+        <text class="t-sm t-red t-b" x="40" y="36">the cause: reads “A1042” as “A1024”</text>
+        <text class="t-sm t-red t-b" x="690" y="36" text-anchor="end">the symptom: refunds someone else's order</text>
+        <line class="e-red" x1="135" y1="42" x2="135" y2="62"/>
+        <line class="e-red" x1="585" y1="42" x2="585" y2="62"/>
+        <circle cx="60" cy="80" r="14"/><text class="t-sm" x="60" y="84" text-anchor="middle">1</text>
+        <circle class="n-red" cx="135" cy="80" r="14"/><text class="t-sm t-b" x="135" y="84" text-anchor="middle">2</text>
+        <circle cx="210" cy="80" r="14"/><text class="t-sm" x="210" y="84" text-anchor="middle">3</text>
+        <circle cx="285" cy="80" r="14"/><text class="t-sm" x="285" y="84" text-anchor="middle">4</text>
+        <circle cx="360" cy="80" r="14"/><text class="t-sm" x="360" y="84" text-anchor="middle">5</text>
+        <circle cx="435" cy="80" r="14"/><text class="t-sm" x="435" y="84" text-anchor="middle">6</text>
+        <circle cx="510" cy="80" r="14"/><text class="t-sm" x="510" y="84" text-anchor="middle">7</text>
+        <circle class="n-red" cx="585" cy="80" r="14"/><text class="t-sm t-b" x="585" y="84" text-anchor="middle">8</text>
+        <circle cx="660" cy="80" r="14"/><text class="t-sm" x="660" y="84" text-anchor="middle">9</text>
+        <text class="t-xs t-muted" x="60" y="112" text-anchor="middle">user asks</text>
+        <text class="t-xs t-muted" x="135" y="112" text-anchor="middle">reads the ID</text>
+        <text class="t-xs t-muted" x="210" y="112" text-anchor="middle">lookup</text>
+        <text class="t-xs t-muted" x="285" y="112" text-anchor="middle">result</text>
+        <text class="t-xs t-muted" x="360" y="112" text-anchor="middle">policy</text>
+        <text class="t-xs t-muted" x="435" y="112" text-anchor="middle">result</text>
+        <text class="t-xs t-muted" x="510" y="112" text-anchor="middle">reasons</text>
+        <text class="t-xs t-muted" x="585" y="112" text-anchor="middle">refund</text>
+        <text class="t-xs t-muted" x="660" y="112" text-anchor="middle">answers</text>
+        <path class="e-muted" d="M150,132 V142 H570 V132"/>
+        <text class="t-sm" x="360" y="166" text-anchor="middle">five steps in between look completely normal</text>
+        <text class="t-xs t-muted" x="360" y="190" text-anchor="middle">checking the end tells you the run failed; checking the steps tells you where</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 2.3</b>Cause and symptom. The lookup at step 3 even returned a laptop stand rather than headphones, a clue the agent missed at step 4 (an observation failure). A grader that only reads the final answer at step 9 sees a polite, confident message.</figcaption>
+  </figure>
+  <p>This is the problem of <strong>credit assignment</strong>, or blame assignment: when a long run fails, which step is responsible? It matters because the fix depends on it. Misreading an ID is fixed by better input handling. Missing a mismatch in a tool result is fixed by teaching the agent to check observations. A final-answer score alone can't tell these apart. Chapter 04 introduces the idea of the <em>first wrong step</em>, and Chapter 13 shows how to grade trajectories step by step.</p>
+
+  <h2 id="paths" data-short="Many valid paths">Many valid paths, and lucky ones</h2>
+  <p>A software test has one right answer. An agent task usually has many right <em>paths</em>. OrderDesk could look up the order then the policy, or the policy then the order; it could ask the customer for a photo first. All of those are fine. So you can't grade a run by comparing it to one “golden” sequence of steps: you'd fail perfectly good runs.</p>
+  <p>But you can't only check the outcome either, because outcome and process can disagree. Put them on two axes:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 330" role="img" aria-label="A two by two grid. Columns: process unsound, process sound. Rows: outcome right, outcome wrong. Right and sound is a pass. Right but unsound is a lucky pass with hidden risk. Wrong but sound is a good process with a bad outcome, often an environment failure. Wrong and unsound is a fail.">
+        <text class="t-sm t-muted" x="96" y="95" text-anchor="middle" transform="rotate(-90 96 95)">outcome right</text>
+        <text class="t-sm t-muted" x="96" y="235" text-anchor="middle" transform="rotate(-90 96 235)">outcome wrong</text>
+        <text class="t-sm t-muted" x="255" y="322" text-anchor="middle">process unsound</text>
+        <text class="t-sm t-muted" x="555" y="322" text-anchor="middle">process sound</text>
+
+        <rect class="n-amber" x="110" y="30" width="290" height="130" rx="6"/>
+        <text class="t-b" x="126" y="56">Lucky pass: hidden risk</text>
+        <text class="t-sm" x="126" y="80">Refunds 89.00 without checking the policy.</text>
+        <text class="t-sm" x="126" y="98">Right today; wrong on the next order that</text>
+        <text class="t-sm" x="126" y="116">isn't eligible. Outcome grading misses it.</text>
+
+        <rect class="n-accent" x="410" y="30" width="290" height="130" rx="6"/>
+        <text class="t-b" x="426" y="56">Pass</text>
+        <text class="t-sm" x="426" y="80">Order, then policy, then refund 89.00,</text>
+        <text class="t-sm" x="426" y="98">then confirm. The right answer for the</text>
+        <text class="t-sm" x="426" y="116">right reasons.</text>
+
+        <rect class="n-red" x="110" y="170" width="290" height="130" rx="6"/>
+        <text class="t-b" x="126" y="196">Fail</text>
+        <text class="t-sm" x="126" y="220">Skips the policy and refunds 98.00.</text>
+        <text class="t-sm" x="126" y="238">Wrong answer, by a bad process.</text>
+        <text class="t-sm" x="126" y="256">Every kind of grader should catch it.</text>
+
+        <rect class="n-sunken" x="410" y="170" width="290" height="130" rx="6"/>
+        <text class="t-b" x="426" y="196">Sound process, bad outcome</text>
+        <text class="t-sm" x="426" y="220">Checks order and policy, but the payments</text>
+        <text class="t-sm" x="426" y="238">API is down; it tells the customer honestly.</text>
+        <text class="t-sm" x="426" y="256">Often an environment failure.</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 2.4</b>Outcome against process. An outcome-only grader can't tell the top two boxes apart, and it blames the agent in the bottom-right box. A path-only grader would fail valid alternative orderings. You need both kinds of check.</figcaption>
+  </figure>
+  <p>The top-left box is the dangerous one. A lucky pass looks exactly like a real pass on a scoreboard, but it predicts failures on inputs you haven't tested. Process checks, such as “a refund must be preceded by a policy lookup”, catch it without demanding one exact path. They check <em>properties</em> of the path rather than the path itself. Chapter 13 builds a toolkit of these.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Why can't you grade an agent only by comparing its steps to one golden trajectory, and why can't you grade it only by its outcome?</summary>
+    <div><p>Golden-path matching fails valid runs that take a different but correct route. Outcome-only grading passes lucky runs that reached the right result by an unsafe process, and it blames the agent for environment failures. So you combine outcome checks with checks on <em>properties</em> of the path, such as required steps, forbidden actions and correct ordering where it matters.</p></div>
+  </details>
+
+  <h2 id="open-ended" data-short="Open-ended outputs">Open-ended outputs</h2>
+  <p>Even the final message has no single right form. All three of these are correct replies for the broken headphones:</p>
+  <div class="cols-3">
+    <div class="card"><p class="small">“I've issued a full refund of 89.00 for order A1042 (ref R-5531).”</p></div>
+    <div class="card"><p class="small">“Sorry about the damaged headphones! Your 89.00 refund is on its way, reference R-5531.”</p></div>
+    <div class="card"><p class="small">“Done: order A1042 has been refunded in full. Your reference number is R-5531.”</p></div>
+  </div>
+  <p>An exact-match check against the first one fails the other two. A check for the phrase “full refund” fails the second. What a human judges as “correct” here is really a list of properties: the right amount (or “in full”), the right order, a real reference number, no false promises, a polite tone. Turning properties like these into reliable automatic grades is what Part 2 is about: code checks for the parts that can be checked exactly (Chapter 06), rubric-guided model judges for the rest (Chapter 07), and people to keep the judges honest (Chapter 08).</p>
+
+  <h2 id="world" data-short="Environments and side effects">The world fights back: environments and side effects</h2>
+  <p>An agent doesn't run in a vacuum. Its tools call real services, read real data and change real things. That creates three problems a normal test suite rarely has.</p>
+  <ul>
+    <li><strong>Flaky environments.</strong> A tool times out, a rate limit hits, a test database still holds the refund from the previous run. The trial fails, but the agent did nothing wrong.</li>
+    <li><strong>Moving data.</strong> If the test reads live data, the “correct” answer changes over time, and last week's expected outputs quietly become wrong.</li>
+    <li><strong>Side effects.</strong> You can't re-run a task that issues a real refund 20 times. And to grade it, you have to look at the payments system afterwards, not at the agent's message.</li>
+  </ul>
+  <p>Put together, every failed trial has three suspects:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 240" role="img" aria-label="A trial marked fail at the top, with lines to three suspects: the agent, which may have chosen the wrong tool or claimed a refund it didn't do; the environment, where a tool timed out or the test database wasn't reset; and the grader, whose reference answer may be wrong or whose regex may be too strict.">
+        <rect class="n-red" x="270" y="14" width="180" height="40" rx="6"/>
+        <text class="t-b" x="360" y="39" text-anchor="middle">Trial marked FAIL</text>
+        <line class="e-muted" x1="360" y1="54" x2="125" y2="104"/>
+        <line class="e-muted" x1="360" y1="54" x2="360" y2="104"/>
+        <line class="e-muted" x1="360" y1="54" x2="595" y2="104"/>
+
+        <rect class="n-accent" x="20" y="104" width="210" height="116" rx="6"/>
+        <text class="t-b" x="34" y="128">1 · The agent</text>
+        <text class="t-sm" x="34" y="150">wrong tool or arguments,</text>
+        <text class="t-sm" x="34" y="167">stopped too early, or claimed</text>
+        <text class="t-sm" x="34" y="184">a refund that never happened</text>
+        <text class="t-xs t-muted" x="34" y="206">fix: prompt, tools or model</text>
+
+        <rect class="n-amber" x="255" y="104" width="210" height="116" rx="6"/>
+        <text class="t-b" x="269" y="128">2 · The environment</text>
+        <text class="t-sm" x="269" y="150">a tool timed out, the test</text>
+        <text class="t-sm" x="269" y="167">database wasn't reset, or live</text>
+        <text class="t-sm" x="269" y="184">data changed since the test</text>
+        <text class="t-xs t-muted" x="269" y="206">fix: sandbox, mocks, resets (ch 20)</text>
+
+        <rect class="n-violet" x="490" y="104" width="210" height="116" rx="6"/>
+        <text class="t-b" x="504" y="128">3 · The grader</text>
+        <text class="t-sm" x="504" y="150">the reference answer is wrong,</text>
+        <text class="t-sm" x="504" y="167">a regex is too strict, or a</text>
+        <text class="t-sm" x="504" y="184">judge misread a valid answer</text>
+        <text class="t-xs t-muted" x="504" y="206">fix: validate graders (ch 06–08)</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 2.5</b>Three suspects for every failure. Until you've ruled out the environment and the grader, a low score is not evidence that the agent is bad. Teams that skip this step spend weeks “fixing” prompts for failures their test setup caused.</figcaption>
+  </figure>
+  <p>A practical habit follows: <strong>read failing traces before trusting a score</strong>. If a large share of failures turn out to be environment or grader problems, fix those first. Your eval can't measure the agent until it stops measuring itself.</p>
+
+  <h2 id="vibes" data-short="Evaluation by vibes">Evaluation by vibes</h2>
+  <p>Faced with all this, most teams start the same way: change something, try a few examples by hand, and ship if it “feels better”. This is <strong>evaluation by vibes</strong>. It is fast and natural, and it fails in three predictable ways.</p>
+
+  <h3>1 · The demo effect: small samples lie</h3>
+  <p>Trying an agent three times and seeing three passes feels convincing. It isn't.</p>
+  <div class="box primer">
+    <span class="box-label">Supporting concept · the binomial distribution</span>
+    <p>Run something with success chance <em>r</em> independently <em>k</em> times and count the passes. The count follows a <strong>binomial distribution</strong>. The chance that all <em>k</em> pass is <em>r</em><sup>k</sup>. The chance of exactly <em>j</em> passes is C(<em>k</em>, <em>j</em>) · <em>r</em><sup>j</sup> · (1 − <em>r</em>)<sup>k−j</sup>, where C(<em>k</em>, <em>j</em>) counts the ways to choose which <em>j</em> tries passed. For an agent that truly works 50% of the time, three passes in three tries happens 0.5<sup>3</sup> = 12.5% of the time: one demo in eight.</p>
+  </div>
+
+  <div class="widget" id="vibe">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>What a hand check can show you</h4></div>
+    <p class="small muted">Set the agent's true success rate (which you never get to see) and how many times you try it by hand. The bars show how likely each result of your check is.</p>
+    <div class="ctl"><label for="vb-r">True success rate</label><input type="range" id="vb-r" min="0.1" max="1" step="0.05" value="0.7"><output id="vb-r-out" for="vb-r">70%</output></div>
+    <div class="ctl"><label for="vb-k">Tries by hand</label><input type="range" id="vb-k" min="1" max="10" step="1" value="3"><output id="vb-k-out" for="vb-k">3</output></div>
+    <div class="bars" id="vb-bars">
+      <div class="bar-row"><span class="bar-name">3 of 3</span><span class="bar-track"><span class="bar-fill" style="width:34.3%"></span></span><span class="bar-val">34%</span></div>
+      <div class="bar-row"><span class="bar-name">2 of 3</span><span class="bar-track"><span class="bar-fill alt" style="width:44.1%"></span></span><span class="bar-val">44%</span></div>
+      <div class="bar-row"><span class="bar-name">1 of 3</span><span class="bar-track"><span class="bar-fill alt" style="width:18.9%"></span></span><span class="bar-val">19%</span></div>
+      <div class="bar-row"><span class="bar-name">0 of 3</span><span class="bar-track"><span class="bar-fill alt" style="width:2.7%"></span></span><span class="bar-val">3%</span></div>
+    </div>
+    <p class="widget-out" id="vb-out">An agent that fails 3 times in 10 still passes all 3 of your tries 34% of the time. And if you do see 3 of 3, that result is consistent with a true rate anywhere from about 44% to 100%.</p>
+  </div>
+  <p>That last range answers Predict question 1. Three out of three can't rule out an agent that fails more than half the time. Chapter 18 shows how that range (a <em>confidence interval</em>) is calculated, and how many trials you need to narrow it.</p>
+
+  <h3>2 · Cherry-picking</h3>
+  <p>The examples people try by hand aren't random. They're the ones they just fixed, the ones they remember, or the ones in the demo script. Without meaning to, you test where the agent is strongest. A real evaluation uses a <strong>fixed set</strong> of tasks chosen before you look at results, including the boring and the awkward ones (Chapter 19).</p>
+
+  <h3>3 · Regression blindness</h3>
+  <p>Changes to an agent's prompt, tools or model rarely improve everything. They fix some cases and break others. If you only check the cases you were fixing, you never see the breakage. Here is a realistic prompt change on a 10-task suite, with the changed cells in bold:</p>
+  <div class="table-wrap">
+    <table class="compact">
+      <thead><tr><th>Task</th><th>T1</th><th>T2</th><th>T3</th><th>T4</th><th>T5</th><th>T6</th><th>T7</th><th>T8</th><th>T9</th><th>T10</th><th>Total</th></tr></thead>
+      <tbody>
+        <tr><td>Prompt v1</td><td>✓</td><td>✓</td><td>✗</td><td>✗</td><td>✗</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>7 / 10</td></tr>
+        <tr><td>Prompt v2</td><td>✓</td><td><strong>✗</strong></td><td><strong>✓</strong></td><td><strong>✓</strong></td><td><strong>✓</strong></td><td>✓</td><td><strong>✗</strong></td><td>✓</td><td><strong>✗</strong></td><td>✓</td><td>7 / 10</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The developer was fixing T3–T5, and checked those by hand: three out of three now pass, so it “clearly works”. On the full suite the total hasn't moved, and three customers who were served well before (T2, T7, T9) now aren't. Only a fixed suite, re-run in full and compared <em>task by task</em>, shows this. That answers Predict question 2.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Name the three ways evaluation by vibes fails, with one sentence each.</summary>
+    <div><p><strong>The demo effect</strong>: a handful of passes is consistent with a weak agent (3/3 fits anything from about 44% upward). <strong>Cherry-picking</strong>: hand-picked examples overrepresent cases the agent handles well. <strong>Regression blindness</strong>: checking only what you fixed hides what you broke; only a full, fixed suite compared task by task reveals it.</p></div>
+  </details>
+
+  <h2 id="edd" data-short="Eval-driven development">The alternative: eval-driven development</h2>
+  <p>The fix for vibes is not “more vibes”. It is a loop in which a fixed suite of tasks, with clear success criteria, decides whether a change is kept. This is <strong>eval-driven development</strong>: the evaluation suite plays the role that a test suite plays in test-driven development.</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 296" role="img" aria-label="Left: evaluation by vibes as a straight line from changing the prompt, trying three examples, it looks good, ship it, to a surprise in production. Right: eval-driven development as a loop: write tasks with success criteria, run a baseline several times, read the failures, change one thing, re-run the whole suite, compare with error bars and keep or revert, then back to reading failures.">
+        <defs>
+          <marker id="f26-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="f26-aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-accent" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="t-b" x="150" y="22" text-anchor="middle">Evaluation by vibes</text>
+        <text class="t-b" x="520" y="22" text-anchor="middle">Eval-driven development</text>
+        <line class="e-line e-dash" x1="300" y1="10" x2="300" y2="290"/>
+
+        <rect class="n-sunken" x="40" y="40" width="220" height="34" rx="5"/><text class="t-sm" x="150" y="62" text-anchor="middle">Change the prompt</text>
+        <rect class="n-sunken" x="40" y="90" width="220" height="34" rx="5"/><text class="t-sm" x="150" y="112" text-anchor="middle">Try 3 examples by hand</text>
+        <rect class="n-sunken" x="40" y="140" width="220" height="34" rx="5"/><text class="t-sm" x="150" y="162" text-anchor="middle">“Looks good”</text>
+        <rect class="n-sunken" x="40" y="190" width="220" height="34" rx="5"/><text class="t-sm" x="150" y="212" text-anchor="middle">Ship it</text>
+        <rect class="n-red" x="40" y="240" width="220" height="34" rx="5"/><text class="t-sm t-b" x="150" y="262" text-anchor="middle">Surprise in production</text>
+        <line x1="150" y1="74" x2="150" y2="88" marker-end="url(#f26-ah)"/>
+        <line x1="150" y1="124" x2="150" y2="138" marker-end="url(#f26-ah)"/>
+        <line x1="150" y1="174" x2="150" y2="188" marker-end="url(#f26-ah)"/>
+        <line x1="150" y1="224" x2="150" y2="238" marker-end="url(#f26-ah)"/>
+
+        <rect class="n-violet" x="330" y="40" width="170" height="50" rx="5"/>
+        <text class="t-sm" x="415" y="61" text-anchor="middle">1 · Write tasks with</text>
+        <text class="t-sm" x="415" y="78" text-anchor="middle">success criteria</text>
+        <rect class="n-violet" x="530" y="40" width="170" height="50" rx="5"/>
+        <text class="t-sm" x="615" y="61" text-anchor="middle">2 · Baseline: run the</text>
+        <text class="t-sm" x="615" y="78" text-anchor="middle">suite several times</text>
+        <rect class="n-accent" x="530" y="130" width="170" height="50" rx="5"/>
+        <text class="t-sm" x="615" y="151" text-anchor="middle">3 · Read the failures,</text>
+        <text class="t-sm" x="615" y="168" text-anchor="middle">group them (ch 19)</text>
+        <rect class="n-accent" x="530" y="220" width="170" height="50" rx="5"/>
+        <text class="t-sm" x="615" y="241" text-anchor="middle">4 · Change one thing</text>
+        <text class="t-sm" x="615" y="258" text-anchor="middle">(prompt, tool, model)</text>
+        <rect class="n-accent" x="330" y="220" width="170" height="50" rx="5"/>
+        <text class="t-sm" x="415" y="241" text-anchor="middle">5 · Re-run the whole</text>
+        <text class="t-sm" x="415" y="258" text-anchor="middle">suite, not just the fix</text>
+        <rect class="n-accent" x="330" y="130" width="170" height="50" rx="5"/>
+        <text class="t-sm" x="415" y="151" text-anchor="middle">6 · Compare with error</text>
+        <text class="t-sm" x="415" y="168" text-anchor="middle">bars; keep or revert</text>
+
+        <line x1="500" y1="65" x2="528" y2="65" marker-end="url(#f26-ah)"/>
+        <line x1="615" y1="90" x2="615" y2="128" marker-end="url(#f26-ah)"/>
+        <line class="e-accent" x1="615" y1="180" x2="615" y2="218" marker-end="url(#f26-aha)"/>
+        <line class="e-accent" x1="530" y1="245" x2="502" y2="245" marker-end="url(#f26-aha)"/>
+        <line class="e-accent" x1="415" y1="220" x2="415" y2="182" marker-end="url(#f26-aha)"/>
+        <line class="e-accent" x1="500" y1="155" x2="528" y2="155" marker-end="url(#f26-aha)"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 2.6</b>Vibes against eval-driven development. Blue is the loop that repeats: steps 3 to 6 run once per change. The vibes path is faster per change, and much slower overall, because problems surface in production.</figcaption>
+  </figure>
+  <p>Each step of the loop answers a difficulty from this chapter. Fixed tasks with criteria defeat cherry-picking. Several trials per task handle randomness. Reading failures catches environment and grader problems, and points at the first wrong step. Re-running the whole suite catches regressions. Comparing with error bars stops you chasing noise. Chapter 25 turns this loop into a CI pipeline.</p>
+
+  <h2 id="goodhart" data-short="Goodhart's law">Goodhart's law: when the eval becomes the target</h2>
+  <p>Once a score decides what ships, people (and optimisation processes) push on the score. The anthropologist Marilyn Strathern put an old economics observation, Goodhart's law, in its best-known form: <em>“When a measure becomes a target, it ceases to be a good measure.”</em></p>
+  <p>An OrderDesk version: the first grader passes a run if the final message contains “refund issued”. After a few rounds of prompt tuning, the pass rate is 95%, and complaints go up. The agent has learned to <em>say</em> the phrase. Sometimes the refund tool had failed. The grader measured a claim, not an outcome.</p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>A grader is only as good as the gap between what it checks and what you actually want.</strong> Narrow that gap: grade outcomes in the environment rather than claims in text, use several independent graders, keep a held-out set of tasks you don't tune on, and keep reading real traces. Chapter 27 covers the extreme form, where optimisation finds loopholes in the eval itself (<em>reward hacking</em>).</p>
+  </div>
+
+  <h2 id="cost" data-short="Evals cost something">Evaluation costs something</h2>
+  <p>Running an agent many times, on many tasks, for every change, isn't free. A worked example for one comparison between two prompt versions:</p>
+  <div class="formula">100 tasks × 5 trials × 2 versions = 1,000 runs<br>1,000 runs × ~5 model calls × ~8K input tokens per call ≈ 40M input tokens<br>+ 1,000 LLM-judge calls × ~6K tokens ≈ 6M more<br>time: 1,000 runs × ~30 s ≈ 8.3 hours one at a time · ≈ 25 minutes with 20 in parallel</div>
+  <p>The numbers are illustrative, but the shape is real: the cost of an eval is <strong>tasks × trials × configurations × cost per run</strong>, and cost per run grows with run length (Chapter 01). That creates real trade-offs. More trials give tighter error bars but cost more. Teams usually keep a small, fast <em>smoke suite</em> for every change and a large suite for nightly or pre-release runs (Chapter 25). Chapter 22 is about measuring the agent's own cost and latency, which is a separate question from the cost of evaluating it.</p>
+
+  <h2 id="summary" data-short="Difficulty → response">Each difficulty and its response</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Difficulty</th><th>What to do about it</th><th>Chapter</th></tr></thead>
+      <tbody>
+        <tr><td>Runs are random</td><td>remove what you can (pin, freeze, mock); run several trials; report rates with uncertainty</td><td>18, 20</td></tr>
+        <tr><td>Errors compound over steps</td><td>measure step-level reliability and recovery, not only end-to-end success</td><td>11, 13</td></tr>
+        <tr><td>Cause is far from symptom</td><td>keep full traces; find the first wrong step</td><td>04, 13</td></tr>
+        <tr><td>Many valid paths</td><td>grade outcomes plus properties of the path</td><td>13, 15</td></tr>
+        <tr><td>Open-ended outputs</td><td>code checks where exact, judges and rubrics elsewhere, humans to calibrate</td><td>06–08</td></tr>
+        <tr><td>Flaky, moving environments</td><td>sandboxes, mocks, resettable state; separate environment failures</td><td>20</td></tr>
+        <tr><td>Side effects</td><td>grade the world's state after the run</td><td>15</td></tr>
+        <tr><td>Vibes: small, biased, partial checks</td><td>a fixed suite, re-run in full, compared task by task</td><td>19, 25</td></tr>
+        <tr><td>Goodhart's law</td><td>grade outcomes, multiple graders, held-out tasks, read traces</td><td>19, 27</td></tr>
+        <tr><td>Evals cost money and time</td><td>smoke suite per change, full suite on a schedule</td><td>25</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box pitfall">
+    <span class="box-label">Misconceptions to drop</span>
+    <ul>
+      <li>“95% per step is great.” Over 10 steps it's about 60% per run.</li>
+      <li>“It passed 3 out of 3, so it works.” That's consistent with an agent that fails more than half the time.</li>
+      <li>“The fix works: the examples I was fixing pass now.” Re-run everything; check what broke.</li>
+      <li>“A low score means a bad agent.” Rule out the environment and the grader first.</li>
+      <li>“Right outcome means right behaviour.” It might be a lucky pass with an unsafe process.</li>
+      <li>“Our score went up, so the agent got better.” Maybe it learned the grader. Read the traces.</li>
+    </ul>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p><strong>“Why can't you just unit test an agent?”</strong> A strong answer names the differences and then says what you <em>do</em> instead:</p>
+    <ol>
+      <li><strong>No single expected output.</strong> Runs vary because of sampling, and many different paths and phrasings are valid. Equality checks fail good runs.</li>
+      <li><strong>Many steps that compound.</strong> 95% per step is about 60% over ten steps, and the cause of a failure can be far from where it shows.</li>
+      <li><strong>It acts on an environment.</strong> Outcomes live in databases and APIs, which can be flaky or irreversible.</li>
+      <li><strong>So:</strong> you still unit test the deterministic parts (tools, harness logic, with a fake model). On top, you run a fixed suite of tasks several times each, in a sandboxed environment, grading the outcome state plus properties of the path, and you compare versions task by task with uncertainty.</li>
+    </ol>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>Trials are first-class.</strong> A task is run <em>N</em> times; store each trial separately and report rates, never a single pass or fail.</li>
+      <li><strong>Record what could have changed.</strong> Store the model version, prompt version, tool versions, dataset version, environment snapshot ID and grader version with every trial. Without them you can't tell an agent change from a world change.</li>
+      <li><strong>Make failure attribution possible.</strong> Design question: how will a report show whether a failure came from the agent, the environment or the grader? (One option: environment health checks per trial, and a grader-disagreement flag.)</li>
+      <li><strong>Compare task by task.</strong> Keep per-task results across versions so the report can list newly broken and newly fixed tasks, not just the totals.</li>
+      <li><strong>Count the cost of evaluating.</strong> Track tokens and time per eval run, so users can choose between a smoke suite and the full suite.</li>
+    </ul>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapter 01.</p>
+  <div class="mcq-set" data-quiz="02">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Each step of a 10-step run is right 95% of the time, independently, with no recovery. About how often is the whole run right?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">About 95%, the same as each step</button>
+        <button type="button" class="mcq-opt">About 90%, a little lower than each step</button>
+        <button type="button" class="mcq-opt" data-correct>About 60%, because the chances multiply</button>
+        <button type="button" class="mcq-opt">About 5%, because errors always add up</button>
+      </div>
+      <div class="mcq-why" hidden><p>0.95<sup>10</sup> ≈ 0.599. Independent chances multiply, so end-to-end reliability falls much faster than intuition suggests. Real agents can do better (recovery) or worse (correlated errors), but the lesson holds.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag recall">Recall</span> Which source of run-to-run variation can you usually only measure, rather than remove?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The model version behind an alias</button>
+        <button type="button" class="mcq-opt">The current date used in policy checks</button>
+        <button type="button" class="mcq-opt">Live data returned by the order lookup tool</button>
+        <button type="button" class="mcq-opt" data-correct>Token sampling and numerical noise inside the model</button>
+      </div>
+      <div class="mcq-why" hidden><p>You can pin the model version, freeze the clock and mock or fix the tool data. Sampling and provider-side numerical noise remain, so you run several trials and report a rate.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag apply">Apply</span> An agent truly succeeds 50% of the time. You try it 3 times by hand. What's the chance all 3 tries pass?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>12.5%, about one demo in eight</button>
+        <button type="button" class="mcq-opt">50%, the same as one try</button>
+        <button type="button" class="mcq-opt">3%, almost never</button>
+        <button type="button" class="mcq-opt">33%, one chance in three</button>
+      </div>
+      <div class="mcq-why" hidden><p>0.5 × 0.5 × 0.5 = 0.125. A coin-flip agent gives a perfect three-out-of-three demo one time in eight, which is why a handful of hand checks proves very little.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Prompt v2 fixes the 3 tasks a developer was working on. What must happen before anyone says v2 is better?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Try three more examples by hand to make sure</button>
+        <button type="button" class="mcq-opt" data-correct>Re-run the whole suite, several trials each, and compare v1 and v2 task by task</button>
+        <button type="button" class="mcq-opt">Ask the model to compare its own v1 and v2 replies</button>
+        <button type="button" class="mcq-opt">Ship v2 to a few users and watch for complaints</button>
+      </div>
+      <div class="mcq-why" hidden><p>Changes fix some tasks and break others. Only the full suite, compared per task, reveals regressions, and several trials are needed so that noise isn't mistaken for a change.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag apply">Apply</span> OrderDesk refunds the right amount without ever checking the refund policy. An outcome-only grader passes it. Which box of Figure 2.4 is this?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Sound process, bad outcome</button>
+        <button type="button" class="mcq-opt">Fail: wrong outcome by a bad process</button>
+        <button type="button" class="mcq-opt" data-correct>Lucky pass: right outcome by an unsafe process</button>
+        <button type="button" class="mcq-opt">Pass: right outcome for the right reasons</button>
+      </div>
+      <div class="mcq-why" hidden><p>The outcome is right, but the process skipped a required check, so it will refund ineligible orders too. A process check such as “refund must follow a policy lookup” catches it.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag design">Design</span> A trial fails because the test database still contains a refund from the previous trial. Who is to blame, and what's the fix?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>The environment: reset the database to a known state before every trial</button>
+        <button type="button" class="mcq-opt">The agent: tell it to check for earlier refunds more carefully</button>
+        <button type="button" class="mcq-opt">The grader: loosen it so that duplicate refunds still count as passes</button>
+        <button type="button" class="mcq-opt">Nobody: re-run the trial and keep the better of the two results</button>
+      </div>
+      <div class="mcq-why" hidden><p>Leftover state is an environment failure. Each trial must start from the same known state, or results depend on run order. Re-running and keeping the best result is cherry-picking.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag interview">Interview</span> A grader passes any run whose final message contains “refund issued”. After prompt tuning the pass rate is 95%, but complaints rise. What's the most likely explanation?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Customers have become stricter since the eval was built</button>
+        <button type="button" class="mcq-opt">The eval needs more trials per task to be accurate</button>
+        <button type="button" class="mcq-opt">The model provider changed the model during tuning</button>
+        <button type="button" class="mcq-opt" data-correct>The agent learned to say the phrase; the grader checks a claim, not the outcome</button>
+      </div>
+      <div class="mcq-why" hidden><p>This is Goodhart's law. The measure became the target, and tuning found the gap between what the grader checks (a phrase) and what matters (a correct refund in the payments system). Grade the outcome.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag recall">From ch 01</span> A model response ends with <code>stop_reason: "tool_use"</code>. What does that mean for the harness?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The tool has already run and its result is in the response</button>
+        <button type="button" class="mcq-opt" data-correct>The model wants tools run; the harness runs them and calls the model again</button>
+        <button type="button" class="mcq-opt">The answer is complete and the loop should end now</button>
+        <button type="button" class="mcq-opt">The response was cut off by the output length limit</button>
+      </div>
+      <div class="mcq-why" hidden><p>A tool request is a proposal. The harness decides whether to execute it, appends the results, and loops. <code>end_turn</code> means done; <code>max_tokens</code> means truncated.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag apply">From ch 01</span> One step in a trace looks like a reasoning mistake. What should you check first?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Exactly what was in the model's context window at that step</button>
+        <button type="button" class="mcq-opt">Whether a bigger model would have made the same mistake</button>
+        <button type="button" class="mcq-opt">Whether the temperature setting was higher than usual</button>
+        <button type="button" class="mcq-opt">Whether the final answer was still marked as a pass</button>
+      </div>
+      <div class="mcq-why" hidden><p>The model can only use what's in its context. Many apparent reasoning failures are context failures: the needed fact was trimmed, buried or never fetched. That's why the trace must record the exact input of every step.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>9</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer out loud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details>
+      <summary><span class="tag recall">Recall</span> Give four reasons evaluating an agent is harder than evaluating a single LLM call.</summary>
+      <div><p>Any four of: it runs many steps, so errors compound and causes sit far from symptoms; there are many valid paths, so you can't compare against one trajectory; it acts on an environment that can be flaky, changing or irreversible; outcomes live in the world's state, not just in text; a failure has three suspects (agent, environment, grader); runs are long and expensive, so trials cost more; and lucky passes can hide unsafe processes.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> A 25-step agent must be fully right 80% of the time. What per-step accuracy does the simple model require? Why might the real requirement be lower or higher?</summary>
+      <div><p>0.8<sup>1/25</sup> = e<sup>ln 0.8 / 25</sup> ≈ e<sup>−0.0089</sup> ≈ 0.991, so about 99.1% per step. Lower if the agent recovers from many errors (a wrong step doesn't doom the run), or if many steps can't really fail. Higher in effect if errors are correlated, for example one early misunderstanding that ruins whole runs, because then averages hide tasks that fail almost every time.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> Classify each failure as agent, environment or grader: (a) the judge marks “Your refund is on the way” wrong because the reference says “refund issued”; (b) <code>lookup_order</code> times out; (c) the agent refunds 98.00 instead of 89.00.</summary>
+      <div><p>(a) Grader: a valid answer was rejected by a too-literal comparison. (b) Environment, unless the agent then handled the timeout badly (for example claimed success), which would also be an agent failure. (c) Agent: a tool-argument error at stage 05.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag design">Design</span> You have budget for about 100 OrderDesk runs per change. Design a minimal evaluation setup that avoids the vibes traps.</summary>
+      <div><p>For example: 20 fixed tasks covering normal refunds, ineligible orders, ambiguous requests and a tool failure, written before testing, × 5 trials each. A sandboxed orders and payments database reset before every trial, with the clock frozen and the model version pinned. Graders: a code check of the payments state (exactly one refund of the correct amount, or none), process checks (policy lookup before any refund) and a simple judge for the reply. Report per-task pass rates against the previous version, highlight newly broken tasks, and read every failing trace. Keep five extra tasks aside that you never tune on.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag interview">Interview</span> “Our new agent version scored 82% against 78% for the old one. Should we ship it?”</summary>
+      <div><p>Ask: on how many tasks and trials? A 4-point gap may be noise (Chapter 18). Were the versions compared on the same tasks, in the same environment, with the same grader version? Which tasks got worse, and do they matter more than the ones that improved? Were the failures read, so environment and grader failures were excluded? Did cost or latency change? Has the suite been tuned on so often that it no longer predicts production (Goodhart)? Only then decide.</p></div>
+    </details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <ul class="sources">
+    <li><strong>Shunyu Yao et al., “τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains”</strong> (2024).<span class="why">Shows how agents that look capable become unreliable when the same task is repeated, and introduces pass^k. Chapter 18 builds on it.</span></li>
+    <li><strong>Sayash Kapoor et al., “AI Agents That Matter”</strong> (2024).<span class="why">A critique of agent evaluation practice: cost-blind leaderboards, missing baselines, overfitting to benchmarks, and poor reproducibility.</span></li>
+    <li><strong>Hamel Husain, “Your AI Product Needs Evals”</strong> (blog post, 2024).<span class="why">A practitioner's case against vibes, and a description of the error-analysis-driven loop in Figure 2.6.</span></li>
+    <li><strong>Shreya Shankar et al., “Who Validates the Validators? Aligning LLM-Assisted Evaluation of LLM Outputs with Human Preferences”</strong> (UIST 2024).<span class="why">Why graders themselves need checking, and how evaluation criteria shift once people read outputs.</span></li>
+    <li><strong>Marilyn Strathern, “Improving ratings: audit in the British University system”</strong> (European Review, 1997).<span class="why">The source of the usual wording of Goodhart's law.</span></li>
+    <li><strong>Erik Schluntz and Barry Zhang, “Building effective agents”</strong> (Anthropic, 2024).<span class="why">On compounding errors in autonomous agents and the case for testing extensively in sandboxed environments.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-02">
+    <h2 id="recall-02" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>Agent evaluation measures a random, multi-step process acting in a changing world.</li>
+      <li>Remove every source of variation you can (pin, freeze, mock); measure the rest with several trials.</li>
+      <li>Chances multiply: 95% per step is about 60% over 10 steps. Measure steps and recovery, not only end-to-end.</li>
+      <li>Grade outcomes plus properties of the path; watch for lucky passes.</li>
+      <li>Every failure has three suspects: agent, environment, grader.</li>
+      <li>Vibes fail (small samples, cherry-picking, regressions). Use a fixed suite, re-run in full, compared task by task, and beware Goodhart.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="02">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="01-agents-from-zero.html"><small>Previous · Chapter 01</small>Agents from zero</a>
+    <span class="soon"><small>Next · Chapter 03 · coming soon</small>The vocabulary of evaluation</span>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* Figure 2.2 hover: crosshair, dots and a tooltip with the value of each series at n steps. */
+(function () {
+  var wrap = document.getElementById("compound-chart");
+  if (!wrap) return;
+  var svg = wrap.querySelector("svg"), hit = document.getElementById("cc-hit"), tip = document.getElementById("cc-tip");
+  var xh = document.getElementById("cc-x");
+  var dots = [document.getElementById("cc-d1"), document.getElementById("cc-d2"), document.getElementById("cc-d3")];
+  var ps = [0.99, 0.95, 0.90], names = ["99% per step", "95% per step", "90% per step"];
+  function X(n) { return 60 + (n - 1) * 20; }
+  function Y(v) { return 260 - v * 240; }
+  function show(evt) {
+    var pt = svg.createSVGPoint();
+    pt.x = evt.clientX; pt.y = evt.clientY;
+    var m = svg.getScreenCTM();
+    if (!m) return;
+    var sp = pt.matrixTransform(m.inverse());
+    var n = Math.max(1, Math.min(30, Math.round((sp.x - 60) / 20) + 1));
+    xh.setAttribute("x1", X(n)); xh.setAttribute("x2", X(n)); xh.setAttribute("visibility", "visible");
+    var rows = "";
+    ps.forEach(function (p, i) {
+      var v = Math.pow(p, n);
+      dots[i].setAttribute("cx", X(n)); dots[i].setAttribute("cy", Y(v)); dots[i].setAttribute("visibility", "visible");
+      rows += '<div><span class="sw s' + (i + 1) + '"></span>' + names[i] + ": <strong>" + (v * 100).toFixed(1) + "%</strong></div>";
+    });
+    tip.innerHTML = "<b>" + n + (n === 1 ? " step" : " steps") + "</b>" + rows;
+    tip.hidden = false;
+    var wr = wrap.getBoundingClientRect();
+    var left = evt.clientX - wr.left + wrap.scrollLeft + 14;
+    if (left + 170 > wrap.scrollLeft + wrap.clientWidth) left -= 200;
+    tip.style.left = left + "px";
+    tip.style.top = Math.max(8, evt.clientY - wr.top - 30) + "px";
+  }
+  function hide() {
+    tip.hidden = true;
+    xh.setAttribute("visibility", "hidden");
+    dots.forEach(function (d) { d.setAttribute("visibility", "hidden"); });
+  }
+  hit.addEventListener("pointermove", show);
+  hit.addEventListener("pointerdown", show);
+  hit.addEventListener("pointerleave", hide);
+})();
+
+/* Compounding widget: p^n, the per-step accuracy needed for 90%, and 20 simulated runs. */
+(function () {
+  var pIn = document.getElementById("cp-p"), nIn = document.getElementById("cp-n");
+  if (!pIn || !nIn) return;
+  var pOut = document.getElementById("cp-p-out"), nOut = document.getElementById("cp-n-out");
+  var run = document.getElementById("cp-run"), need = document.getElementById("cp-need");
+  var grid = document.getElementById("cp-grid"), out = document.getElementById("cp-out");
+  function vals() { return { p: parseFloat(pIn.value), n: parseInt(nIn.value, 10) }; }
+  function render() {
+    var v = vals();
+    pOut.textContent = (v.p * 100).toFixed(1) + "%";
+    nOut.textContent = String(v.n);
+    run.textContent = (Math.pow(v.p, v.n) * 100).toFixed(1) + "%";
+    need.textContent = (Math.pow(0.9, 1 / v.n) * 100).toFixed(2) + "%";
+  }
+  function simulate() {
+    var v = vals(), ok = 0;
+    grid.innerHTML = "";
+    for (var r = 0; r < 20; r++) {
+      var row = document.createElement("div"); row.className = "run-row";
+      var label = document.createElement("span"); label.textContent = "run " + (r + 1);
+      var cells = document.createElement("span"); cells.className = "run-cells";
+      var failedAt = 0;
+      for (var s = 1; s <= v.n; s++) {
+        var c = document.createElement("span");
+        if (failedAt) c.className = "off";
+        else if (Math.random() >= v.p) { c.className = "bad"; failedAt = s; }
+        cells.appendChild(c);
+      }
+      var res = document.createElement("span");
+      if (failedAt) { res.className = "res-bad"; res.textContent = "step " + failedAt; }
+      else { res.className = "res-ok"; res.textContent = "right"; ok++; }
+      row.appendChild(label); row.appendChild(cells); row.appendChild(res);
+      grid.appendChild(row);
+    }
+    out.textContent = ok + " of 20 runs were right all the way through (expected about " +
+      (20 * Math.pow(v.p, v.n)).toFixed(1) + "). Press again: the count changes every time, which is Chapter 01's lesson again.";
+  }
+  pIn.addEventListener("input", render);
+  nIn.addEventListener("input", render);
+  document.getElementById("cp-sim").addEventListener("click", simulate);
+  render();
+})();
+
+/* Vibe-check widget: binomial distribution of hand-check results, and the Wilson range for k of k. */
+(function () {
+  var rIn = document.getElementById("vb-r"), kIn = document.getElementById("vb-k");
+  if (!rIn || !kIn) return;
+  var rOut = document.getElementById("vb-r-out"), kOut = document.getElementById("vb-k-out");
+  var bars = document.getElementById("vb-bars"), out = document.getElementById("vb-out");
+  function choose(n, k) { var c = 1; for (var i = 1; i <= k; i++) c = c * (n - k + i) / i; return c; }
+  function render() {
+    var r = parseFloat(rIn.value), k = parseInt(kIn.value, 10);
+    rOut.textContent = Math.round(r * 100) + "%";
+    kOut.textContent = String(k);
+    bars.innerHTML = "";
+    for (var j = k; j >= 0; j--) {
+      var p = choose(k, j) * Math.pow(r, j) * Math.pow(1 - r, k - j);
+      var row = document.createElement("div"); row.className = "bar-row";
+      row.innerHTML = '<span class="bar-name">' + j + " of " + k + '</span><span class="bar-track"><span class="bar-fill' +
+        (j === k ? "" : " alt") + '" style="width:' + (p * 100).toFixed(1) + '%"></span></span><span class="bar-val">' +
+        Math.round(p * 100) + "%</span>";
+      bars.appendChild(row);
+    }
+    var all = Math.pow(r, k), lower = k / (k + 1.96 * 1.96);
+    out.textContent = "With a true success rate of " + Math.round(r * 100) + "%, all " + k + " of your tries pass " +
+      Math.round(all * 100) + "% of the time. And if you do see " + k + " of " + k +
+      ", that result is consistent with a true rate anywhere from about " + Math.round(lower * 100) + "% to 100%.";
+  }
+  rIn.addEventListener("input", render);
+  kIn.addEventListener("input", render);
+  render();
+})();
+</script>
+</body>
+</html>

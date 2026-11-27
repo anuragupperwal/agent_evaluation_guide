@@ -34,7 +34,7 @@ A dated record of what was discussed and decided, so any later session can pick 
 - A running example, **OrderDesk** (a store support agent with an irreversible `issue_refund` tool), used in every chapter.
 - Every quiz has 8–10 multiple-choice questions with instant feedback and saved scores. From ch02 on, each quiz mixes in questions from earlier chapters, which gives spaced review.
 
-**Built in session 1** (in `evals_visual_guide/`):
+**Built in session 1** (then in `evals_visual_guide/`; now at the repository root):
 - Shared design system (`assets/style.css`, `assets/guide.js`). New components: lifecycle mini-map, supporting-concept box, pause and recall, multiple-choice quiz with saved scores, stepper, widget frame.
 - Home page (`index.html`): the lifecycle map (12 stages in 5 phases), the L1–L5 ladder, how to study, three reading paths, and the chapter list (unreleased chapters greyed out).
 - **Chapter 01, "Agents from zero: what you're evaluating"**, the template for every later chapter: 7 figures, an interactive temperature sampler, a 10-step walk-through of one run across the lifecycle stages, 8 quiz questions and 4 open questions.
@@ -42,3 +42,15 @@ A dated record of what was discussed and decided, so any later session can pick 
 - Every check passes; pages were reviewed as screenshots in light, dark and phone views.
 
 **Next:** session 2 builds Chapter 02, "Why evaluating agents is hard". Prompt: "build the next chapter".
+
+## 2026-11-27: Session 2, Chapter 02
+
+**Request.** "Build the next chapter."
+
+**Noticed.** The user had moved the guide to the repository root (with `docs/` alongside) and put it under git. Work continued in the new layout, and the stale paths in PLAN.md, PROGRESS.md and this log were corrected.
+
+**Built.** Chapter 02, "Why evaluating agents is hard" (L1, 50 min). It covers: software tests vs LLM evals vs agent evals; sources of variation and which to remove or measure; compounding errors (0.95¹⁰ ≈ 60%, plus why recovery and correlated errors break the simple formula); cause far from symptom (credit assignment); many valid paths and lucky passes (outcome × process); open-ended outputs; flaky environments and side effects ("three suspects": agent, environment, grader); evaluation by vibes (demo effect, cherry-picking, regression blindness); eval-driven development; Goodhart's law; the cost of evals. It has two interactives and a chart with hover, and its quiz is the first to mix in review questions from Chapter 01.
+
+**Decided along the way.** A colour-blind-safe chart palette (blue, amber, teal, also told apart by dash pattern) was validated and added to the design system for all future charts.
+
+**Next:** Chapter 03, "The vocabulary of evaluation". Prompt: "build the next chapter".

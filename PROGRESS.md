@@ -10,7 +10,7 @@ Status key: `todo` · `partial` (cut off mid-page) · `draft` (complete, passes 
 | # | File | Title | Part / Level | Status |
 |---|------|-------|--------------|--------|
 | 01 | chapters/01-agents-from-zero.html | Agents from zero: what you're evaluating | 1 Foundations / L1 | done |
-| 02 | chapters/02-why-agent-evals-are-hard.html | Why evaluating agents is hard | 1 Foundations / L1 | todo |
+| 02 | chapters/02-why-agent-evals-are-hard.html | Why evaluating agents is hard | 1 Foundations / L1 | done |
 | 03 | chapters/03-eval-vocabulary.html | The vocabulary of evaluation | 1 Foundations / L1 | todo |
 | 04 | chapters/04-lifecycle-map.html | The agent lifecycle as an evaluation surface | 1 Foundations / L1 | todo |
 | 05 | chapters/05-metrics-101.html | Metrics 101 | 1 Foundations / L1 | todo |
@@ -120,6 +120,8 @@ Copy `chapters/01-agents-from-zero.html` as the starting point. `tools/check.py`
 10. **Open questions** (`.quiz` with `details`): 4–5, including one design and one interview question.
 11. **Sources** (`ul.sources` with `.why`), **Recall card** (5–6 lines), **done toggle** (`data-chapter="NN"`), **pager**.
 
+Charts (data, not diagrams): use the validated series tokens `--s1` blue, `--s2` amber, `--s3` teal with the classes `ln ln-s1…3` (solid, dashed, dotted, so identity never depends on colour), `dot-s1…3`, `grid`, `axis`; give every chart a legend, direct end labels, a hover tooltip (`.chart-wrap` + `.chart-tip`, see Figure 2.2's script) and a `details.table-view` with the numbers. More than 3 series: validate new colours with the dataviz skill's `validate_palette.js` first.
+
 Conventions: blue (accent) = the agent's decisions, good outcomes, the main path; amber = execution, environment, predictions; red = failures and limits; violet = the user and the evaluation harness; grey = neutral or context. Stage names and numbers always match the home-page lifecycle map. British/American: use the spelling already in ch01 (mixed is fine, but be consistent within a page). No dollar prices for specific models (they change); illustrative costs are fine if labelled as such.
 
 ## Releasing a chapter (each session)
@@ -136,9 +138,11 @@ Conventions: blue (accent) = the agent's decisions, good outcomes, the main path
 - With Google Chrome (`C="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`), read the result in `<pre id="out">` (or `<div id="out">` for phone):
   - Figure text overlap: `"$C" --headless=new --allow-file-access-from-files --virtual-time-budget=4000 --dump-dom "file://$PWD/tools/svglint.html?page=$PWD/chapters/NN-name.html"`
   - Sideways overflow at 375px: same with `tools/phone.html?page=…`
-  - Interactives (quiz, stepper, widgets, done toggle): same with `tools/jscheck.html?page=…`
+  - Interactives (quiz, stepper, every widget slider and button, done toggle): same with `tools/jscheck.html?page=…`
   - Screenshots of one region: `"$C" --headless=new --hide-scrollbars --allow-file-access-from-files --window-size=1280,1300 --virtual-time-budget=3000 --screenshot=out.png "file://$PWD/tools/shot.html?page=$PWD/chapters/NN-name.html&at=<h2 id>&theme=light"` (or `&sel=figure.fig&n=2`, `&w=390` for phone). Don't use `#fragment` URLs or very tall windows: they come out blank or hang. There is no `timeout` command on this Mac.
 
 ## Log
 
-- 2026-11-27: Plan agreed (see `../docs/PLAN.md`). Design system copied from Loop to Swarm with a blue accent and a more purple violet. New components: lifecycle mini-map, supporting-concept box, pause and recall, multiple-choice quiz with saved scores (shown on the home page), stepper, widget frame. Home page written (lifecycle map, level ladder, study method, three paths, full chapter list with unreleased chapters greyed). Chapter 01 written as the template: 7 figures, a temperature sampler, a 10-step stepper, 8 MCQs and 4 open questions. Checked: check.py and chain.py clean; svglint clean; no overflow at 375px; jscheck passes; screenshots looked at in light, dark and phone. Fixes made during review: code comments overflowing, stepper code not wrapping, stage names clipped on phones (lifemap now 3 columns under 560px), widget bars invisible (inline spans), correct answers all in positions B/C (rebalanced), answers longer than distractors (evened out). Tools added: `jscheck.html`, `shot.html`.
+- 2026-11-27: Plan agreed (see `docs/PLAN.md`). Design system copied from Loop to Swarm with a blue accent and a more purple violet. New components: lifecycle mini-map, supporting-concept box, pause and recall, multiple-choice quiz with saved scores (shown on the home page), stepper, widget frame. Home page written (lifecycle map, level ladder, study method, three paths, full chapter list with unreleased chapters greyed). Chapter 01 written as the template: 7 figures, a temperature sampler, a 10-step stepper, 8 MCQs and 4 open questions. Checked: check.py and chain.py clean; svglint clean; no overflow at 375px; jscheck passes; screenshots looked at in light, dark and phone. Fixes made during review: code comments overflowing, stepper code not wrapping, stage names clipped on phones (lifemap now 3 columns under 560px), widget bars invisible (inline spans), correct answers all in positions B/C (rebalanced), answers longer than distractors (evened out). Tools added: `jscheck.html`, `shot.html`.
+- 2026-11-27: The repository was flattened by the user: the guide now lives at the repo root (`index.html`, `assets/`, `chapters/`, `tools/`, this file) with `docs/` alongside, under git. Paths in the docs updated.
+- 2026-11-27: Chapter 02 written: 6 figures (three kinds of testing, the compounding chart with hover and table view, cause and symptom timeline, outcome × process grid, three suspects, vibes vs eval-driven development), 2 widgets (compounding simulator with 20 simulated runs; hand-check binomial with the Wilson range), 9 MCQs (2 review ch01) and 5 open questions. Chart palette added (`--s1..--s3`, validated for colour-blindness and contrast in light and dark). jscheck now moves every widget slider and presses every widget button. All checks clean; figures and widgets looked at in light, dark and phone views. Ch01 pager and home row now link to ch02.
