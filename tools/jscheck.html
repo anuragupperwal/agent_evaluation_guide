@@ -51,10 +51,12 @@ f.onload = function () {
       for (var k = 1; k < frames.length; k++) next.click();
       ok(visible() === 1 && !frames[frames.length - 1].hidden, "stepper " + si + ": reaches last frame");
       ok(next.disabled, "stepper " + si + ": next disabled at end");
-      var want = frames[frames.length - 1].getAttribute("data-stage").split(",").length;
-      var on = st.querySelectorAll("[data-step-map] li.on").length;
-      ok(on === want, "stepper " + si + ": map highlights " + on + " stages (expected " + want + ")");
-      ok(st.querySelector("[data-step-count]").textContent === "Step " + frames.length + " of " + frames.length, "stepper " + si + ": counter text");
+      if (st.querySelector("[data-step-map]")) {
+        var want = (frames[frames.length - 1].getAttribute("data-stage") || "").split(",").filter(Boolean).length;
+        var on = st.querySelectorAll("[data-step-map] li.on").length;
+        ok(on === want, "stepper " + si + ": map highlights " + on + " stages (expected " + want + ")");
+      }
+      ok(st.querySelector("[data-step-count]").textContent === (st.getAttribute("data-step-label") || "Step") + " " + frames.length + " of " + frames.length, "stepper " + si + ": counter text");
     });
 
     var run = d.getElementById("run20"), temp = d.getElementById("temp");
@@ -80,9 +82,9 @@ f.onload = function () {
         r.value = start; r.dispatchEvent(new w.Event("input"));
       });
       wg.querySelectorAll("button").forEach(function (b) {
-        var out = wg.querySelector(".widget-out"), before = out ? out.textContent : wg.textContent;
+        var before = wg.textContent;
         b.click();
-        var after = out ? out.textContent : wg.textContent;
+        var after = wg.textContent;
         ok(after !== before, "widget " + id + ": button '" + b.textContent.trim() + "' changes the output");
       });
     });

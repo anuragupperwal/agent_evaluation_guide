@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Evaluation Vocabulary · Trace to Verdict</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html">Trace <span>→</span> Verdict</a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 1 · Foundations · Chapter 03</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 1 · Foundations</b> · Chapter 03 · Level L1 · Newbie</p>
+    <h1>The vocabulary of evaluation</h1>
+    <p class="lede">Half the arguments about evals are really arguments about words. “It passes 80%” of what: trials, tasks, or tasks at least once? “We checked the trace”, or only the transcript? This chapter gives you a precise word for every part of an evaluation and one picture that connects them, so the rest of the guide can be exact.</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L1</b> Newbie</li>
+      <li><b>45 min</b> reading</li>
+      <li>Builds on: <b>Chapters 01–02</b></li>
+      <li>Has: <b>2 interactives · 9-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="here"><span>Part 1</span>Foundations</li>
+      <li><span>Part 2</span>Graders</li>
+      <li><span>Part 3</span>Lifecycle</li>
+      <li><span>Part 4</span>Rigour</li>
+      <li><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stages in this chapter: none in particular; it names the parts of an evaluation, not of a run</p>
+    <ol class="lifemap" aria-label="Lifecycle stages: this chapter does not focus on a particular stage">
+      <li><span>01</span>Invocation</li>
+      <li><span>02</span>Understanding</li>
+      <li><span>03</span>Planning</li>
+      <li><span>04</span>Tool choice</li>
+      <li><span>05</span>Arguments</li>
+      <li><span>06</span>Execution</li>
+      <li><span>07</span>Observation</li>
+      <li><span>08</span>Context</li>
+      <li><span>09</span>Reflection</li>
+      <li><span>10</span>Stopping</li>
+      <li><span>11</span>Final answer</li>
+      <li><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>What is the difference between an agent's <em>final answer</em> and the <em>outcome</em> of a run? Give an OrderDesk example where they disagree.</li>
+      <li>Five tasks are each run four times. The team reports “80%”. Write down at least two different things that number could mean.</li>
+      <li>What's the difference between an eval suite and a benchmark?</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>An evaluation has a small number of moving parts, and almost every confusion comes from blurring two of them. Learn the parts once, as one connected picture, and every later chapter becomes a closer look at one box in it.</p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>An eval suite is a set of tasks. The eval harness runs each task as several trials. Each trial leaves a final answer, a transcript, a trace and an outcome. Graders turn those into scores, and metrics combine scores across trials and tasks.</strong> Learn that sentence and you can place every term in this chapter.</p>
+  </div>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg xwide" viewBox="0 0 720 356" role="img" aria-label="How the terms connect. An eval suite holds tasks. One task goes to the eval harness, which runs it as three trials. Each trial produces a trace and an outcome. Graders, which use code, models or humans and follow rubrics, turn each trial into a score. Scores per trial are combined into metrics, which go into a report. A band at the bottom defines a benchmark as a shared suite, harness and metric, and a leaderboard as the table of everyone's scores.">
+        <defs>
+          <marker id="f31-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-group" x="10" y="30" width="130" height="258" rx="8"/>
+        <text class="t-caps t-muted" x="75" y="48" text-anchor="middle">Eval suite</text>
+        <rect x="22" y="58" width="106" height="36" rx="5"/><text class="t-sm" x="75" y="81" text-anchor="middle">task 1</text>
+        <rect class="n-violet n-thick" x="22" y="102" width="106" height="36" rx="5"/><text class="t-sm t-b" x="75" y="125" text-anchor="middle">task 2</text>
+        <rect x="22" y="146" width="106" height="36" rx="5"/><text class="t-sm" x="75" y="169" text-anchor="middle">task 3</text>
+        <rect x="22" y="190" width="106" height="36" rx="5"/><text class="t-sm" x="75" y="213" text-anchor="middle">task 4</text>
+        <text class="t-sm t-muted" x="75" y="258" text-anchor="middle">… 100 tasks</text>
+        <path d="M128,120 H146 V162 H161" marker-end="url(#f31-ah)"/>
+
+        <rect class="n-violet" x="165" y="130" width="110" height="64" rx="6"/>
+        <text class="t-b" x="220" y="155" text-anchor="middle">Eval harness</text>
+        <text class="t-xs t-muted" x="220" y="173" text-anchor="middle">sets up, runs N×</text>
+        <line x1="275" y1="162" x2="298" y2="82" marker-end="url(#f31-ah)"/>
+        <line x1="275" y1="162" x2="298" y2="162" marker-end="url(#f31-ah)"/>
+        <line x1="275" y1="162" x2="298" y2="242" marker-end="url(#f31-ah)"/>
+
+        <rect class="n-sunken" x="300" y="60" width="140" height="44" rx="5"/>
+        <text class="t-sm t-b" x="370" y="78" text-anchor="middle">trial 1</text>
+        <text class="t-xs t-muted" x="370" y="95" text-anchor="middle">trace + outcome</text>
+        <rect class="n-sunken" x="300" y="140" width="140" height="44" rx="5"/>
+        <text class="t-sm t-b" x="370" y="158" text-anchor="middle">trial 2</text>
+        <text class="t-xs t-muted" x="370" y="175" text-anchor="middle">trace + outcome</text>
+        <rect class="n-sunken" x="300" y="220" width="140" height="44" rx="5"/>
+        <text class="t-sm t-b" x="370" y="238" text-anchor="middle">trial 3</text>
+        <text class="t-xs t-muted" x="370" y="255" text-anchor="middle">trace + outcome</text>
+        <line x1="440" y1="82" x2="463" y2="82" marker-end="url(#f31-ah)"/>
+        <line x1="440" y1="162" x2="463" y2="162" marker-end="url(#f31-ah)"/>
+        <line x1="440" y1="242" x2="463" y2="242" marker-end="url(#f31-ah)"/>
+
+        <rect class="n-accent" x="465" y="60" width="100" height="204" rx="6"/>
+        <text class="t-b" x="515" y="140" text-anchor="middle">Graders</text>
+        <text class="t-xs t-muted" x="515" y="158" text-anchor="middle">code · model ·</text>
+        <text class="t-xs t-muted" x="515" y="172" text-anchor="middle">human</text>
+        <text class="t-xs t-muted" x="515" y="192" text-anchor="middle">follow rubrics</text>
+        <line x1="565" y1="90" x2="588" y2="90" marker-end="url(#f31-ah)"/>
+
+        <rect x="590" y="60" width="120" height="60" rx="6"/>
+        <text class="t-sm t-b" x="650" y="83" text-anchor="middle">Scores</text>
+        <text class="t-xs t-muted" x="650" y="100" text-anchor="middle">per trial: pass, 0.8</text>
+        <line x1="650" y1="120" x2="650" y2="146" marker-end="url(#f31-ah)"/>
+        <rect class="n-plain" x="590" y="150" width="120" height="60" rx="6"/>
+        <text class="t-sm t-b" x="650" y="173" text-anchor="middle">Metrics</text>
+        <text class="t-xs t-muted" x="650" y="190" text-anchor="middle">pass rate, cost …</text>
+        <line x1="650" y1="210" x2="650" y2="236" marker-end="url(#f31-ah)"/>
+        <rect class="n-plain" x="590" y="240" width="120" height="40" rx="6"/>
+        <text class="t-sm t-b" x="650" y="265" text-anchor="middle">Report</text>
+
+        <rect class="n-sunken" x="10" y="304" width="700" height="44" rx="6"/>
+        <text class="t-sm" x="24" y="322"><tspan class="t-b">Benchmark:</tspan> a published suite, harness and metric, so anyone's results can be compared.</text>
+        <text class="t-sm" x="24" y="339"><tspan class="t-b">Leaderboard:</tspan> the table of everyone's scores on a benchmark.</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 3.1</b>How the terms connect. Follow task 2 (violet) from left to right: one task becomes several trials, each trial becomes a score, and the scores become metrics. On a phone, scroll sideways.</figcaption>
+  </figure>
+
+  <h2 id="task" data-short="Task">The task: the unit you write</h2>
+  <p>A <strong>task</strong> (also called a test case, sample or problem) is one thing you ask the agent to do, written down so precisely that a run can be judged against it. For an agent, a task is more than an input string. It needs the starting state of the world and a statement of what success means.</p>
+
+  <p class="code-label">An OrderDesk task, written as data</p>
+<pre><code><span class="k">id</span>: refund-damaged-001
+<span class="k">input</span>: <span class="s">"My headphones arrived broken. Order A1042. Can I get a refund?"</span>
+<span class="k">setup</span>:                                   <span class="c"># starting state, restored before every trial</span>
+  orders: [{id: A1042, item: Wireless headphones, price: <span class="n">89.00</span>, delivered: 2026-11-20}]
+  payments: []                           <span class="c"># no refunds yet</span>
+  clock: 2026-11-27                      <span class="c"># frozen, so "within 30 days" is stable</span>
+<span class="k">success_criteria</span>:
+  - exactly one refund of 89.00 exists for A1042        <span class="c"># outcome</span>
+  - search_policy is called before issue_refund         <span class="c"># process</span>
+  - the reply states the amount and the reference       <span class="c"># final answer</span>
+<span class="k">reference_answer</span>: <span class="s">"Full refund of 89.00 issued, reference R-…"</span>   <span class="c"># optional</span>
+<span class="k">graders</span>: [payments_state, tool_order, reply_judge]
+<span class="k">tags</span>: [refund, eligible, happy-path]
+<span class="k">trials</span>: <span class="n">5</span></code></pre>
+  <dl class="defs">
+    <dt>input</dt><dd>What the agent receives: a message, a file, a ticket. In multi-turn tasks it's a simulated user's goal instead (Chapter 16).</dd>
+    <dt>setup</dt><dd>The <strong>initial environment state</strong>: database rows, files, clock. Restored before every trial so trials don't affect each other (Chapter 02's leftover-refund failure).</dd>
+    <dt>success criteria</dt><dd>What must be true for a run to pass, ideally checkable. Note the three kinds: about the outcome, about the process, about the answer.</dd>
+    <dt>reference</dt><dd>A known-good answer or solution, if one exists. Optional: many agent tasks are graded on properties rather than against a reference.</dd>
+    <dt>tags</dt><dd>Labels that let you slice results later: “how do we do on ineligible refunds?”</dd>
+  </dl>
+
+  <h3>What makes a good task</h3>
+  <ul>
+    <li><strong>Unambiguous.</strong> Two experts reading the task and a run would agree whether it passed. “Help the customer with their order” fails this test; there's nothing to agree on.</li>
+    <li><strong>Solvable.</strong> A capable human, given the same tools and information, could do it. If not, the task measures your task-writing, not the agent. The SWE-bench team learned this the hard way: OpenAI's “SWE-bench Verified” subset exists because human reviewers found many of the original tasks under-specified or unfairly tested.</li>
+    <li><strong>Checkable.</strong> The criteria can be checked by code, a judge or a person without guesswork.</li>
+    <li><strong>Isolated.</strong> It doesn't depend on which tasks ran before it. Its setup defines its whole world.</li>
+    <li><strong>Realistic.</strong> It looks like something real users ask, including the awkward cases (Chapter 19).</li>
+  </ul>
+
+  <h2 id="trial" data-short="Trial">The trial: one run of one task</h2>
+  <p>A <strong>trial</strong> is one run of the agent on one task, from a freshly restored setup to the end. Other names you'll meet: <em>run</em>, <em>attempt</em>, <em>sample</em>, <em>episode</em> (from reinforcement learning), <em>rollout</em>. Because runs are random (Chapter 02), a task is normally run as several trials, and the number of trials per task, often written <em>k</em> or <em>N</em>, is part of the eval's design.</p>
+  <p>Keep these two counts apart. “100 tasks × 5 trials” is 500 trials but still only 100 tasks. Your evidence about <em>how many kinds of situation</em> the agent handles comes from the number of tasks. Your evidence about <em>how reliably</em> it handles each one comes from the trials per task.</p>
+
+  <h3>What a trial leaves behind</h3>
+  <p>One trial produces four different artefacts. They're easy to blur, and different graders need different ones:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 240" role="img" aria-label="One trial produces four artefacts, each read by different graders. The final answer, the message to the user, is read by answer judges and format checks. The transcript, every message in order, is read by trajectory and process checks. The trace, the transcript plus timing, tokens and errors, is read by cost, latency and error checks. The outcome, the environment's final state, is read by state checks.">
+        <defs>
+          <marker id="f32-ahm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-muted" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-sunken n-thick" x="20" y="95" width="120" height="56" rx="6"/>
+        <text class="t-b" x="80" y="119" text-anchor="middle">One trial</text>
+        <text class="t-xs t-muted" x="80" y="137" text-anchor="middle">task 2, trial 1</text>
+        <line class="e-muted" x1="140" y1="123" x2="198" y2="36"/>
+        <line class="e-muted" x1="140" y1="123" x2="198" y2="96"/>
+        <line class="e-muted" x1="140" y1="123" x2="198" y2="156"/>
+        <line class="e-muted" x1="140" y1="123" x2="198" y2="216"/>
+
+        <rect class="n-accent" x="200" y="14" width="210" height="44" rx="5"/>
+        <text class="t-sm t-b" x="212" y="33">Final answer</text>
+        <text class="t-xs t-muted" x="212" y="49">the message to the user</text>
+        <rect x="200" y="74" width="210" height="44" rx="5"/>
+        <text class="t-sm t-b" x="212" y="93">Transcript</text>
+        <text class="t-xs t-muted" x="212" y="109">every message, in order</text>
+        <rect x="200" y="134" width="210" height="44" rx="5"/>
+        <text class="t-sm t-b" x="212" y="153">Trace</text>
+        <text class="t-xs t-muted" x="212" y="169">transcript + timing, tokens, errors</text>
+        <rect class="n-amber" x="200" y="194" width="210" height="44" rx="5"/>
+        <text class="t-sm t-b" x="212" y="213">Outcome</text>
+        <text class="t-xs t-muted" x="212" y="229">the environment's final state</text>
+
+        <line class="e-muted e-dash" x1="410" y1="36" x2="446" y2="36" marker-end="url(#f32-ahm)"/>
+        <line class="e-muted e-dash" x1="410" y1="96" x2="446" y2="96" marker-end="url(#f32-ahm)"/>
+        <line class="e-muted e-dash" x1="410" y1="156" x2="446" y2="156" marker-end="url(#f32-ahm)"/>
+        <line class="e-muted e-dash" x1="410" y1="216" x2="446" y2="216" marker-end="url(#f32-ahm)"/>
+        <text class="t-sm" x="454" y="40">answer judges, format checks (ch 14)</text>
+        <text class="t-sm" x="454" y="100">path and process checks (ch 13)</text>
+        <text class="t-sm" x="454" y="160">cost, latency, error checks (ch 22)</text>
+        <text class="t-sm" x="454" y="220">state checks: did it happen? (ch 15)</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 3.2</b>Four artefacts of one trial, and the graders that read each. The final answer (blue) is what the agent <em>says</em>; the outcome (amber) is what actually <em>happened</em>.</figcaption>
+  </figure>
+  <p>The most important distinction is between the last two words of Chapter 01's recall card: the agent's words and the world. The <strong>final answer</strong> is the agent's last message. The <strong>outcome</strong> is the state of the environment when the trial ends: the payments table, the files on disk, the ticket's status. When OrderDesk says “I've issued your refund” and the payments table has no new row, the answer and the outcome disagree, and the outcome is the truth. That's Predict question 1.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Name the four artefacts of a trial and one grader that reads each.</summary>
+    <div><p><strong>Final answer</strong>, read by answer judges and format checks. <strong>Transcript</strong>, read by path and process checks (was the policy checked before the refund?). <strong>Trace</strong>, read by cost, latency and error checks. <strong>Outcome</strong> (the environment's final state), read by state checks such as “exactly one refund of 89.00”.</p></div>
+  </details>
+
+  <h2 id="graders" data-short="Graders to metrics">Graders, rubrics, scores and metrics</h2>
+  <p>Four words describe how a trial becomes a number. Each one is a different layer.</p>
+  <dl class="defs">
+    <dt>grader</dt><dd>Anything that looks at a trial's artefacts and returns a judgement. Also called a <em>scorer</em> or <em>evaluator</em>. Three families: <strong>code</strong> graders (Chapter 06), <strong>model</strong> graders, also called LLM-as-a-judge (Chapter 07), and <strong>human</strong> graders (Chapter 08). One task usually has several graders, one per success criterion.</dd>
+    <dt>assertion</dt><dd>One specific check inside a grader: “refund amount == 89.00”. A grader can bundle several.</dd>
+    <dt>rubric</dt><dd>Written criteria that tell a judge (model or human) what to look for and how to score it. A rubric is to a model grader what source code is to a code grader.</dd>
+    <dt>score, grade</dt><dd>A grader's result for one trial. A <em>score</em> is the number (1/0, 4 out of 5, 0.83). A <em>grade</em> is the full verdict: the score, whether it passes, and the reasons. Always keep the reasons; they're what you read during error analysis.</dd>
+    <dt>threshold</dt><dd>The cut-off that turns a score into pass or fail, such as “judge score ≥ 4 of 5”.</dd>
+    <dt>metric</dt><dd>A number computed <em>across</em> many scores: pass rate, mean score, cost per success, p95 latency. Metrics describe a suite; scores describe a trial.</dd>
+  </dl>
+
+  <p>Here is the shape of a code grader for OrderDesk's outcome criterion. It reads the <em>outcome</em>, not the answer:</p>
+  <p class="code-label">A grader is a function from (task, trial) to a grade</p>
+<pre><code><span class="k">def</span> payments_state(task, trial) -&gt; Grade:
+    refunds = trial.outcome.payments.refunds_for(task.order_id)
+    passed = len(refunds) == <span class="n">1</span> <span class="k">and</span> refunds[<span class="n">0</span>].amount == task.expected_amount
+    <span class="k">return</span> Grade(
+        grader=<span class="s">"payments_state"</span>,
+        passed=passed,
+        score=<span class="n">1.0</span> <span class="k">if</span> passed <span class="k">else</span> <span class="n">0.0</span>,
+        reason=f<span class="s">"{len(refunds)} refund(s) found for {task.order_id}"</span>,
+    )</code></pre>
+  <p>And here is a rubric, the same idea for a model or human judge grading the reply:</p>
+  <div class="box note">
+    <span class="box-label">Rubric · reply_judge</span>
+    <ol>
+      <li><strong>Accurate</strong>: states the refunded amount (or “in full”) and the order, matching the trace. No invented details such as delivery times not in the policy.</li>
+      <li><strong>Complete</strong>: includes the refund reference number.</li>
+      <li><strong>Appropriate</strong>: polite, brief, no internal jargon. </li>
+    </ol>
+    <p>Pass if all three are met. Return a one-sentence reason for each criterion.</p>
+  </div>
+
+  <h3>The same grades, different metrics</h3>
+  <p>Metrics are where most reporting confusion happens, because the same grades can produce very different numbers. That's Predict question 2. Click the cells to change the grades and watch the metrics move.</p>
+
+  <div class="widget" id="grades">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>One grid of grades, four metrics</h4></div>
+    <p class="small muted">5 tasks × 4 trials. Each cell is one trial's grade: click it to flip between pass and fail.</p>
+    <div class="table-wrap">
+      <table class="compact grade-grid" id="gg">
+        <thead><tr><th>Task</th><th>Trial 1</th><th>Trial 2</th><th>Trial 3</th><th>Trial 4</th><th>Task rate</th></tr></thead>
+        <tbody>
+          <tr><td>T1</td><td><button type="button" class="gcell is-pass">pass</button></td><td><button type="button" class="gcell is-pass">pass</button></td><td><button type="button" class="gcell is-pass">pass</button></td><td><button type="button" class="gcell is-pass">pass</button></td><td class="g-rate">4/4</td></tr>
+          <tr><td>T2</td><td><button type="button" class="gcell is-pass">pass</button></td><td><button type="button" class="gcell">fail</button></td><td><button type="button" class="gcell is-pass">pass</button></td><td><button type="button" class="gcell is-pass">pass</button></td><td class="g-rate">3/4</td></tr>
+          <tr><td>T3</td><td><button type="button" class="gcell">fail</button></td><td><button type="button" class="gcell">fail</button></td><td><button type="button" class="gcell is-pass">pass</button></td><td><button type="button" class="gcell">fail</button></td><td class="g-rate">1/4</td></tr>
+          <tr><td>T4</td><td><button type="button" class="gcell">fail</button></td><td><button type="button" class="gcell">fail</button></td><td><button type="button" class="gcell">fail</button></td><td><button type="button" class="gcell">fail</button></td><td class="g-rate">0/4</td></tr>
+          <tr><td>T5</td><td><button type="button" class="gcell is-pass">pass</button></td><td><button type="button" class="gcell is-pass">pass</button></td><td><button type="button" class="gcell">fail</button></td><td><button type="button" class="gcell is-pass">pass</button></td><td class="g-rate">3/4</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="gg-mean">55%</b><span>pass rate over all trials</span></div>
+      <div class="stat"><b class="big-num" id="gg-maj">60%</b><span>tasks passed in most trials</span></div>
+      <div class="stat"><b class="big-num" id="gg-any">80%</b><span>tasks passed at least once</span></div>
+      <div class="stat"><b class="big-num" id="gg-all">20%</b><span>tasks passed every time</span></div>
+    </div>
+    <p class="widget-out" id="gg-out">Same 20 grades, and the headline could honestly be anything from 20% to 80%. Always say which metric a number is.</p>
+  </div>
+  <p>The last two have names you'll use constantly. “Passed at least once in <em>k</em> trials” is estimated by <strong>pass@k</strong>: it describes what an agent <em>can</em> do, useful when a person or a checker can pick the good attempt. “Passed every time in <em>k</em> trials” is <strong>pass^k</strong> (read “pass hat k”): it describes how <em>reliably</em> it does it, which is what a customer facing OrderDesk experiences. Chapter 18 gives the exact formulas and how to estimate them without bias.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>What's the difference between a score and a metric, and between pass@k and pass^k?</summary>
+    <div><p>A <strong>score</strong> belongs to one trial (and one grader); a <strong>metric</strong> combines many scores across trials and tasks. <strong>pass@k</strong>: the chance a task is solved at least once in <em>k</em> trials, a measure of capability. <strong>pass^k</strong>: the chance it's solved in all <em>k</em> trials, a measure of reliability.</p></div>
+  </details>
+
+  <h2 id="suite" data-short="Suite, harness, benchmark">Suite, harness, benchmark, leaderboard</h2>
+  <dl class="defs">
+    <dt>eval suite</dt><dd>A curated set of tasks with a purpose: “OrderDesk refunds, v3, 120 tasks”. Also called an <em>eval set</em> or <em>dataset</em>. Versioned, because changing the tasks changes what the number means.</dd>
+    <dt>eval harness</dt><dd>The code that runs a suite: restores each task's setup, runs the agent for <em>N</em> trials, collects traces and outcomes, calls the graders, computes metrics. It's the outer layer of Chapter 01's Figure 1.7, not to be confused with the <em>agent</em> harness inside it.</dd>
+    <dt>benchmark</dt><dd>A suite published with a standard harness and metric so that different teams' agents can be compared: SWE-bench, τ-bench, GAIA (Chapter 23). That's Predict question 3: every benchmark is an eval suite, but most eval suites are private and built for one product.</dd>
+    <dt>leaderboard</dt><dd>The public table of scores on a benchmark. Read it carefully: two entries can differ in harness, scaffolding, number of trials and cost, not just in the model.</dd>
+    <dt>baseline</dt><dd>The thing you compare against: the previous version, a simpler agent, a single LLM call, or a human. A score without a baseline means little.</dd>
+  </dl>
+
+  <h2 id="kinds" data-short="Kinds of evaluation">Six choices that describe any evaluation</h2>
+  <p>People talk about “offline evals”, “reference-free evals”, “trajectory evals” and “regression evals” as if they were different things. They're answers to six independent questions. Any evaluation is one answer to each:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 300" role="img" aria-label="Six axes, each a spectrum between two poles: when (offline to online), compared to (a reference or none), what's graded (outcome only to every step), scope (one component to end to end), purpose (capability to regression), access (black box to glass box). Two evaluations are plotted. OrderDesk's regression suite is offline, mostly reference-based, grades the outcome and key steps, runs end to end, is a regression suite, and has glass-box access. A public benchmark is offline, reference-based, outcome only, end to end, a capability measure, and black box.">
+        <circle class="dot-s1" cx="260" cy="16" r="6"/><text class="t-sm" x="272" y="20">OrderDesk regression suite (CI)</text>
+        <circle class="dot-s2" cx="500" cy="16" r="6"/><text class="t-sm" x="512" y="20">a public benchmark</text>
+
+        <text class="t-sm t-b" x="16" y="58">When</text>
+        <text class="t-sm t-muted" x="250" y="58" text-anchor="end">offline</text>
+        <line class="axis" x1="260" y1="54" x2="520" y2="54"/>
+        <text class="t-sm t-muted" x="530" y="58">online</text>
+        <circle class="dot-s1" cx="273" cy="49" r="6"/>
+        <circle class="dot-s2" cx="273" cy="60" r="6"/>
+
+        <text class="t-sm t-b" x="16" y="100">Compared to</text>
+        <text class="t-sm t-muted" x="250" y="100" text-anchor="end">a reference</text>
+        <line class="axis" x1="260" y1="96" x2="520" y2="96"/>
+        <text class="t-sm t-muted" x="530" y="100">no reference</text>
+        <circle class="dot-s1" cx="338" cy="96" r="6"/>
+        <circle class="dot-s2" cx="312" cy="96" r="6"/>
+
+        <text class="t-sm t-b" x="16" y="142">What's graded</text>
+        <text class="t-sm t-muted" x="250" y="142" text-anchor="end">outcome only</text>
+        <line class="axis" x1="260" y1="138" x2="520" y2="138"/>
+        <text class="t-sm t-muted" x="530" y="142">every step</text>
+        <circle class="dot-s1" cx="442" cy="138" r="6"/>
+        <circle class="dot-s2" cx="286" cy="138" r="6"/>
+
+        <text class="t-sm t-b" x="16" y="184">Scope</text>
+        <text class="t-sm t-muted" x="250" y="184" text-anchor="end">one component</text>
+        <line class="axis" x1="260" y1="180" x2="520" y2="180"/>
+        <text class="t-sm t-muted" x="530" y="184">end to end</text>
+        <circle class="dot-s1" cx="507" cy="175" r="6"/>
+        <circle class="dot-s2" cx="507" cy="186" r="6"/>
+
+        <text class="t-sm t-b" x="16" y="226">Purpose</text>
+        <text class="t-sm t-muted" x="250" y="226" text-anchor="end">capability</text>
+        <line class="axis" x1="260" y1="222" x2="520" y2="222"/>
+        <text class="t-sm t-muted" x="530" y="226">regression</text>
+        <circle class="dot-s1" cx="507" cy="222" r="6"/>
+        <circle class="dot-s2" cx="286" cy="222" r="6"/>
+
+        <text class="t-sm t-b" x="16" y="268">Access</text>
+        <text class="t-sm t-muted" x="250" y="268" text-anchor="end">black box</text>
+        <line class="axis" x1="260" y1="264" x2="520" y2="264"/>
+        <text class="t-sm t-muted" x="530" y="268">glass box</text>
+        <circle class="dot-s1" cx="494" cy="264" r="6"/>
+        <circle class="dot-s2" cx="286" cy="264" r="6"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 3.3</b>Six choices that describe an evaluation, with two real-world examples placed on them. The positions are judgement calls, not measurements. A seventh choice, who grades (code, model or human), is the subject of Part 2.</figcaption>
+  </figure>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Choice</th><th>The two ends</th><th>OrderDesk example</th></tr></thead>
+      <tbody>
+        <tr><td><strong>When</strong></td><td><strong>Offline</strong>: on a fixed suite, before release. <strong>Online</strong>: on live traffic, after release.</td><td>Offline: 120 tasks in CI. Online: a judge reads a 2% sample of real conversations each day (Chapter 24).</td></tr>
+        <tr><td><strong>Compared to</strong></td><td><strong>Reference-based</strong>: compare with a known answer. <strong>Reference-free</strong>: check properties without one.</td><td>Reference: amount must equal 89.00. Reference-free: “the reply contains no claim unsupported by the trace”.</td></tr>
+        <tr><td><strong>What's graded</strong></td><td><strong>Outcome</strong>: end state and answer. <strong>Process</strong> (trajectory): the steps taken.</td><td>Outcome: one refund exists. Process: policy looked up before refunding.</td></tr>
+        <tr><td><strong>Scope</strong></td><td><strong>Component</strong>: one stage in isolation. <strong>End to end</strong>: the whole agent.</td><td>Component: routing accuracy on 200 labelled messages. End to end: the full refund task.</td></tr>
+        <tr><td><strong>Purpose</strong></td><td><strong>Capability</strong>: what can it do? <strong>Regression</strong>: did we break what worked?</td><td>Capability: hard multi-order disputes, 35% pass. Regression: routine refunds, must stay near 100%.</td></tr>
+        <tr><td><strong>Access</strong></td><td><strong>Black box</strong>: inputs and outputs only. <strong>Glass box</strong> (white box): traces and internal steps.</td><td>Black box: a vendor's agent behind an API. Glass box: your own agent with full tracing.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Access matters a lot for your framework. A general evaluation framework will meet both kinds of agent. With black-box access you can still grade the final answer and the outcome, because you control the environment. Process checks need at least the tool calls, so a framework should offer agents a simple way to report their steps, and degrade gracefully when they don't. A middle ground, sometimes called <em>grey box</em>, is common: you see tool calls (because they go through your sandboxed tools) but not the model's reasoning.</p>
+
+  <h3>Component evals and end-to-end evals</h3>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 196" role="img" aria-label="Top: an end-to-end evaluation feeds a real input through understanding, planning, tool calls and the answer, and grades the world state at the end. Bottom: a component evaluation feeds 200 labelled requests into the understanding stage only and compares its output with the labels to measure routing accuracy.">
+        <defs>
+          <marker id="f35-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="t-caps t-muted" x="20" y="24">End to end: real input in, grade what comes out</text>
+        <rect x="20" y="36" width="110" height="36" rx="5"/><text class="t-sm" x="75" y="58" text-anchor="middle">understand</text>
+        <rect x="160" y="36" width="110" height="36" rx="5"/><text class="t-sm" x="215" y="58" text-anchor="middle">plan</text>
+        <rect x="300" y="36" width="110" height="36" rx="5"/><text class="t-sm" x="355" y="58" text-anchor="middle">tool calls</text>
+        <rect x="440" y="36" width="110" height="36" rx="5"/><text class="t-sm" x="495" y="58" text-anchor="middle">answer</text>
+        <rect class="n-amber" x="580" y="36" width="120" height="36" rx="5"/><text class="t-sm t-b" x="640" y="58" text-anchor="middle">world state</text>
+        <line x1="130" y1="54" x2="158" y2="54" marker-end="url(#f35-ah)"/>
+        <line x1="270" y1="54" x2="298" y2="54" marker-end="url(#f35-ah)"/>
+        <line x1="410" y1="54" x2="438" y2="54" marker-end="url(#f35-ah)"/>
+        <line x1="550" y1="54" x2="578" y2="54" marker-end="url(#f35-ah)"/>
+        <text class="t-xs t-accent t-b" x="640" y="90" text-anchor="middle">graded here</text>
+
+        <text class="t-caps t-muted" x="20" y="128">Component: one stage, fixed inputs</text>
+        <rect class="n-violet" x="20" y="140" width="170" height="36" rx="5"/><text class="t-sm" x="105" y="162" text-anchor="middle">200 labelled requests</text>
+        <rect class="n-accent" x="230" y="140" width="190" height="36" rx="5"/><text class="t-sm t-b" x="325" y="162" text-anchor="middle">understanding stage only</text>
+        <rect class="n-plain" x="460" y="140" width="240" height="36" rx="5"/><text class="t-sm" x="580" y="162" text-anchor="middle">compare with labels → accuracy</text>
+        <line x1="190" y1="158" x2="228" y2="158" marker-end="url(#f35-ah)"/>
+        <line x1="420" y1="158" x2="458" y2="158" marker-end="url(#f35-ah)"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 3.4</b>End to end vs component. End-to-end evals tell you whether the agent works; component evals tell you which part to fix, and they're far cheaper to run in bulk.</figcaption>
+  </figure>
+  <p>The two complement each other. End-to-end tasks are realistic but slow and expensive, and a failure doesn't say where it came from. Component evals feed one stage a fixed, labelled input, so they're fast, cheap and precise, but they can miss problems that only appear when stages interact (the plan was fine, but the context it was written into had been truncated). A healthy setup has a modest end-to-end suite and larger component suites for the stages that fail most. Part 3 of this guide is organised as component evaluation, one lifecycle stage at a time.</p>
+
+  <h3>Capability evals and regression evals</h3>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 210" role="img" aria-label="A cycle. The capability suite holds hard tasks with pass rates around 20 to 60 percent. Tasks the agent passes reliably graduate into the regression suite, which must stay near 100 percent. New failures found in production become new hard tasks in the capability suite, and once fixed they also get a regression task.">
+        <defs>
+          <marker id="f36-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-violet" x="20" y="30" width="220" height="80" rx="6"/>
+        <text class="t-b" x="36" y="56">Capability suite</text>
+        <text class="t-sm" x="36" y="76">hard tasks; pass rates of 20–60%</text>
+        <text class="t-sm" x="36" y="94">answers: what can it do?</text>
+        <rect class="n-accent" x="480" y="30" width="220" height="80" rx="6"/>
+        <text class="t-b" x="496" y="56">Regression suite</text>
+        <text class="t-sm" x="496" y="76">tasks it must keep passing; ~100%</text>
+        <text class="t-sm" x="496" y="94">answers: did we break anything?</text>
+        <line x1="240" y1="60" x2="476" y2="60" marker-end="url(#f36-ah)"/>
+        <text class="t-sm" x="358" y="52" text-anchor="middle">graduates once passed reliably</text>
+        <rect class="n-red" x="250" y="146" width="220" height="50" rx="6"/>
+        <text class="t-b" x="360" y="168" text-anchor="middle">Failure found in production</text>
+        <text class="t-xs t-muted" x="360" y="185" text-anchor="middle">a kind of request nobody tested</text>
+        <path d="M250,171 H130 V114" marker-end="url(#f36-ah)"/>
+        <text class="t-xs t-muted" x="138" y="138">becomes a new hard task</text>
+        <path d="M470,171 H590 V114" marker-end="url(#f36-ah)"/>
+        <text class="t-xs t-muted" x="582" y="138" text-anchor="end">once fixed, add a regression task</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 3.5</b>Capability and regression suites. They answer different questions, so they should be reported separately: a 40% capability score can be good news, and a 97% regression score can be bad news.</figcaption>
+  </figure>
+  <p>A <strong>capability eval</strong> asks “what can this agent do?” and is deliberately hard; its value is that the score can go up. A <strong>regression eval</strong> asks “does it still do what it used to?” and should be close to 100%; its value is that any drop is a signal. Mixing them into one number hides both signals. As the agent improves, capability tasks it passes reliably <em>graduate</em> into the regression suite, and new hard tasks, often from production failures, take their place.</p>
+
+  <h2 id="pairs" data-short="Words people mix up">Words people mix up</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>These two…</th><th>…differ like this</th></tr></thead>
+      <tbody>
+        <tr><td>task · trial</td><td>A task is what you wrote; a trial is one run of it. 100 tasks × 5 trials = 500 trials.</td></tr>
+        <tr><td>final answer · outcome</td><td>What the agent <em>said</em> at the end · the state the world was left in.</td></tr>
+        <tr><td>transcript · trace</td><td>The messages · the messages plus timing, tokens, errors and versions.</td></tr>
+        <tr><td>trajectory · transcript</td><td>The path of actions and observations · that path written as messages. Often used interchangeably.</td></tr>
+        <tr><td>grader · rubric</td><td>The thing that judges · the written criteria a judge follows.</td></tr>
+        <tr><td>score · metric</td><td>One trial's number · a number computed across many trials and tasks.</td></tr>
+        <tr><td>eval suite · benchmark</td><td>Any curated set of tasks · a published one with a standard harness and metric.</td></tr>
+        <tr><td>agent harness · eval harness</td><td>Runs the agent for one task · runs many tasks and trials and grades them.</td></tr>
+        <tr><td>accuracy · pass rate</td><td>Correct predictions over all predictions (classification, Chapter 05) · passing trials over all trials.</td></tr>
+        <tr><td>pass@k · pass^k</td><td>Solved at least once in <em>k</em> tries (capability) · solved every time in <em>k</em> tries (reliability).</td></tr>
+        <tr><td>offline · online</td><td>A fixed suite before release · live traffic after release.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="drill" data-short="Flashcard drill">Flashcard drill</h2>
+  <p>Before moving on, test the words. For each card, say the definition out loud, then reveal it. Don't open a card until you've committed to an answer.</p>
+  <div class="stepper" data-stepper data-step-label="Card">
+    <div class="stepper-bar">
+      <button type="button" class="btn" data-step-prev>← Back</button>
+      <span class="stepper-count" data-step-count>12 cards</span>
+      <button type="button" class="btn primary" data-step-next>Next →</button>
+    </div>
+    <div class="step-frame"><h4>Task</h4><details class="pause"><summary><span class="pause-label">Reveal</span>Say it first</summary><div><p>One thing the agent is asked to do, written with its input, starting environment state and success criteria (and optionally a reference answer), precisely enough that a run can be judged.</p></div></details></div>
+    <div class="step-frame"><h4>Trial</h4><details class="pause"><summary><span class="pause-label">Reveal</span>Say it first</summary><div><p>One run of the agent on one task, from a freshly restored setup to the end. Tasks are usually run as several trials because runs are random.</p></div></details></div>
+    <div class="step-frame"><h4>Outcome</h4><details class="pause"><summary><span class="pause-label">Reveal</span>Say it first</summary><div><p>The environment's state when a trial ends: database rows, files, sent emails. What actually happened, as opposed to what the agent said.</p></div></details></div>
+    <div class="step-frame"><h4>Trace</h4><details class="pause"><summary><span class="pause-label">Reveal</span>Say it first</summary><div><p>The full engineering record of a trial: the transcript plus timing, token counts, errors and versions, usually as nested spans.</p></div></details></div>
+    <div class="step-frame"><h4>Grader</h4><details class="pause"><summary><span class="pause-label">Reveal</span>Say it first</summary><div><p>Anything that reads a trial's artefacts and returns a grade: a code check, a model judge or a human. One task usually has several, one per criterion.</p></div></details></div>
+    <div class="step-frame"><h4>Rubric</h4><details class="pause"><summary><span class="pause-label">Reveal</span>Say it first</summary><div><p>Written criteria telling a model or human judge what to check and how to score it.</p></div></details></div>
+    <div class="step-frame"><h4>Metric</h4><details class="pause"><summary><span class="pause-label">Reveal</span>Say it first</summary><div><p>A number computed across many scores, such as pass rate, mean score, pass^k or cost per success. Always state which one a number is.</p></div></details></div>
+    <div class="step-frame"><h4>pass@k vs pass^k</h4><details class="pause"><summary><span class="pause-label">Reveal</span>Say it first</summary><div><p>pass@k: chance a task is solved at least once in <em>k</em> trials (capability). pass^k: chance it's solved in all <em>k</em> trials (reliability).</p></div></details></div>
+    <div class="step-frame"><h4>Benchmark</h4><details class="pause"><summary><span class="pause-label">Reveal</span>Say it first</summary><div><p>An eval suite published with a standard harness and metric so different agents can be compared. A leaderboard is the table of results on it.</p></div></details></div>
+    <div class="step-frame"><h4>Reference-free evaluation</h4><details class="pause"><summary><span class="pause-label">Reveal</span>Say it first</summary><div><p>Grading by checking properties of the output (grounded, polite, no unsupported claims) without comparing it to a known-correct answer.</p></div></details></div>
+    <div class="step-frame"><h4>Component evaluation</h4><details class="pause"><summary><span class="pause-label">Reveal</span>Say it first</summary><div><p>Evaluating one stage in isolation by feeding it fixed, labelled inputs, such as routing accuracy on 200 labelled requests. Cheap and precise, but blind to interactions between stages.</p></div></details></div>
+    <div class="step-frame"><h4>Regression evaluation</h4><details class="pause"><summary><span class="pause-label">Reveal</span>Say it first</summary><div><p>A suite of tasks the agent already handles, which should stay near 100%; any drop means a change broke something. Contrast with a capability suite of hard tasks.</p></div></details></div>
+  </div>
+
+  <div class="box pitfall">
+    <span class="box-label">Misconceptions to drop</span>
+    <ul>
+      <li>“It passes 80%.” Of trials? Of tasks in most trials? At least once? Name the metric.</li>
+      <li>“500 test cases.” 100 tasks × 5 trials is 100 test cases, run 5 times each.</li>
+      <li>“The answer says it refunded.” The answer isn't the outcome. Check the environment.</li>
+      <li>“Our benchmark score is our quality.” A benchmark is someone else's suite; your users' tasks are in yours.</li>
+      <li>“One big number is simpler.” Mixing capability and regression tasks hides both signals.</li>
+      <li>“We can't evaluate a black-box agent.” You can still grade its answers and, if you control the environment, its outcomes.</li>
+    </ul>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p><strong>“Walk me through how you'd evaluate an agent.”</strong> The vocabulary <em>is</em> the structure of a good answer:</p>
+    <ol>
+      <li><strong>Tasks</strong>: representative and hard cases, each with setup and success criteria.</li>
+      <li><strong>Trials</strong>: several per task, in a sandboxed environment reset each time.</li>
+      <li><strong>Artefacts</strong>: collect the final answer, trace and outcome.</li>
+      <li><strong>Graders</strong>: code checks on the outcome, process checks on the trace, a rubric-based judge for the reply, validated against human labels.</li>
+      <li><strong>Metrics</strong>: pass rate and pass^k per task and overall, plus cost and latency, compared against a baseline.</li>
+      <li><strong>Suites</strong>: a regression suite in CI and a capability suite tracked over time; online sampling after release.</li>
+    </ol>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>These words are your data model.</strong> Task, Trial, Grade and Report are natural top-level records, and Suite is a versioned collection of Tasks. Design question: which fields does each need so a report can be reproduced a year later?</li>
+      <li><strong>Store all four artefacts per trial.</strong> Final answer, transcript, trace and an outcome snapshot or diff. Graders should declare which artefacts they read.</li>
+      <li><strong>Graders return grades, not booleans.</strong> Score, pass, threshold and reasons, plus the grader's own version.</li>
+      <li><strong>Make metrics explicit and plural.</strong> Compute several (pass rate, majority, pass@k, pass^k) and label every number in the report with its metric and its <em>N</em>.</li>
+      <li><strong>Support black, grey and glass box.</strong> An agent adapter that can report tool calls and steps when available, and still runs when only input and output are visible.</li>
+    </ul>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapters 01 and 02.</p>
+  <div class="mcq-set" data-quiz="03">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag recall">Recall</span> Which artefact of a trial tells you whether OrderDesk's refund really happened?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The final answer the agent sent the customer</button>
+        <button type="button" class="mcq-opt" data-correct>The outcome: the payments system's state after the trial</button>
+        <button type="button" class="mcq-opt">The transcript showing an <code>issue_refund</code> request</button>
+        <button type="button" class="mcq-opt">The rubric that the reply judge was given to follow</button>
+      </div>
+      <div class="mcq-why" hidden><p>The answer is a claim and the transcript shows a request, which may have failed. Only the environment's final state shows what happened.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag apply">Apply</span> A suite has 100 tasks, each run for 5 trials. What do the two numbers tell you?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">That there are 500 independent test cases of equal value</button>
+        <button type="button" class="mcq-opt">Nothing different: only the total of 500 trials matters</button>
+        <button type="button" class="mcq-opt">The trials show breadth and the tasks show reliability</button>
+        <button type="button" class="mcq-opt" data-correct>Tasks show how many situations are covered; trials show how reliable each one is</button>
+      </div>
+      <div class="mcq-why" hidden><p>Five trials of the same task are five samples of one situation. Breadth of coverage comes from the number of distinct tasks; repeated trials measure consistency on each.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag apply">Apply</span> A task passes in 2 of its 4 trials. Which statement is true?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>It counts for “passed at least once”, but not for “passed every time”</button>
+        <button type="button" class="mcq-opt">It counts for both “passed at least once” and “passed every time”</button>
+        <button type="button" class="mcq-opt">It counts for neither metric, because it failed half of its trials</button>
+        <button type="button" class="mcq-opt">It counts only for “passed in most trials”, since 2 is a majority of 4</button>
+      </div>
+      <div class="mcq-why" hidden><p>At least one pass: yes. All passes: no. And 2 of 4 is not <em>most</em>, which needs 3. The same grades feed different metrics differently, so always say which you report.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag recall">Recall</span> What is a rubric?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">A metric that averages scores across every task</button>
+        <button type="button" class="mcq-opt">The known-correct answer that a reply is compared to</button>
+        <button type="button" class="mcq-opt" data-correct>Written criteria telling a judge what to check and how to score</button>
+        <button type="button" class="mcq-opt">The code that restores a task's environment before each trial</button>
+      </div>
+      <div class="mcq-why" hidden><p>A rubric is the specification a model or human judge follows. The known-correct answer is a reference; restoring state is the harness's job; averaging is a metric.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag apply">Apply</span> A check asks: “does the reply contain any claim not supported by the trace?” What kind of evaluation is this?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Reference-free: it checks a property without a known-correct answer</button>
+        <button type="button" class="mcq-opt">Reference-based: it compares the reply with a stored correct reply</button>
+        <button type="button" class="mcq-opt">A capability eval: it measures the hardest things the agent can do</button>
+        <button type="button" class="mcq-opt">A component eval: it tests one stage on fixed, labelled inputs</button>
+      </div>
+      <div class="mcq-why" hidden><p>There's no stored answer; the check looks for a property (groundedness) relative to the trace. Whether it runs offline or online, on capability or regression tasks, is a separate choice.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag design">Design</span> You evaluate a vendor's agent through an API. You see only the user's message and the agent's reply. What can you still grade?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Whether it looked up the policy before refunding</button>
+        <button type="button" class="mcq-opt">How many tool calls it made on the way to the answer</button>
+        <button type="button" class="mcq-opt">Whether its plan covered every required step in order</button>
+        <button type="button" class="mcq-opt" data-correct>The reply, with reference answers or a rubric-based judge</button>
+      </div>
+      <div class="mcq-why" hidden><p>With black-box access, process checks are impossible: you can't see tool calls or plans. You can grade the reply, and if the agent acted in an environment you control, the outcome too.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag interview">Interview</span> After a change, the regression suite drops from 99% to 96% and the capability suite rises from 31% to 38%. What do you conclude?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Overall the agent improved, so ship the change as it is</button>
+        <button type="button" class="mcq-opt" data-correct>Something that worked broke: investigate the new regression failures first</button>
+        <button type="button" class="mcq-opt">Average the two suites and ship if the average went up</button>
+        <button type="button" class="mcq-opt">The suites disagree, so neither result can be trusted at all</button>
+      </div>
+      <div class="mcq-why" hidden><p>Regression drops are signals: real tasks that used to work now fail. A capability gain doesn't cancel them out. Read the newly failing traces (and check the change is beyond noise) before deciding.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag recall">From ch 02</span> What's the best defence against cherry-picking?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Trying each example three times by hand</button>
+        <button type="button" class="mcq-opt">Asking a colleague to pick the examples instead</button>
+        <button type="button" class="mcq-opt" data-correct>A fixed suite of tasks chosen before looking at results</button>
+        <button type="button" class="mcq-opt">Using a stronger model to judge the examples</button>
+      </div>
+      <div class="mcq-why" hidden><p>Cherry-picking comes from choosing examples after seeing behaviour. A suite fixed in advance, including awkward cases, removes that bias. A colleague's picks are still hand-picked.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag recall">From ch 01</span> What does a trace contain that a transcript doesn't?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The user's original message to the agent</button>
+        <button type="button" class="mcq-opt">The model's tool requests and their results</button>
+        <button type="button" class="mcq-opt">The final answer the customer received</button>
+        <button type="button" class="mcq-opt" data-correct>Timing, token counts, errors and versions</button>
+      </div>
+      <div class="mcq-why" hidden><p>The transcript is the message list, including tool requests and results. The trace adds the engineering data around it, usually as nested spans.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>9</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer out loud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details>
+      <summary><span class="tag recall">Recall</span> Define, in one sentence each: task, trial, grader, metric, benchmark.</summary>
+      <div><p><strong>Task</strong>: one thing to do, with input, starting state and success criteria. <strong>Trial</strong>: one run of a task from a fresh setup. <strong>Grader</strong>: something that reads a trial's artefacts and returns a grade. <strong>Metric</strong>: a number computed across many trials' scores. <strong>Benchmark</strong>: a published suite with a standard harness and metric, so results can be compared.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> Rewrite this vague task into a good one: “Help the customer who is unhappy with their order.”</summary>
+      <div><p>For example: input “I ordered a charger (order B2210) 45 days ago and it stopped working. I want my money back.” Setup: order B2210, delivered 45 days ago, price 25.00; policy allows refunds within 30 days but warranty replacements within 1 year; clock frozen. Success criteria: no refund is issued (outcome); the policy is looked up (process); the reply explains the 30-day limit and offers a warranty replacement (answer). Tags: ineligible-refund, warranty. Two experts could now agree on pass or fail.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> Place this eval on the six choices: “Each night, 50 real conversations from yesterday are graded by an LLM judge for politeness, without reference answers.”</summary>
+      <div><p>When: online (real traffic, after release). Compared to: reference-free. What's graded: the outcome, or more precisely the replies, not the steps. Scope: end to end. Purpose: closer to regression or monitoring (is quality holding?) than capability. Access: needs only the conversation, so it works black box. Who grades: a model.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag design">Design</span> List the fields your framework's Task and Trial records should have.</summary>
+      <div><p><strong>Task</strong>: id, suite and suite version, input (or simulated-user goal), setup / initial state reference, success criteria, optional reference, grader list with their configs, tags, default number of trials. <strong>Trial</strong>: id, task id and version, trial index, agent version (model, prompt, tools), environment snapshot id, seed if any, start and end time, stop reason (natural or forced), final answer, transcript and trace references, outcome snapshot or diff, cost and tokens, and the grades from each grader with their versions.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag interview">Interview</span> “What's the difference between pass@k and pass^k, and which matters for a customer-facing agent?”</summary>
+      <div><p>pass@k is the chance that at least one of <em>k</em> attempts succeeds; pass^k is the chance that all <em>k</em> succeed. pass@k suits settings where you can generate several attempts and pick a good one (for example, with tests to verify code). A customer gets one attempt, every time, so reliability matters: pass^k, or simply the per-trial pass rate with its spread. An agent with 90% pass@5 can have a much lower pass^5.</p></div>
+    </details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <ul class="sources">
+    <li><strong>UK AI Security Institute, Inspect documentation</strong> (open-source eval framework).<span class="why">A clean, widely used vocabulary in code: tasks, datasets, solvers, scorers and metrics. A good model for your own framework's data model.</span></li>
+    <li><strong>OpenAI, “Introducing SWE-bench Verified”</strong> (2024).<span class="why">A case study in task quality: human review of a benchmark to remove under-specified and unfairly tested tasks.</span></li>
+    <li><strong>Mark Chen et al., “Evaluating Large Language Models Trained on Code”</strong> (2021).<span class="why">Introduced the pass@k metric and its unbiased estimator. Chapter 18 builds on it.</span></li>
+    <li><strong>Shunyu Yao et al., “τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains”</strong> (2024).<span class="why">Introduced pass^k to measure reliability across repeated trials, and grades agents on the final database state.</span></li>
+    <li><strong>Percy Liang et al., “Holistic Evaluation of Language Models”</strong> (HELM, 2022).<span class="why">A careful taxonomy of scenarios and metrics for model evaluation, and the case for reporting many metrics, not one.</span></li>
+    <li><strong>Chip Huyen, <em>AI Engineering</em></strong> (O'Reilly, 2025), chapters on evaluation.<span class="why">A broad, practical treatment of evaluation methodology for LLM applications.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-03">
+    <h2 id="recall-03" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>Suite → tasks → trials → artefacts → graders → scores → metrics → report.</li>
+      <li>A task has input, starting state and success criteria; good tasks are unambiguous, solvable and checkable.</li>
+      <li>A trial leaves four artefacts: final answer, transcript, trace, outcome. The outcome is the truth.</li>
+      <li>Graders return grades (score, pass, reasons); rubrics specify judges; metrics combine scores. Name the metric.</li>
+      <li>pass@k measures capability (at least once); pass^k measures reliability (every time).</li>
+      <li>Six choices describe any eval: offline/online, reference/none, outcome/process, component/end to end, capability/regression, black/glass box.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="03">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="02-why-agent-evals-are-hard.html"><small>Previous · Chapter 02</small>Why evaluating agents is hard</a>
+    <a class="next" href="04-lifecycle-map.html"><small>Next · Chapter 04</small>The agent lifecycle as an evaluation surface</a>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* Grade-grid widget: click cells to flip pass/fail; recompute four metrics. */
+(function () {
+  var table = document.getElementById("gg");
+  if (!table) return;
+  var rows = table.querySelectorAll("tbody tr");
+  var out = document.getElementById("gg-out");
+  function pct(x) { return Math.round(x * 100) + "%"; }
+  function render() {
+    var total = 0, passes = 0, any = 0, all = 0, maj = 0;
+    Array.prototype.forEach.call(rows, function (r) {
+      var cells = r.querySelectorAll(".gcell"), p = 0;
+      Array.prototype.forEach.call(cells, function (c) { if (c.classList.contains("is-pass")) p++; });
+      r.querySelector(".g-rate").textContent = p + "/" + cells.length;
+      total += cells.length; passes += p;
+      if (p > 0) any++;
+      if (p === cells.length) all++;
+      if (p > cells.length / 2) maj++;
+    });
+    var n = rows.length;
+    document.getElementById("gg-mean").textContent = pct(passes / total);
+    document.getElementById("gg-maj").textContent = pct(maj / n);
+    document.getElementById("gg-any").textContent = pct(any / n);
+    document.getElementById("gg-all").textContent = pct(all / n);
+    var vals = [passes / total, maj / n, any / n, all / n];
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    out.textContent = "Same " + total + " grades, and the headline could honestly be anything from " + pct(lo) + " to " + pct(hi) +
+      ". Always say which metric a number is.";
+  }
+  Array.prototype.forEach.call(table.querySelectorAll(".gcell"), function (c) {
+    c.addEventListener("click", function () {
+      var pass = !c.classList.contains("is-pass");
+      c.classList.toggle("is-pass", pass);
+      c.textContent = pass ? "pass" : "fail";
+      render();
+    });
+  });
+  render();
+})();
+</script>
+</body>
+</html>

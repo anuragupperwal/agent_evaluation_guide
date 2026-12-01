@@ -54,3 +54,38 @@ A dated record of what was discussed and decided, so any later session can pick 
 **Decided along the way.** A colour-blind-safe chart palette (blue, amber, teal, also told apart by dash pattern) was validated and added to the design system for all future charts.
 
 **Next:** Chapter 03, "The vocabulary of evaluation". Prompt: "build the next chapter".
+
+## 2026-11-30: Session 3, Chapter 03
+
+**Request.** "Build the next chapter."
+
+**Built.** Chapter 03, "The vocabulary of evaluation" (L1, 45 min). It covers: the chain suite → task → trial → artefacts → graders → scores → metrics → report; the anatomy of a task (input, setup, success criteria, reference, tags) and what makes a good one; the four artefacts of a trial (final answer, transcript, trace, outcome); graders, assertions, rubrics, scores, thresholds and metrics, with a code-grader sketch and an example rubric; suite, harness, benchmark, leaderboard and baseline; six choices that describe any eval (offline/online, reference-based/free, outcome/process, component/end to end, capability/regression, black/glass box); and commonly confused word pairs. Interactives: a grade grid showing that one set of grades gives 20%–80% depending on the metric, and a 12-card flashcard drill.
+
+**Noted.** The user has added a `notes/` folder (study predictions). It was left untouched.
+
+**Next:** Chapter 04, "The agent lifecycle as an evaluation surface", the hub for Part 3. Prompt: "build the next chapter".
+
+## 2026-11-30: Session 4, Chapter 04
+
+**Request.** "Build the next chapter."
+
+**Built.** Chapter 04, "The agent lifecycle as an evaluation surface" (L1, 55 min), the hub for Part 3. Every stage gets a **contract** (what must be true of its output, given its input) and four answers: typical failures, the **fingerprint** each leaves in the trace, a metric and a grader. These are laid out in five phase tables, plus a one-page summary that seeds the future cheat sheet. Also covered: cross-cutting concerns (cost and latency, safety and policy); levels of evaluation (step, run, conversation, system, population); how access level (black, grey or glass box, and owning the environment) decides which stages can be graded, as an interactive widget; how errors travel from where they start to where they show; and the **first wrong step** procedure for finding the root-cause stage, practised on a worked OrderDesk trace where the grader's alarm points at stage 05 but the cause is at stage 09.
+
+**Next:** Chapter 05, "Metrics 101", the last chapter of Part 1. Prompt: "build the next chapter".
+
+## 2026-11-30: Session 5, Chapter 05 (Part 1 complete)
+
+**Request.** "Build the next chapter."
+
+**Built.** Chapter 05, "Metrics 101" (L1, 55 min). It covers:
+- **Classification metrics** from the confusion matrix up: precision, recall, F1 and F-beta, and why accuracy lies on imbalanced data. With a threshold widget.
+- **Comparing text:** exact, normalised and word-overlap matching (BLEU, ROUGE, token F1), and why overlap rewards "not approved" (0.93) over a correct paraphrase (0.25). With a live calculator.
+- **Embeddings and cosine similarity** from scratch, and their failure modes on negation, numbers and topic-vs-correctness.
+- **Task-level metrics,** with gates so partial credit can't hide a critical failure.
+- **Four kinds of score:** binary, graded, continuous, pairwise.
+- **Averaging:** micro vs macro, and Simpson's paradox with a chart.
+- **Choosing a metric,** and leading vs lagging indicators.
+
+**Milestone.** Part 1 (Foundations, L1) is complete: Chapters 01–05.
+
+**Next:** Part 2 begins with Chapter 06, "Code-based graders". Prompt: "build the next chapter".

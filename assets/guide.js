@@ -142,10 +142,19 @@
       each(frames, function (f, k) { f.hidden = k !== i; });
       var stages = (frames[i].getAttribute("data-stage") || "").split(",").map(function (s) { return parseInt(s, 10); });
       each(cells, function (c, k) { c.classList.toggle("on", stages.indexOf(k + 1) !== -1); });
-      if (count) count.textContent = "Step " + (i + 1) + " of " + frames.length;
+      if (count) count.textContent = (st.getAttribute("data-step-label") || "Step") + " " + (i + 1) + " of " + frames.length;
       if (prev) prev.disabled = i === 0;
       if (next) next.disabled = i === frames.length - 1;
     }
+    /* Clicking a stage on the stepper's map jumps to the first frame about that stage. */
+    each(cells, function (c, k) {
+      c.addEventListener("click", function () {
+        for (var f = 0; f < frames.length; f++) {
+          var st2 = (frames[f].getAttribute("data-stage") || "").split(",").map(function (s) { return parseInt(s, 10); });
+          if (st2.indexOf(k + 1) !== -1) { i = f; render(); return; }
+        }
+      });
+    });
     if (prev) prev.addEventListener("click", function () { if (i > 0) { i--; render(); } });
     if (next) next.addEventListener("click", function () { if (i < frames.length - 1) { i++; render(); } });
     render();

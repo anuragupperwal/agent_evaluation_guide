@@ -907,3 +907,64 @@ details.table-view .table-wrap { margin: 8px 0 0; }
 .big-num { font-family: var(--font-display); font-size: var(--step-3); font-weight: 600; line-height: 1.1; }
 .widget-stats { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 8px 0; }
 .widget-stats .stat span { font-size: var(--step--1); color: var(--muted); }
+
+/* ---------- grade grid widget: clickable pass/fail cells ---------- */
+.grade-grid td, .grade-grid th { text-align: center; }
+.grade-grid td:first-child, .grade-grid th:first-child { text-align: left; }
+.gcell {
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  min-width: 52px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--red);
+  background: var(--red-soft);
+  border: 1px solid color-mix(in srgb, var(--red) 40%, transparent);
+}
+.gcell.is-pass { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.gcell:hover { border-color: var(--fg); }
+.grade-grid .g-rate { font-family: var(--font-mono); font-weight: 600; }
+@media (max-width: 560px) {
+  .grade-grid th, .grade-grid td { padding: 6px 3px; font-size: var(--step--2); }
+  .gcell { min-width: 0; padding: 3px 4px; font-size: 0.625rem; letter-spacing: 0.02em; }
+}
+
+/* ---------- lifemap states for observability views ---------- */
+.lifemap li.part { border-style: dashed; border-color: var(--accent); color: var(--fg); }
+.lifemap li.part span { color: var(--accent); }
+.lifemap li.dim { opacity: 0.4; }
+.stepper .lifemap li { cursor: pointer; }
+.map-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 6px 0 0; padding: 0; list-style: none; font-size: var(--step--2); color: var(--muted); }
+.map-legend li { margin: 0; display: flex; align-items: center; gap: 6px; }
+.map-legend .sw-box { width: 18px; height: 12px; border-radius: 3px; border: 1px solid var(--line-soft); display: inline-block; }
+.map-legend .sw-box.on { background: var(--accent-soft); border-color: var(--accent); }
+.map-legend .sw-box.part { border: 1px dashed var(--accent); }
+.map-legend .sw-box.dim { opacity: 0.4; background: var(--surface); }
+.choice-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.choice-row .btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+/* Reference tables with many columns keep a readable width and scroll inside .table-wrap on phones. */
+table.wide { min-width: 680px; }
+
+/* ---------- threshold dot strip (chapter 05) ---------- */
+.dotstrip { position: relative; height: 56px; margin: 14px 6px 22px; background: var(--sunken); border-radius: var(--radius); }
+.dotstrip::before, .dotstrip::after { position: absolute; bottom: -18px; font-family: var(--font-mono); font-size: var(--step--2); color: var(--muted); }
+.dotstrip::before { content: "0.0"; left: 0; }
+.dotstrip::after { content: "1.0 confidence"; right: 0; }
+.dotstrip .dot { position: absolute; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--line); border: 2px solid transparent; }
+.dotstrip .dot.pos { top: 10px; background: var(--accent); }
+.dotstrip .dot.neg { top: 32px; }
+.dotstrip .dot.flag { border-color: var(--fg); }
+.dotstrip .th-line { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px dashed var(--red); }
+.token-row { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 10px; }
+.token-row span { font-family: var(--font-mono); font-size: 0.8125rem; padding: 2px 7px; border-radius: 4px; background: var(--sunken); border: 1px solid var(--line-soft); }
+.token-row span.hit { background: var(--accent-soft); border-color: var(--accent); }
+.token-row span.miss { background: var(--red-soft); border-color: var(--red); }
+.widget textarea, .widget input[type="text"] { width: 100%; font: inherit; font-size: 0.9375rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; }
+.widget label.block { display: block; font-size: var(--step--1); font-weight: 500; margin: 10px 0 4px; }
+.dg .sw-fill-s1 { fill: var(--s1); stroke: none; }
+.dg .sw-fill-s2 { fill: var(--s2); stroke: none; }
+.dg .sw-fill-s3 { fill: var(--s3); stroke: none; }

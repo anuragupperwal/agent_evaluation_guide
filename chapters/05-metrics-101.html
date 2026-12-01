@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Metrics 101 · Trace to Verdict</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html">Trace <span>→</span> Verdict</a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 1 · Foundations · Chapter 05</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 1 · Foundations</b> · Chapter 05 · Level L1 · Newbie</p>
+    <h1>Metrics 101</h1>
+    <p class="lede">A metric turns many grades into one number, and every such number throws information away. This chapter builds the standard metrics from scratch: precision, recall and F1, exact and fuzzy text matching, embeddings and cosine similarity, success rates and partial credit. For each one you'll see exactly what it throws away, so you can pick the one that throws away what you don't care about.</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L1</b> Newbie</li>
+      <li><b>55 min</b> reading</li>
+      <li>Builds on: <b>Chapters 01–04</b></li>
+      <li>Has: <b>2 interactives · 10-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="here"><span>Part 1</span>Foundations</li>
+      <li><span>Part 2</span>Graders</li>
+      <li><span>Part 3</span>Lifecycle</li>
+      <li><span>Part 4</span>Rigour</li>
+      <li><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stages in this chapter: worked examples from 02, 04, 05 and 11</p>
+    <ol class="lifemap" aria-label="Lifecycle stages used as examples in this chapter: 02, 04, 05 and 11">
+      <li><span>01</span>Invocation</li>
+      <li class="on"><span>02</span>Understanding</li>
+      <li><span>03</span>Planning</li>
+      <li class="on"><span>04</span>Tool choice</li>
+      <li class="on"><span>05</span>Arguments</li>
+      <li><span>06</span>Execution</li>
+      <li><span>07</span>Observation</li>
+      <li><span>08</span>Context</li>
+      <li><span>09</span>Reflection</li>
+      <li><span>10</span>Stopping</li>
+      <li class="on"><span>11</span>Final answer</li>
+      <li><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>Of 1,000 customer messages, 50 are real refund requests. A classifier that always answers “not a refund request” gets what accuracy? Is it useful?</li>
+      <li>Compare “Your refund of 89.00 has been approved” with “Your refund of 89.00 has not been approved”. Would a word-overlap score call them similar? Would an embedding similarity score?</li>
+      <li>Version 2 of an agent beats version 1 on easy tasks <em>and</em> on hard tasks. Can version 2 still have a lower overall score? How?</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>Chapter 03 separated <em>scores</em> (one trial, one grader) from <em>metrics</em> (computed across many). This chapter is about the metrics themselves, and one fact runs through all of them.</p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>A metric is a compression, and every compression throws something away.</strong> Accuracy throws away <em>which kind</em> of mistake was made. Word overlap throws away meaning. Embedding similarity throws away negation and numbers. An average throws away which tasks failed. Choosing a metric means choosing what you're willing to lose, so you need to know what each one loses.</p>
+  </div>
+
+  <h2 id="classification" data-short="Precision and recall">Yes-or-no decisions: precision, recall and F1</h2>
+  <p>Many agent decisions are yes-or-no: is this message a refund request (stage 02)? Should the agent call <code>issue_refund</code> here (stage 04)? Should it ask a clarifying question? Whenever you have labelled examples of such a decision, you're measuring a <strong>classifier</strong>, and the tools for that are old and excellent.</p>
+
+  <div class="box primer">
+    <span class="box-label">Supporting concept · the confusion matrix</span>
+    <p>Take a set of examples where you know the right answer (the <em>label</em>), and compare it with what the agent decided. Every example lands in one of four boxes:</p>
+    <ul>
+      <li><strong>True positive (TP)</strong>: it is a refund request, and the agent said so.</li>
+      <li><strong>False positive (FP)</strong>: it isn't, but the agent said it was. A false alarm.</li>
+      <li><strong>False negative (FN)</strong>: it is, but the agent missed it.</li>
+      <li><strong>True negative (TN)</strong>: it isn't, and the agent correctly said no.</li>
+    </ul>
+    <p>The 2×2 table of these counts is the <strong>confusion matrix</strong>. Every yes-or-no metric is a ratio of its cells.</p>
+  </div>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 264" role="img" aria-label="Confusion matrix for 20 labelled messages. Of 8 real refund requests, the agent flagged 6, true positives, and missed 2, false negatives. Of 12 other messages, it wrongly flagged 2, false positives, and correctly passed 10, true negatives. Precision is 6 out of 8, 0.75. Recall is 6 out of 8, 0.75. Accuracy is 16 out of 20, 0.80.">
+        <text class="t-sm t-b" x="270" y="24" text-anchor="middle">agent says: refund</text>
+        <text class="t-sm t-b" x="414" y="24" text-anchor="middle">agent says: not refund</text>
+        <text class="t-sm t-b" x="190" y="86" text-anchor="end">really a</text>
+        <text class="t-sm t-b" x="190" y="102" text-anchor="end">refund request</text>
+        <text class="t-sm t-b" x="190" y="190" text-anchor="end">really not</text>
+
+        <rect class="n-accent" x="200" y="36" width="140" height="100" rx="6"/>
+        <text class="t-xl t-b" x="270" y="74" text-anchor="middle">6</text>
+        <text class="t-sm" x="270" y="96" text-anchor="middle">true positives</text>
+        <text class="t-xs t-muted" x="270" y="114" text-anchor="middle">caught</text>
+        <rect class="n-amber" x="344" y="36" width="140" height="100" rx="6"/>
+        <text class="t-xl t-b" x="414" y="74" text-anchor="middle">2</text>
+        <text class="t-sm" x="414" y="96" text-anchor="middle">false negatives</text>
+        <text class="t-xs t-muted" x="414" y="114" text-anchor="middle">missed</text>
+        <rect class="n-red" x="200" y="140" width="140" height="100" rx="6"/>
+        <text class="t-xl t-b" x="270" y="178" text-anchor="middle">2</text>
+        <text class="t-sm" x="270" y="200" text-anchor="middle">false positives</text>
+        <text class="t-xs t-muted" x="270" y="218" text-anchor="middle">false alarms</text>
+        <rect class="n-sunken" x="344" y="140" width="140" height="100" rx="6"/>
+        <text class="t-xl t-b" x="414" y="178" text-anchor="middle">10</text>
+        <text class="t-sm" x="414" y="200" text-anchor="middle">true negatives</text>
+        <text class="t-xs t-muted" x="414" y="218" text-anchor="middle">correctly passed</text>
+
+        <text class="t-sm t-b" x="512" y="58">Precision = TP / (TP + FP)</text>
+        <text class="t-sm" x="512" y="76">= 6 / 8 = 0.75</text>
+        <text class="t-xs t-muted" x="512" y="92">of those it flagged, how many were right</text>
+        <text class="t-sm t-b" x="512" y="128">Recall = TP / (TP + FN)</text>
+        <text class="t-sm" x="512" y="146">= 6 / 8 = 0.75</text>
+        <text class="t-xs t-muted" x="512" y="162">of the real ones, how many it caught</text>
+        <text class="t-sm t-b" x="512" y="198">Accuracy = (TP + TN) / all</text>
+        <text class="t-sm" x="512" y="216">= 16 / 20 = 0.80</text>
+        <text class="t-xs t-muted" x="512" y="232">all decisions that were right</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 5.1</b>A confusion matrix for 20 labelled OrderDesk messages. Rows are the truth, columns are the agent's decision. Precision reads down the left column; recall reads across the top row.</figcaption>
+  </figure>
+
+  <dl class="defs">
+    <dt>precision</dt><dd>Of everything the agent <em>flagged</em>, the fraction that was right. Low precision means false alarms: refunds for people who didn't ask.</dd>
+    <dt>recall</dt><dd>Of everything that <em>should</em> have been flagged, the fraction it caught. Also called sensitivity or the true-positive rate. Low recall means misses: refund requests ignored.</dd>
+    <dt>F1</dt><dd>One number that's only high when both are: the <em>harmonic mean</em> 2 · P · R / (P + R). With P = 0.9 and R = 0.1, the plain average is 0.5 but F1 is 0.18, because the harmonic mean punishes the weaker of the two.</dd>
+    <dt>accuracy</dt><dd>The fraction of all decisions that were right. Simple, and badly misleading when one answer is much more common than the other.</dd>
+  </dl>
+
+  <h3>When accuracy lies</h3>
+  <p>Predict question 1: of 1,000 messages, 50 are refund requests. A classifier that always says “no” is right on the 950 others: <strong>95% accuracy</strong>, and a recall of exactly zero. It is useless and looks excellent. This is <strong>class imbalance</strong>, and agent decisions are often imbalanced: most messages aren't refund requests, most steps shouldn't call a dangerous tool, most requests shouldn't be refused. When the interesting class is rare, report precision and recall for it, not accuracy.</p>
+
+  <h3>The trade-off, and which mistake costs more</h3>
+  <p>Many classifiers (including LLMs asked for a confidence) produce a score, and you pick a <strong>threshold</strong> above which the answer is “yes”. Raising the threshold makes the agent more cautious: fewer false alarms (precision up), more misses (recall down). Move it and watch:</p>
+
+  <div class="widget" id="thresh">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Move the threshold</h4></div>
+    <p class="small muted">Twenty labelled messages, placed by the agent's confidence that each is a refund request. Blue dots (top row) really are refund requests; grey dots (bottom row) aren't. Everything at or to the right of the red line is flagged, shown with a dark ring.</p>
+    <div class="ctl"><label for="th">Threshold</label><input type="range" id="th" min="0" max="1" step="0.01" value="0.5"><output id="th-out" for="th">0.50</output></div>
+    <div class="dotstrip" id="th-strip" aria-hidden="true"><span class="th-line" id="th-line" style="left:50%"></span></div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="th-p">0.75</b><span>precision</span></div>
+      <div class="stat"><b class="big-num" id="th-r">0.75</b><span>recall</span></div>
+      <div class="stat"><b class="big-num" id="th-f">0.75</b><span>F1</span></div>
+      <div class="stat"><b class="big-num" id="th-a">0.80</b><span>accuracy</span></div>
+    </div>
+    <p class="widget-out" id="th-out2">TP 6 · FP 2 · FN 2 · TN 10. Raise the threshold and precision rises while recall falls; lower it and the reverse happens.</p>
+  </div>
+
+  <p>Which way to lean depends on what each mistake costs. For <code>issue_refund</code>, a false positive sends money to someone who didn't ask, so you want high precision even at some cost in recall (those customers can be passed to a person). For “should this be escalated to a human?”, a miss leaves an angry customer alone, so recall matters more. When one matters more, say so with the <strong>F<sub>β</sub> score</strong>, which weights recall β times as much as precision: F<sub>2</sub> favours recall, F<sub>0.5</sub> favours precision.</p>
+
+  <h3>More than two classes</h3>
+  <p>Routing (stage 02) often has several classes: refund, exchange, delivery question, complaint, other. You compute precision and recall <em>per class</em>, treating “this class vs everything else” as yes-or-no. Then you have to combine them, which is an averaging choice covered later in this chapter (macro vs micro). Always also look at the full confusion matrix: it shows <em>which</em> classes get confused, such as exchanges routed as refunds, which no single number does.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Write the formulas for precision and recall, and say which you'd keep high for <code>issue_refund</code> and why.</summary>
+    <div><p>Precision = TP / (TP + FP); recall = TP / (TP + FN). For <code>issue_refund</code> keep <strong>precision</strong> high: a false positive pays out money that shouldn't be paid, while a missed refund can be caught by a human follow-up.</p></div>
+  </details>
+
+  <h2 id="text" data-short="Matching text">Comparing text: exact match, normalisation and word overlap</h2>
+  <p>The final answer (stage 11) and many tool arguments (stage 05) are text. If you have a reference answer, the obvious metric is to compare the two strings. There are three levels of strictness, and each one fails in its own way.</p>
+  <dl class="defs">
+    <dt>exact match</dt><dd>1 if the strings are identical, else 0. Perfect for IDs, enum values and tool names (“A1042”, “refund”). Useless for sentences: one extra space fails it.</dd>
+    <dt>normalised match</dt><dd>Exact match after cleaning both sides: lower-case, trim spaces, drop punctuation, standardise numbers and dates (“89”, “89.0” and “89.00” all become 89.00; “27 Nov 2026” becomes 2026-11-27). The right choice for short factual answers and most arguments.</dd>
+    <dt>token overlap</dt><dd>Split both texts into words (tokens) and measure how many they share. <strong>Token F1</strong> treats each text as a bag of words: precision is the share of the candidate's words found in the reference, recall the share of the reference's words found in the candidate.</dd>
+  </dl>
+  <p>Two classic overlap metrics come from machine translation and summarisation. <strong>BLEU</strong> is precision-oriented: what fraction of the candidate's short word sequences (<em>n-grams</em>, runs of 1 to 4 words) appear in the reference, with a penalty for being too short. <strong>ROUGE</strong> is recall-oriented: what fraction of the reference's n-grams appear in the candidate. Both reward surface similarity, and that's exactly their weakness for agents:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 250" role="img" aria-label="Word overlap fails. Reference: Your refund of 89.00 has been approved. Candidate A: Your refund of 89.00 has not been approved, which means the opposite, shares all seven reference words and scores a token F1 of 0.93. Candidate B: Approved! 89.00 is on its way back to you, which is correct, shares only two words and scores 0.25.">
+        <text class="t-caps t-muted" x="20" y="24">Reference</text>
+        <rect class="n-sunken" x="20" y="32" width="680" height="36" rx="6"/>
+        <text class="t-mono" x="34" y="55">your refund of 89.00 has been approved</text>
+
+        <text class="t-caps t-muted" x="20" y="98">Candidate A · means the opposite</text>
+        <rect class="n-red" x="20" y="106" width="680" height="36" rx="6"/>
+        <text class="t-mono" x="34" y="129">your refund of 89.00 has <tspan class="t-red t-b">not</tspan> been approved</text>
+        <text class="t-sm t-b" x="686" y="129" text-anchor="end">token F1 = 0.93</text>
+
+        <text class="t-caps t-muted" x="20" y="172">Candidate B · correct, different words</text>
+        <rect class="n-accent" x="20" y="180" width="680" height="36" rx="6"/>
+        <text class="t-mono" x="34" y="203">approved! 89.00 is on its way back to you</text>
+        <text class="t-sm t-b" x="686" y="203" text-anchor="end">token F1 = 0.25</text>
+        <text class="t-xs t-muted" x="20" y="240">A shares all 7 reference words (precision 7/8, recall 7/7). B shares only “approved” and “89.00” (precision 2/9, recall 2/7).</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 5.2</b>Word overlap rewards the wrong answer. One word, “not”, reverses the meaning and barely dents the score; a correct paraphrase scores near zero. That's the first half of Predict question 2.</figcaption>
+  </figure>
+
+  <p>Try it yourself. The calculator lower-cases, strips punctuation and compares bags of words, which is what token F1 does:</p>
+  <div class="widget" id="overlap">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Word-overlap calculator</h4></div>
+    <label class="block" for="ov-ref">Reference</label>
+    <input type="text" id="ov-ref" value="Your refund of 89.00 has been approved">
+    <label class="block" for="ov-cand">Candidate</label>
+    <input type="text" id="ov-cand" value="Your refund of 89.00 has not been approved">
+    <div class="ctl" style="margin-top:12px">
+      <button type="button" class="btn" data-ov="Approved! 89.00 is on its way back to you.">Try: paraphrase</button>
+      <button type="button" class="btn" data-ov="Your refund of 98.00 has been approved">Try: wrong number</button>
+      <button type="button" class="btn" data-ov="Your refund of 89.00 has not been approved">Try: negation</button>
+    </div>
+    <p class="small muted" style="margin:6px 0 0">Candidate words found in the reference are blue; extra words are red.</p>
+    <div class="token-row" id="ov-tokens"></div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="ov-em">0</b><span>normalised exact match</span></div>
+      <div class="stat"><b class="big-num" id="ov-p">0.88</b><span>token precision</span></div>
+      <div class="stat"><b class="big-num" id="ov-r">1.00</b><span>token recall</span></div>
+      <div class="stat"><b class="big-num" id="ov-f">0.93</b><span>token F1</span></div>
+    </div>
+    <p class="widget-out" id="ov-out">One added word reverses the meaning, and token F1 is still 0.93.</p>
+  </div>
+  <p>Notice the wrong-number case: “98.00” instead of “89.00” changes one token and still scores 0.86. For agents, the facts that matter most (amounts, IDs, dates, “not”) are single tokens, and overlap metrics weigh them like any other word. Use overlap metrics, if at all, as a rough signal for long free text, never as the grader for a fact.</p>
+
+  <h2 id="embeddings" data-short="Embeddings">Meaning as geometry: embeddings and cosine similarity</h2>
+  <p>To compare meaning rather than words, the common tool is an embedding model.</p>
+  <div class="box primer">
+    <span class="box-label">Supporting concept · vectors, embeddings and cosine similarity</span>
+    <p>A <strong>vector</strong> is a list of numbers, which you can picture as an arrow from the origin. An <strong>embedding model</strong> turns a piece of text into a vector, typically with hundreds or thousands of numbers, trained so that texts used in similar contexts end up pointing in similar directions.</p>
+    <p>To compare two vectors <em>a</em> and <em>b</em>, measure the angle between them. The <strong>dot product</strong> multiplies matching entries and adds them up; the <strong>length</strong> |<em>a</em>| is the square root of <em>a</em> · <em>a</em>. Their ratio is the cosine of the angle:</p>
+    <div class="formula">cos θ = (a · b) / (|a| · |b|)<br>a = (1, 2, 2), b = (2, 1, 2): a · b = 2 + 2 + 4 = 8; |a| = |b| = √9 = 3; cos θ = 8 / 9 ≈ 0.89</div>
+    <p>A cosine of 1 means the same direction, 0 means unrelated (at right angles), and negative values mean opposite directions, which is rare for text embeddings in practice. <strong>Cosine similarity</strong> is this number, used as “how similar in meaning”.</p>
+  </div>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 270" role="img" aria-label="A two-dimensional cartoon of embeddings. Arrows from the origin for four sentences. 'Refund approved' and 'refund not approved' point almost the same way, with an illustrative cosine of 0.99. 'Your money is on its way' is further away, about 0.88. 'The weather is nice' is far away, about 0.57.">
+        <defs>
+          <marker id="f53-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="f53-ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-red" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="f53-aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-accent" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="f53-ahm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-muted" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <line class="axis" x1="60" y1="250" x2="400" y2="250"/>
+        <line class="axis" x1="60" y1="250" x2="60" y2="20"/>
+        <line class="ln" x1="60" y1="250" x2="233" y2="150" marker-end="url(#f53-ah)"/>
+        <text class="t-sm t-b" x="240" y="156">“refund approved”</text>
+        <line class="e-red" x1="60" y1="250" x2="222" y2="132" marker-end="url(#f53-ahr)"/>
+        <text class="t-sm t-red t-b" x="228" y="126">“refund not approved”</text>
+        <line class="e-accent" x1="60" y1="250" x2="166" y2="80" marker-end="url(#f53-aha)"/>
+        <text class="t-sm t-accent t-b" x="172" y="74">“your money is on its way”</text>
+        <line class="e-muted" x1="60" y1="250" x2="77" y2="51" marker-end="url(#f53-ahm)"/>
+        <text class="t-sm t-muted" x="84" y="40">“the weather is nice”</text>
+        <text class="t-xs t-muted" x="400" y="266" text-anchor="end">a 2-D cartoon; real embeddings have hundreds of dimensions</text>
+
+        <text class="t-sm t-b" x="450" y="60">Similarity to “refund approved”</text>
+        <text class="t-sm" x="450" y="88">not approved (opposite!)</text>
+        <text class="t-sm t-b" x="700" y="88" text-anchor="end">0.99</text>
+        <text class="t-sm" x="450" y="112">money is on its way (same)</text>
+        <text class="t-sm t-b" x="700" y="112" text-anchor="end">0.88</text>
+        <text class="t-sm" x="450" y="136">weather is nice (unrelated)</text>
+        <text class="t-sm t-b" x="700" y="136" text-anchor="end">0.57</text>
+        <text class="t-xs t-muted" x="450" y="164">numbers are illustrative; the pattern is real:</text>
+        <text class="t-xs t-muted" x="450" y="178">a negation often sits closer than a paraphrase</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 5.3</b>Embeddings in two dimensions. Closeness means “talks about the same thing”, not “says the same thing”. That's the second half of Predict question 2: an embedding score is also likely to call the negated reply very similar.</figcaption>
+  </figure>
+
+  <p>Embedding similarity is a real improvement over word overlap: it rewards paraphrases. But it has failure modes of its own, and they hit exactly the things agents get wrong:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Failure mode</th><th>Example</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Negation</strong></td><td>“approved” vs “not approved” score as near-identical</td><td>both texts are about the same topic, which dominates the direction</td></tr>
+        <tr><td><strong>Numbers and IDs</strong></td><td>refund of 89.00 vs 98.00; order A1042 vs A1024</td><td>embeddings capture topic, not precise values</td></tr>
+        <tr><td><strong>Topic ≠ correctness</strong></td><td>a fluent but wrong policy explanation scores high against the right one</td><td>similar subject matter, different facts</td></tr>
+        <tr><td><strong>Arbitrary thresholds</strong></td><td>is 0.83 a pass? On another embedding model, 0.83 means something else</td><td>scores aren't calibrated across models or domains</td></tr>
+        <tr><td><strong>Length and style</strong></td><td>a long, detailed reference vs a short correct answer</td><td>extra content shifts the vector</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Learned metrics such as BERTScore (which matches individual words by embedding) reduce some of these problems but not the core one: similarity of text is not correctness of content. For agents, the reliable pattern is to <strong>pull out the facts and check them exactly</strong> (amount, order ID, reference number) with normalised match, and to use a rubric-guided judge for the rest (Chapter 07). Embedding similarity is most useful for <em>retrieval</em> (finding relevant passages, Chapter 12) and for <em>clustering</em> failures (Chapter 19), not for deciding pass or fail.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Why do both word overlap and embedding similarity struggle with “approved” vs “not approved”, and what should you do instead for facts?</summary>
+    <div><p>Word overlap counts shared words, and the two sentences share all but one. Embeddings capture topic and context, and both sentences are about the same refund. Neither gives the single meaning-reversing word the weight it deserves. For facts, extract them (status, amount, IDs) and compare them exactly after normalisation; use a rubric-based judge for open-ended qualities.</p></div>
+  </details>
+
+  <h2 id="task-metrics" data-short="Task-level metrics">Task-level metrics: success, partial credit, steps, cost, time</h2>
+  <p>Classification and text metrics measure single decisions and replies. The headline metrics for agents are about whole trials:</p>
+  <dl class="defs">
+    <dt>success rate</dt><dd>The share of trials that pass every success criterion. Also called pass rate or task completion rate. The default headline, as long as you say over which trials and tasks (Chapter 03).</dd>
+    <dt>partial credit</dt><dd>The share of a task's criteria met: two of three criteria gives 0.67. Useful for seeing progress on hard tasks that rarely pass outright.</dd>
+    <dt>steps, tool calls</dt><dd>How many model calls and tool calls a trial took. Compare against a reference or the median; very high counts usually mean loops or flailing (stage 10).</dd>
+    <dt>cost</dt><dd>Tokens (input and output) and money per trial. More useful: <strong>cost per successful task</strong>, which punishes an agent that's cheap per run but rarely succeeds.</dd>
+    <dt>latency</dt><dd>Time from invocation to final answer. Report percentiles (the median and the slowest 5%, p50 and p95), not just the mean, because a few very slow runs are what users remember (Chapter 22).</dd>
+  </dl>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>Partial credit must never average away a critical failure.</strong> A run that is polite, cites the policy and refunds 980.00 instead of 89.00 meets two of three criteria. Reporting it as 0.67 is dangerous. Mark some criteria as <em>gates</em>: if a gate fails, the trial fails, and partial credit is computed only among runs that pass all gates, or reported separately.</p>
+  </div>
+
+  <h2 id="score-types" data-short="Kinds of score">Four kinds of score</h2>
+  <p>Before aggregating, decide what kind of number each grader produces. The choice affects how reliably graders agree and what you can compute.</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 196" role="img" aria-label="Four kinds of score. Binary, pass or fail, for example whether there is one refund of 89.00: easy to agree on, but hides how close a run was. Graded, a 1 to 5 scale, for example politeness 4 of 5: captures degrees, but raters disagree on neighbouring points. Continuous, 0 to 1, for example groundedness 0.83: fine-grained, but can suggest false precision. Pairwise, A versus B, for example which reply is better: easiest for judges, but relative rather than absolute.">
+        <rect class="n-accent" x="10" y="10" width="166" height="176" rx="6"/>
+        <text class="t-caps t-muted" x="24" y="32">Binary</text>
+        <text class="t-lg t-b" x="24" y="60">pass / fail</text>
+        <text class="t-xs" x="24" y="86">e.g. exactly one refund</text>
+        <text class="t-xs" x="24" y="100">of 89.00?</text>
+        <text class="t-xs t-accent" x="24" y="132">+ easy to agree on</text>
+        <text class="t-xs t-red" x="24" y="150">− hides how close it was</text>
+
+        <rect x="190" y="10" width="166" height="176" rx="6"/>
+        <text class="t-caps t-muted" x="204" y="32">Graded</text>
+        <text class="t-lg t-b" x="204" y="60">1 · 2 · 3 · 4 · 5</text>
+        <text class="t-xs" x="204" y="86">e.g. politeness, 4 of 5</text>
+        <text class="t-xs t-accent" x="204" y="132">+ captures degrees</text>
+        <text class="t-xs t-red" x="204" y="150">− raters split on 3 vs 4</text>
+
+        <rect x="370" y="10" width="166" height="176" rx="6"/>
+        <text class="t-caps t-muted" x="384" y="32">Continuous</text>
+        <text class="t-lg t-b" x="384" y="60">0.0 ··· 1.0</text>
+        <text class="t-xs" x="384" y="86">e.g. groundedness 0.83</text>
+        <text class="t-xs t-accent" x="384" y="132">+ fine-grained</text>
+        <text class="t-xs t-red" x="384" y="150">− false precision</text>
+
+        <rect class="n-violet" x="550" y="10" width="160" height="176" rx="6"/>
+        <text class="t-caps t-muted" x="564" y="32">Pairwise</text>
+        <text class="t-lg t-b" x="564" y="60">A vs B</text>
+        <text class="t-xs" x="564" y="86">e.g. which reply is</text>
+        <text class="t-xs" x="564" y="100">better? → win rate</text>
+        <text class="t-xs t-accent" x="564" y="132">+ easiest to judge</text>
+        <text class="t-xs t-red" x="564" y="150">− relative, not absolute</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 5.4</b>Four kinds of score. A good default for agents: binary for anything that can be checked, and pairwise for comparing two versions on open-ended quality. Graded scales are common but need anchors for every point (Chapter 07).</figcaption>
+  </figure>
+  <p>Pairwise comparison deserves a note. Judges, human or model, are much more consistent at saying “B is better than A” than at giving each a number. Across many tasks, the <strong>win rate</strong> (the share of comparisons where the new version wins, counting ties as half) is a sensitive way to detect an improvement in open-ended quality. Its weakness: it tells you that B is better than A, not whether either is good enough.</p>
+
+  <h2 id="aggregation" data-short="Averaging">Averaging: macro, micro, and a paradox</h2>
+  <p>Once every trial has a score, you average. There's more than one way, and they can disagree.</p>
+  <dl class="defs">
+    <dt>micro average</dt><dd>Pool every item and average once. Each trial (or each message) counts equally, so large groups dominate.</dd>
+    <dt>macro average</dt><dd>Average within each group first (each class, task category or task), then average the group results. Each group counts equally, so small groups matter as much as large ones.</dd>
+  </dl>
+  <p>Example: 80 routine refund tasks pass 95% of the time and 20 tricky multi-item tasks pass 40%. The micro average over tasks is (76 + 8) / 100 = <strong>84%</strong>. The macro average over the two categories is (95 + 40) / 2 = <strong>67.5%</strong>. Neither is wrong; they answer different questions. Micro says what a random task experiences. Macro says how well each kind of task is handled. If the rare category is the risky one, macro, or simply reporting each category, is more honest.</p>
+
+  <h3>Simpson's paradox</h3>
+  <p>Now Predict question 3. Two agent versions are evaluated on different samples of traffic. Version 2 beats version 1 on easy tasks <em>and</em> on hard tasks, yet scores far lower overall:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 292" role="img" aria-label="Grouped bar chart of pass rates. Easy tasks: version 1 90 percent, version 2 95 percent. Hard tasks: version 1 30 percent, version 2 40 percent. Overall: version 1 78 percent, version 2 51 percent. Version 1 ran 80 easy and 20 hard tasks; version 2 ran 20 easy and 80 hard.">
+        <rect class="sw-fill-s1" x="60" y="8" width="14" height="12" rx="2"/><text class="t-sm" x="80" y="18">version 1</text>
+        <rect class="sw-fill-s2" x="160" y="8" width="14" height="12" rx="2"/><text class="t-sm" x="180" y="18">version 2</text>
+        <line class="grid" x1="60" y1="40" x2="700" y2="40"/>
+        <line class="grid" x1="60" y1="90" x2="700" y2="90"/>
+        <line class="grid" x1="60" y1="140" x2="700" y2="140"/>
+        <line class="grid" x1="60" y1="190" x2="700" y2="190"/>
+        <line class="axis" x1="60" y1="240" x2="700" y2="240"/>
+        <text class="t-xs t-muted" x="52" y="44" text-anchor="end">100%</text>
+        <text class="t-xs t-muted" x="52" y="94" text-anchor="end">75%</text>
+        <text class="t-xs t-muted" x="52" y="144" text-anchor="end">50%</text>
+        <text class="t-xs t-muted" x="52" y="194" text-anchor="end">25%</text>
+        <text class="t-xs t-muted" x="52" y="244" text-anchor="end">0%</text>
+
+        <rect class="sw-fill-s1" x="156" y="60" width="40" height="180" rx="3"><title>Easy tasks, version 1: 90%</title></rect>
+        <rect class="sw-fill-s2" x="204" y="50" width="40" height="190" rx="3"><title>Easy tasks, version 2: 95%</title></rect>
+        <text class="t-sm" x="176" y="54" text-anchor="middle">90%</text>
+        <text class="t-sm" x="224" y="44" text-anchor="middle">95%</text>
+        <text class="t-sm t-b" x="200" y="258" text-anchor="middle">Easy tasks</text>
+        <text class="t-xs t-muted" x="200" y="274" text-anchor="middle">v1 ran 80 of these, v2 ran 20</text>
+
+        <rect class="sw-fill-s1" x="356" y="180" width="40" height="60" rx="3"><title>Hard tasks, version 1: 30%</title></rect>
+        <rect class="sw-fill-s2" x="404" y="160" width="40" height="80" rx="3"><title>Hard tasks, version 2: 40%</title></rect>
+        <text class="t-sm" x="376" y="174" text-anchor="middle">30%</text>
+        <text class="t-sm" x="424" y="154" text-anchor="middle">40%</text>
+        <text class="t-sm t-b" x="400" y="258" text-anchor="middle">Hard tasks</text>
+        <text class="t-xs t-muted" x="400" y="274" text-anchor="middle">v1 ran 20 of these, v2 ran 80</text>
+
+        <rect class="sw-fill-s1" x="556" y="84" width="40" height="156" rx="3"><title>Overall, version 1: 78%</title></rect>
+        <rect class="sw-fill-s2" x="604" y="138" width="40" height="102" rx="3"><title>Overall, version 2: 51%</title></rect>
+        <text class="t-sm" x="576" y="78" text-anchor="middle">78%</text>
+        <text class="t-sm" x="624" y="132" text-anchor="middle">51%</text>
+        <text class="t-sm t-b" x="600" y="258" text-anchor="middle">Overall</text>
+        <text class="t-xs t-muted" x="600" y="274" text-anchor="middle">driven by the mix, not the agent</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 5.5</b>Simpson's paradox. Version 2 is better in every category and worse overall, because it was tested on mostly hard tasks. Hover a bar for its value.</figcaption>
+    <details class="table-view">
+      <summary>Show as a table</summary>
+      <div class="table-wrap">
+        <table class="compact">
+          <thead><tr><th></th><th>Version 1</th><th>Version 2</th></tr></thead>
+          <tbody>
+            <tr><td>Easy</td><td>90% of 80 = 72</td><td>95% of 20 = 19</td></tr>
+            <tr><td>Hard</td><td>30% of 20 = 6</td><td>40% of 80 = 32</td></tr>
+            <tr><td>Overall</td><td>78 / 100 = 78%</td><td>51 / 100 = 51%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </figure>
+  <p>This is <strong>Simpson's paradox</strong>: a trend in every group reverses when the groups are combined, because the groups are mixed in different proportions. It's common whenever two versions are compared on different samples, for example on last week's traffic against this week's, or when one version times out and is graded on fewer, easier tasks. The defences: compare versions on <strong>the same tasks</strong> (a fixed suite), and report results <strong>per category</strong>, not just overall.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>What's the difference between micro and macro averaging, and what are the two defences against Simpson's paradox?</summary>
+    <div><p>Micro pools all items so each item counts equally and big groups dominate; macro averages each group first so each group counts equally. Against Simpson's paradox: compare versions on the same set of tasks, and report per-category results alongside the overall number.</p></div>
+  </details>
+
+  <h2 id="choosing" data-short="Choosing a metric">Choosing a metric</h2>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>If you need to know…</th><th>Use</th><th>Watch out for</th></tr></thead>
+      <tbody>
+        <tr><td>whether a yes-or-no decision is right (route, call a tool, refuse)</td><td>precision and recall per class; F1 or F<sub>β</sub></td><td>accuracy on imbalanced classes</td></tr>
+        <tr><td>whether an ID, enum or tool name is right</td><td>exact match</td><td>formatting differences: normalise first</td></tr>
+        <tr><td>whether a fact in free text is right (amount, date, status)</td><td>extract the fact, then normalised match</td><td>overlap and embedding scores, which miss single-token errors</td></tr>
+        <tr><td>whether an open-ended reply is good</td><td>rubric-based judge, binary per criterion (Ch 07)</td><td>BLEU, ROUGE, raw embedding similarity</td></tr>
+        <tr><td>whether version B is better than A on quality</td><td>pairwise win rate on the same tasks</td><td>comparing different samples (Simpson)</td></tr>
+        <tr><td>whether the agent completes tasks</td><td>success rate with gates; pass^k for reliability</td><td>partial credit hiding a critical failure</td></tr>
+        <tr><td>whether it's efficient</td><td>cost per success; p50 and p95 latency; steps</td><td>means hiding slow outliers</td></tr>
+        <tr><td>how it does on a rare but risky category</td><td>per-category or macro average</td><td>a micro average dominated by easy cases</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="leading-lagging" data-short="Leading and lagging">Leading and lagging indicators</h2>
+  <p>Everything in this chapter is a <strong>leading indicator</strong>: measured before or soon after a change, cheaply, on your own suite. What you actually care about is usually a <strong>lagging indicator</strong>: customer satisfaction, refunds reversed by finance, escalations to humans, repeat contacts, revenue. Lagging indicators are the truth but arrive late and are noisy.</p>
+  <p>The job of an evaluation suite is to be a leading indicator that <em>predicts</em> the lagging ones. That's testable: when your eval says a version is better, do the production numbers agree later? If they don't, your metrics are measuring the wrong thing, and Goodhart's law (Chapter 02) is probably at work. Chapter 24 covers how to connect the two.</p>
+
+  <div class="box pitfall">
+    <span class="box-label">Misconceptions to drop</span>
+    <ul>
+      <li>“95% accurate, so it's good.” Not if 95% of cases are the easy answer. Check recall on the rare class.</li>
+      <li>“High ROUGE means the answer is right.” One “not” or one digit can reverse it at almost no cost to the score.</li>
+      <li>“Embedding similarity measures meaning.” It measures topic. Negations and wrong numbers score high.</li>
+      <li>“0.67 partial credit is decent.” Not if the failed criterion was the refund amount. Use gates.</li>
+      <li>“Version 2 scored higher overall, so it's better.” Only if both ran the same tasks; check per category.</li>
+      <li>“The mean latency is fine.” Look at p95. Users remember the slow runs.</li>
+    </ul>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p><strong>“Why not just use BLEU, ROUGE or embedding similarity to grade an agent's answers?”</strong> A strong answer:</p>
+    <ol>
+      <li><strong>What they measure</strong>: overlap of words or n-grams (BLEU precision-oriented, ROUGE recall-oriented), or closeness of embedding vectors.</li>
+      <li><strong>Why that fails here</strong>: there are many valid phrasings, so correct paraphrases score low; and the critical content is often single tokens (amounts, IDs, “not”), so wrong answers score high.</li>
+      <li><strong>What to do instead</strong>: extract facts and check them exactly; check outcomes in the environment; use a rubric-guided judge validated against human labels for open-ended quality; use pairwise comparisons for A/B.</li>
+      <li><strong>Where similarity is still useful</strong>: retrieval, deduplication and clustering failures, and as a cheap rough signal for long text.</li>
+    </ol>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>Metrics are plug-ins with declared inputs.</strong> Each metric declares what it consumes (binary grades, graded scores, pairs, costs) and how it aggregates. Design question: how do you stop someone averaging pairwise results as if they were pass rates?</li>
+      <li><strong>Normalisers are shared utilities.</strong> Number, date, ID and whitespace normalisation used by every exact-match grader, versioned like code.</li>
+      <li><strong>Gates are part of the task.</strong> Let tasks mark criteria as critical, and have the aggregator apply them before any partial credit.</li>
+      <li><strong>Reports break down by tag by default.</strong> Show per-category results and both micro and macro averages, and warn when two runs being compared used different task sets.</li>
+      <li><strong>Keep the confusion matrix.</strong> For classification-style graders, store the full matrix, not just F1, so reports can show which classes get confused.</li>
+    </ul>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapters 03 and 04.</p>
+  <div class="mcq-set" data-quiz="05">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Of 1,000 messages, 50 are refund requests. A classifier always answers “not a refund”. What are its accuracy and recall?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Accuracy 50%, recall 50%: it's as good as a coin flip</button>
+        <button type="button" class="mcq-opt" data-correct>Accuracy 95%, recall 0: it looks good and catches nothing</button>
+        <button type="button" class="mcq-opt">Accuracy 5%, recall 100%: it flags everything correctly</button>
+        <button type="button" class="mcq-opt">Accuracy 95%, recall 95%: both are the same number here</button>
+      </div>
+      <div class="mcq-why" hidden><p>It's right on the 950 non-refunds (95% accuracy) and catches none of the 50 refunds (recall 0/50). Accuracy hides it completely on imbalanced data.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag recall">Recall</span> What does precision measure?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Of the real positives, the share the classifier caught</button>
+        <button type="button" class="mcq-opt">Of all decisions, the share that were correct</button>
+        <button type="button" class="mcq-opt">How close the scores are to each other across runs</button>
+        <button type="button" class="mcq-opt" data-correct>Of the items it flagged, the share that were really positive</button>
+      </div>
+      <div class="mcq-why" hidden><p>Precision = TP / (TP + FP). The first option is recall; the second is accuracy.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag apply">Apply</span> For deciding whether to call <code>issue_refund</code>, which should you keep high, and why?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Precision: a false positive pays out money that shouldn't be paid</button>
+        <button type="button" class="mcq-opt">Recall: every possible refund must be issued automatically</button>
+        <button type="button" class="mcq-opt">Accuracy: it balances both kinds of mistake equally well</button>
+        <button type="button" class="mcq-opt">Neither: only the final answer's tone matters to customers</button>
+      </div>
+      <div class="mcq-why" hidden><p>A wrong refund is costly and irreversible; a missed one can go to a human. That asymmetry argues for precision (or F<sub>0.5</sub>). Accuracy doesn't weigh the two mistakes differently.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag apply">Apply</span> You raise a classifier's decision threshold. What usually happens?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Precision and recall both rise together</button>
+        <button type="button" class="mcq-opt">Precision falls while recall rises</button>
+        <button type="button" class="mcq-opt" data-correct>Precision rises while recall falls</button>
+        <button type="button" class="mcq-opt">Nothing changes, because the labels are fixed</button>
+      </div>
+      <div class="mcq-why" hidden><p>A higher threshold flags fewer items: fewer false alarms (precision up) but more misses (recall down). The widget in this chapter shows it.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag apply">Apply</span> “Refund not approved” gets a token F1 of 0.93 against “refund approved”. What's the lesson?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Token F1 is accurate, so the two answers are nearly the same</button>
+        <button type="button" class="mcq-opt" data-correct>Overlap metrics don't weight meaning-changing words like “not”</button>
+        <button type="button" class="mcq-opt">The reference answer should have been written in more words</button>
+        <button type="button" class="mcq-opt">A higher threshold, such as 0.95, would have solved it</button>
+      </div>
+      <div class="mcq-why" hidden><p>Overlap counts shared words equally, and negation is one word. Raising the threshold just fails more correct paraphrases. Check facts like status exactly instead.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag recall">Recall</span> What does cosine similarity between two embeddings measure?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>The angle between the vectors: 1 means the same direction</button>
+        <button type="button" class="mcq-opt">The number of words the two texts have in common</button>
+        <button type="button" class="mcq-opt">Whether the two texts are both factually correct</button>
+        <button type="button" class="mcq-opt">The difference in length between the two texts</button>
+      </div>
+      <div class="mcq-why" hidden><p>cos θ = (a · b) / (|a| |b|). It measures direction, which tracks topic and context, not correctness.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag design">Design</span> A trial meets 2 of 3 criteria, and the failed one is “refund amount is correct”. How should it be scored?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">0.67, because partial credit should always be reported</button>
+        <button type="button" class="mcq-opt">0.5, as a compromise between the pass and the fail</button>
+        <button type="button" class="mcq-opt">1.0, because most of the criteria were satisfied</button>
+        <button type="button" class="mcq-opt" data-correct>A fail: the amount is a gate, so partial credit doesn't apply</button>
+      </div>
+      <div class="mcq-why" hidden><p>Critical criteria should be gates. Averaging a wrong refund with good tone hides the failure that matters most.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag interview">Interview</span> Version 2 beats version 1 in every task category but scores lower overall. What's the most likely cause?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">A bug in the averaging code, since this can't happen</button>
+        <button type="button" class="mcq-opt">Random noise between the two evaluation runs</button>
+        <button type="button" class="mcq-opt" data-correct>The versions ran different mixes of tasks (Simpson's paradox)</button>
+        <button type="button" class="mcq-opt">The graders for version 2 were stricter than for version 1</button>
+      </div>
+      <div class="mcq-why" hidden><p>When groups are mixed in different proportions, combined results can reverse the per-group trend. Compare on the same tasks and report per category.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag recall">From ch 04</span> An argument value appears in no earlier observation or user message. Which stage's fingerprint is that?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>05 Tool arguments: an unsupported argument</button>
+        <button type="button" class="mcq-opt">06 Execution: the tool timed out</button>
+        <button type="button" class="mcq-opt">10 Stopping: the agent looped</button>
+        <button type="button" class="mcq-opt">01 Invocation: the wrong prompt</button>
+      </div>
+      <div class="mcq-why" hidden><p>A value with no source in the context suggests a made-up or mistyped argument. The matching metric is the grounded-argument rate.</p></div>
+    </div>
+    <div class="mcq" data-q="10">
+      <p class="mcq-q"><span class="tag recall">From ch 03</span> What's the difference between a score and a metric?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">A score is a percentage and a metric is a raw count</button>
+        <button type="button" class="mcq-opt">A score comes from humans and a metric comes from code</button>
+        <button type="button" class="mcq-opt">There is none: the two words mean exactly the same thing</button>
+        <button type="button" class="mcq-opt" data-correct>A score is one trial's result; a metric combines many scores</button>
+      </div>
+      <div class="mcq-why" hidden><p>Scores belong to a single trial and grader. Metrics such as pass rate, F1 or p95 latency are computed across many trials and tasks.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>10</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer out loud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details>
+      <summary><span class="tag recall">Recall</span> Write the formulas for precision, recall, F1 and accuracy in terms of TP, FP, FN and TN.</summary>
+      <div><p>Precision = TP / (TP + FP). Recall = TP / (TP + FN). F1 = 2 · P · R / (P + R). Accuracy = (TP + TN) / (TP + FP + FN + TN).</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> A routing check gives TP = 30, FP = 10, FN = 20, TN = 940. Compute precision, recall, F1 and accuracy. What does the comparison show?</summary>
+      <div><p>Precision = 30/40 = 0.75. Recall = 30/50 = 0.60. F1 = 2 · 0.75 · 0.6 / 1.35 ≈ 0.67. Accuracy = 970/1000 = 0.97. Accuracy looks excellent because of the 940 easy negatives, while the classifier misses 40% of the real cases.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> Pick a metric for each OrderDesk check: (a) is the message routed to “refund”? (b) is the refund amount right? (c) is the reply helpful and polite?</summary>
+      <div><p>(a) Precision and recall for the refund class, plus the routing confusion matrix. (b) Normalised exact match of the amount, read from the payments outcome, as a gate. (c) A rubric-based judge with binary criteria (or a pairwise win rate when comparing versions), validated against human labels.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag design">Design</span> What should a metric definition in your framework include so reports can't be misread?</summary>
+      <div><p>A name and version; which grades it consumes and their type (binary, graded, continuous, pairwise); the aggregation (micro or macro, and over what: trials, tasks or categories); how gates are applied; the N it was computed over; the task-set version; and the direction of “better”. Reports print the metric name and N beside every number.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag interview">Interview</span> “Our eval score improved by 6 points, but customer complaints didn't fall. What might be going on?”</summary>
+      <div><p>The eval may not predict the lagging indicator: the suite may not represent real traffic (different mix, Simpson-style), the metric may reward the wrong thing (overlap, verbosity, Goodhart), partial credit may hide critical failures, or 6 points may be noise. Check per-category results, read production failures, compare the eval's task mix with real traffic, and test whether past eval changes have ever predicted complaint changes.</p></div>
+    </details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <ul class="sources">
+    <li><strong>Christopher Manning, Prabhakar Raghavan and Hinrich Schütze, <em>Introduction to Information Retrieval</em></strong> (Cambridge University Press, 2008), chapter 8.<span class="why">A clear, free treatment of precision, recall, F-measures and averaging.</span></li>
+    <li><strong>Kishore Papineni et al., “BLEU: a Method for Automatic Evaluation of Machine Translation”</strong> (ACL 2002).<span class="why">The original n-gram precision metric. Worth reading to see what it was designed for, and what it wasn't.</span></li>
+    <li><strong>Chin-Yew Lin, “ROUGE: A Package for Automatic Evaluation of Summaries”</strong> (2004).<span class="why">The recall-oriented counterpart used for summarisation.</span></li>
+    <li><strong>Tianyi Zhang et al., “BERTScore: Evaluating Text Generation with BERT”</strong> (ICLR 2020).<span class="why">An embedding-based metric that matches words by meaning, and a good discussion of where learned metrics help.</span></li>
+    <li><strong>Nils Reimers and Iryna Gurevych, “Sentence-BERT”</strong> (EMNLP 2019).<span class="why">How sentence embeddings for cosine similarity are trained.</span></li>
+    <li><strong>Pranav Rajpurkar et al., “SQuAD: 100,000+ Questions for Machine Comprehension of Text”</strong> (EMNLP 2016).<span class="why">The source of the normalised exact match and token F1 conventions used for short answers.</span></li>
+    <li><strong>P. J. Bickel, E. A. Hammel and J. W. O'Connell, “Sex Bias in Graduate Admissions: Data from Berkeley”</strong> (Science, 1975).<span class="why">The classic real-world case of Simpson's paradox.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-05">
+    <h2 id="recall-05" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>Every metric is a compression; know what each one throws away.</li>
+      <li>Precision = TP / (TP + FP), recall = TP / (TP + FN); on imbalanced data, accuracy lies.</li>
+      <li>Exact match for IDs, normalised match for facts; overlap metrics (BLEU, ROUGE) miss single-token errors.</li>
+      <li>Embeddings measure topic, not correctness: negations and wrong numbers score high.</li>
+      <li>Success rate with gates; never let partial credit average away a critical failure.</li>
+      <li>Micro vs macro answer different questions; compare versions on the same tasks, per category (Simpson).</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="05">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="04-lifecycle-map.html"><small>Previous · Chapter 04</small>The agent lifecycle as an evaluation surface</a>
+    <span class="soon"><small>Next · Chapter 06 · coming soon</small>Code-based graders</span>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* Threshold widget: 20 labelled messages with confidence scores. */
+(function () {
+  var strip = document.getElementById("th-strip"), th = document.getElementById("th");
+  if (!strip || !th) return;
+  var pos = [0.95, 0.91, 0.84, 0.78, 0.66, 0.58, 0.41, 0.30];
+  var neg = [0.88, 0.62, 0.47, 0.35, 0.28, 0.22, 0.18, 0.12, 0.09, 0.06, 0.04, 0.02];
+  var dots = [];
+  function add(v, cls) {
+    var d = document.createElement("span");
+    d.className = "dot " + cls;
+    d.style.left = (v * 100) + "%";
+    d.title = (cls === "pos" ? "refund request" : "not a refund") + ", confidence " + v.toFixed(2);
+    strip.appendChild(d);
+    dots.push({ el: d, v: v, pos: cls === "pos" });
+  }
+  pos.forEach(function (v) { add(v, "pos"); });
+  neg.forEach(function (v) { add(v, "neg"); });
+  function f(x) { return isFinite(x) ? x.toFixed(2) : "–"; }
+  function render() {
+    var t = parseFloat(th.value), tp = 0, fp = 0, fn = 0, tn = 0;
+    document.getElementById("th-out").textContent = t.toFixed(2);
+    document.getElementById("th-line").style.left = (t * 100) + "%";
+    dots.forEach(function (d) {
+      var flag = d.v >= t;
+      d.el.classList.toggle("flag", flag);
+      if (d.pos && flag) tp++; else if (d.pos) fn++; else if (flag) fp++; else tn++;
+    });
+    var p = tp / (tp + fp), r = tp / (tp + fn), f1 = 2 * p * r / (p + r), a = (tp + tn) / 20;
+    document.getElementById("th-p").textContent = tp + fp ? f(p) : "–";
+    document.getElementById("th-r").textContent = f(r);
+    document.getElementById("th-f").textContent = tp ? f(f1) : "0.00";
+    document.getElementById("th-a").textContent = f(a);
+    document.getElementById("th-out2").textContent = "TP " + tp + " · FP " + fp + " · FN " + fn + " · TN " + tn + ". " +
+      (fp === 0 && tp > 0 ? "No false alarms now, but " + fn + " real request" + (fn === 1 ? " is" : "s are") + " missed." :
+       fn === 0 ? "Every real request is caught, at the cost of " + fp + " false alarm" + (fp === 1 ? "." : "s.") :
+       "Raise the threshold and precision rises while recall falls; lower it and the reverse happens.");
+  }
+  th.addEventListener("input", render);
+  render();
+})();
+
+/* Word-overlap widget: normalised exact match and bag-of-words token precision, recall and F1. */
+(function () {
+  var ref = document.getElementById("ov-ref"), cand = document.getElementById("ov-cand");
+  if (!ref || !cand) return;
+  function toks(s) {
+    return s.toLowerCase().replace(/[^a-z0-9.\s]/g, " ").split(/\s+/)
+      .map(function (w) { return w.replace(/^\.+|\.+$/g, ""); }).filter(Boolean);
+  }
+  function render() {
+    var r = toks(ref.value), c = toks(cand.value), left = {}, hits = 0, row = document.getElementById("ov-tokens");
+    r.forEach(function (w) { left[w] = (left[w] || 0) + 1; });
+    row.innerHTML = "";
+    c.forEach(function (w) {
+      var s = document.createElement("span");
+      if (left[w]) { left[w]--; hits++; s.className = "hit"; } else s.className = "miss";
+      s.textContent = w;
+      row.appendChild(s);
+    });
+    var p = c.length ? hits / c.length : 0, rc = r.length ? hits / r.length : 0, f1 = p + rc ? 2 * p * rc / (p + rc) : 0;
+    var em = r.join(" ") === c.join(" ") ? 1 : 0;
+    document.getElementById("ov-em").textContent = String(em);
+    document.getElementById("ov-p").textContent = p.toFixed(2);
+    document.getElementById("ov-r").textContent = rc.toFixed(2);
+    document.getElementById("ov-f").textContent = f1.toFixed(2);
+    document.getElementById("ov-out").textContent = em ? "Identical after normalisation." :
+      "Token F1 " + f1.toFixed(2) + ". Does that number match whether the candidate is actually right?";
+  }
+  ref.addEventListener("input", render);
+  cand.addEventListener("input", render);
+  Array.prototype.forEach.call(document.querySelectorAll("#overlap [data-ov]"), function (b) {
+    b.addEventListener("click", function () { cand.value = b.getAttribute("data-ov"); render(); });
+  });
+  render();
+})();
+</script>
+</body>
+</html>
