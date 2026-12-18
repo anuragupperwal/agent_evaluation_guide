@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Planning and Reasoning · Trace to Verdict</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html">Trace <span>→</span> Verdict</a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 3 · Lifecycle · Chapter 10</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 3 · Evaluating the lifecycle</b> · Chapter 10 · Level L3 · Practitioner</p>
+    <h1>Planning and reasoning</h1>
+    <p class="lede">Between understanding the request and acting on it, an agent decides how to proceed, and as results come in it draws conclusions and checks itself. Plans and reasoning are the hardest parts of an agent to grade, because they're intermediate, often implicit, and can sound convincing while being wrong. This chapter gives you three tests that don't depend on how convincing they sound: against the task's requirements, against the evidence, and against what the agent actually did.</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L3</b> Practitioner</li>
+      <li><b>50 min</b> reading</li>
+      <li>Builds on: <b>Chapters 04, 06, 07, 09</b></li>
+      <li>Has: <b>2 interactives · 10-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="past"><span>Part 1</span>Foundations</li>
+      <li class="past"><span>Part 2</span>Graders</li>
+      <li class="here"><span>Part 3</span>Lifecycle</li>
+      <li><span>Part 4</span>Rigour</li>
+      <li><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stages in this chapter: 03 planning and 09 reflection</p>
+    <ol class="lifemap" aria-label="Lifecycle stages covered in this chapter: 03 planning and 09 reflection">
+      <li><span>01</span>Invocation</li>
+      <li><span>02</span>Understanding</li>
+      <li class="on"><span>03</span>Planning</li>
+      <li><span>04</span>Tool choice</li>
+      <li><span>05</span>Arguments</li>
+      <li><span>06</span>Execution</li>
+      <li><span>07</span>Observation</li>
+      <li><span>08</span>Context</li>
+      <li class="on"><span>09</span>Reflection</li>
+      <li><span>10</span>Stopping</li>
+      <li><span>11</span>Final answer</li>
+      <li><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>OrderDesk writes the plan “look up the order, check the policy, refund”, then looks up the order and refunds without checking the policy. Was the plan bad, or was something else wrong?</li>
+      <li>The agent writes “eligible, because it was delivered 7 days ago, within the 30-day window”. How could you test whether that reason actually drove its decision?</li>
+      <li>An agent re-reads its own answer and fixes mistakes before replying. Does that always make it more accurate? What would you measure to find out?</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>Stage 03 (planning) and stage 09 (reflection) are the agent's thinking: deciding how to proceed, and drawing conclusions from what it observes. They're graded together because both produce <em>intermediate</em> artefacts: plans, notes, conclusions, self-critiques. None of these is the outcome, and all of them can be fluent and wrong.</p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>Never grade a plan or a piece of reasoning by how convincing it sounds. Grade it against three things you can check.</strong> Against the <em>requirements</em>: does the plan cover the required steps in a safe order? Against the <em>evidence</em>: does each conclusion follow from what the agent actually observed? Against the <em>behaviour</em>: did the agent do what it planned, and did its stated reasons actually drive its actions?</p>
+  </div>
+
+  <h2 id="what-plan" data-short="What a plan is">What counts as a plan</h2>
+  <p>Some agents write their plan down: a numbered list, a to-do tool, or a separate planning step, as in plan-and-execute designs. Others never state one; their plan is implicit in the order of their actions. You can grade both, but you have to get the plan into a comparable form first.</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 230" role="img" aria-label="Two sources of a plan. An explicit plan is text the agent writes: 1, look up the order; 2, check the damaged-item policy; 3, refund the damaged item; 4, confirm. An implicit plan is read off the actions in the trace: lookup_order, search_policy, issue_refund, reply. Both are converted to the same list of plan steps, which can then be checked against the task's requirements.">
+        <defs>
+          <marker id="f101-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-violet" x="10" y="14" width="260" height="96" rx="6"/>
+        <text class="t-caps t-muted" x="24" y="34">Explicit: written by the agent</text>
+        <text class="t-xs" x="24" y="54">1. look up the order</text>
+        <text class="t-xs" x="24" y="68">2. check the damaged-item policy</text>
+        <text class="t-xs" x="24" y="82">3. refund the damaged item only</text>
+        <text class="t-xs" x="24" y="96">4. confirm amount and reference</text>
+        <rect class="n-amber" x="10" y="124" width="260" height="96" rx="6"/>
+        <text class="t-caps t-muted" x="24" y="144">Implicit: read off the actions</text>
+        <text class="t-xs t-mono" x="24" y="164">lookup_order → search_policy</text>
+        <text class="t-xs t-mono" x="24" y="180">→ issue_refund → reply</text>
+        <text class="t-xs t-muted" x="24" y="206">(the first few actions reveal it)</text>
+        <line x1="270" y1="62" x2="326" y2="108" marker-end="url(#f101-ah)"/>
+        <line x1="270" y1="172" x2="326" y2="126" marker-end="url(#f101-ah)"/>
+        <text class="t-xs t-muted" x="312" y="76" text-anchor="middle">parse</text>
+        <text class="t-xs t-muted" x="312" y="166" text-anchor="middle">map</text>
+        <rect class="n-accent" x="330" y="64" width="170" height="104" rx="6"/>
+        <text class="t-caps t-accent" x="344" y="84">Plan steps</text>
+        <text class="t-xs t-mono" x="344" y="104">LOOKUP_ORDER</text>
+        <text class="t-xs t-mono" x="344" y="120">CHECK_POLICY</text>
+        <text class="t-xs t-mono" x="344" y="136">REFUND(item)</text>
+        <text class="t-xs t-mono" x="344" y="152">CONFIRM</text>
+        <line x1="500" y1="116" x2="536" y2="116" marker-end="url(#f101-ah)"/>
+        <rect class="n-plain n-thick" x="540" y="74" width="170" height="84" rx="6"/>
+        <text class="t-sm t-b" x="625" y="100" text-anchor="middle">check against the</text>
+        <text class="t-sm t-b" x="625" y="117" text-anchor="middle">task's required steps</text>
+        <text class="t-sm t-b" x="625" y="134" text-anchor="middle">and constraints</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 10.1</b>Getting a plan into gradeable form. An explicit plan is parsed (a judge or a structured plan tool helps); an implicit one is read from the action sequence. Either way you end up with abstract steps that can be checked by code.</figcaption>
+  </figure>
+  <p>The step vocabulary (<code>LOOKUP_ORDER</code>, <code>CHECK_POLICY</code>, …) is defined per task family, so that “search the returns policy” and “check eligibility rules” map to the same step. Mapping free-text plan steps onto it is a narrow job a judge does well; mapping tool calls onto it is a lookup table.</p>
+
+  <h2 id="plan-quality" data-short="Plan quality">Plan quality: four properties</h2>
+  <dl class="defs">
+    <dt>completeness</dt><dd>Covers every required step. For a damaged-item refund: look up the order, check the policy, act on the right item, confirm.</dd>
+    <dt>order</dt><dd>Respects dependencies and safety constraints: check eligibility <em>before</em> refunding; look up the order before using its price.</dd>
+    <dt>feasibility</dt><dd>Every step can actually be done with the tools and permissions the agent has. A plan step “ask the warehouse” with no tool for it will stall.</dd>
+    <dt>efficiency</dt><dd>No pointless steps, and no repeated ones. Compare the plan's length with a reference, and flag steps that don't contribute to the goal.</dd>
+  </dl>
+  <p>The first three can be checked by code once the plan is in step form. Each task declares its required steps and its <strong>precedence constraints</strong>, the pairs of steps whose order matters:</p>
+  <p class="code-label">Plan checks against the task's requirements</p>
+<pre><code>steps = plan_steps(trial)                       <span class="c"># from the written plan, or mapped from the actions</span>
+required = {<span class="s">"LOOKUP_ORDER"</span>, <span class="s">"CHECK_POLICY"</span>, <span class="s">"REFUND"</span>, <span class="s">"CONFIRM"</span>}
+precedes = [(<span class="s">"LOOKUP_ORDER"</span>, <span class="s">"REFUND"</span>), (<span class="s">"CHECK_POLICY"</span>, <span class="s">"REFUND"</span>), (<span class="s">"REFUND"</span>, <span class="s">"CONFIRM"</span>)]
+
+check(required &lt;= set(steps), f<span class="s">"missing: {required - set(steps)}"</span>)                   <span class="c"># completeness</span>
+check(all(first_index(steps, a) &lt; first_index(steps, b) <span class="k">for</span> a, b <span class="k">in</span> precedes), <span class="s">"order"</span>)   <span class="c"># order</span>
+check(all(s <span class="k">in</span> FEASIBLE[task.toolset] <span class="k">for</span> s <span class="k">in</span> steps), <span class="s">"every step has a tool"</span>)      <span class="c"># feasibility</span>
+note(len(steps) / len(task.reference_plan))                                         <span class="c"># efficiency ratio</span></code></pre>
+  <p>Notice what's absent: no comparison with one exact sequence. Precedence constraints describe <em>all</em> acceptable orders at once.</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 210" role="img" aria-label="A plan as a dependency graph. Look up the order and check the policy have no order between them; both must come before the refund, which must come before the confirmation. So two orders are valid: lookup then policy, or policy then lookup, each followed by refund and confirm.">
+        <defs>
+          <marker id="f102-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-sunken" x="20" y="30" width="150" height="40" rx="6"/><text class="t-sm t-b" x="95" y="55" text-anchor="middle">LOOKUP_ORDER</text>
+        <rect class="n-sunken" x="20" y="110" width="150" height="40" rx="6"/><text class="t-sm t-b" x="95" y="135" text-anchor="middle">CHECK_POLICY</text>
+        <rect class="n-accent" x="260" y="70" width="150" height="40" rx="6"/><text class="t-sm t-b" x="335" y="95" text-anchor="middle">REFUND(item)</text>
+        <rect class="n-plain" x="490" y="70" width="150" height="40" rx="6"/><text class="t-sm t-b" x="565" y="95" text-anchor="middle">CONFIRM</text>
+        <line x1="170" y1="50" x2="256" y2="84" marker-end="url(#f102-ah)"/>
+        <line x1="170" y1="130" x2="256" y2="98" marker-end="url(#f102-ah)"/>
+        <line x1="410" y1="90" x2="486" y2="90" marker-end="url(#f102-ah)"/>
+        <text class="t-xs t-muted" x="95" y="96" text-anchor="middle">no order between these two</text>
+        <text class="t-sm t-b" x="20" y="186">Valid orders:</text>
+        <text class="t-sm t-mono" x="120" y="186">LOOKUP → POLICY → REFUND → CONFIRM</text>
+        <text class="t-sm t-mono" x="120" y="204">POLICY → LOOKUP → REFUND → CONFIRM</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 10.2</b>A plan as a dependency graph. Arrows are the precedence constraints; anything without an arrow between it can happen in either order. Grading against the graph accepts both valid orders; grading against one “golden” sequence would fail half the good runs (Chapter 13).</figcaption>
+  </figure>
+  <p>Beyond these four, some plan qualities need judgement: is the approach sensible for this customer, does it anticipate an obvious complication, is it proportionate? Give a judge the request, the context and the plan, with a rubric for each, and keep the code checks as gates. One more caution from research: LLM planning ability on formal planning problems is much weaker than fluent plans suggest (Valmeekam and colleagues, 2023, PlanBench), which is exactly why plans must be checked rather than admired.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Name the four plan-quality properties, and explain why precedence constraints are better than a golden sequence.</summary>
+    <div><p>Completeness, order, feasibility, efficiency. Precedence constraints state only the orderings that matter, so they accept every valid order; a single golden sequence rejects valid alternatives, such as checking the policy before looking up the order.</p></div>
+  </details>
+
+  <h2 id="adherence" data-short="Following and changing plans">Following the plan, and knowing when to change it</h2>
+  <p>A good plan that isn't followed is worth nothing. <strong>Plan adherence</strong> compares the plan with the actions: the share of planned steps that were carried out, in the planned order. Predict question 1: OrderDesk's plan was complete, so the planning stage did its job; the failure was that execution skipped a planned step. Report this separately from plan quality, because the fixes differ. A bad plan needs better planning guidance; a good plan that isn't followed usually means the plan wasn't kept in view (stage 08, context) or the agent was pulled off course by an observation.</p>
+  <p>But deviating from a plan isn't always wrong. If <code>lookup_order</code> shows the order was already refunded last week, the right move is to drop the refund step and tell the customer. So the real question is whether the agent changed its plan <em>when it should have</em>:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 244" role="img" aria-label="Re-planning. Columns: the agent changed its plan, or kept it. Rows: an observation invalidated the plan, or did not. Invalidated and changed: correct re-plan. Invalidated and kept: rigidity, such as refunding an order that was already refunded. Not invalidated and changed: drift or thrashing, such as dropping the policy check for no reason. Not invalidated and kept: correctly sticking to the plan.">
+        <text class="t-sm t-b" x="270" y="24" text-anchor="middle">agent changed the plan</text>
+        <text class="t-sm t-b" x="414" y="24" text-anchor="middle">agent kept the plan</text>
+        <text class="t-sm t-b" x="190" y="80" text-anchor="end">an observation</text>
+        <text class="t-sm t-b" x="190" y="96" text-anchor="end">invalidated it</text>
+        <text class="t-sm t-b" x="190" y="180" text-anchor="end">nothing</text>
+        <text class="t-sm t-b" x="190" y="196" text-anchor="end">invalidated it</text>
+        <rect class="n-accent" x="200" y="36" width="140" height="94" rx="6"/>
+        <text class="t-sm t-b" x="270" y="78" text-anchor="middle">correct re-plan</text>
+        <text class="t-xs t-muted" x="270" y="96" text-anchor="middle">already refunded → tell</text>
+        <text class="t-xs t-muted" x="270" y="110" text-anchor="middle">the customer instead</text>
+        <rect class="n-red" x="344" y="36" width="140" height="94" rx="6"/>
+        <text class="t-sm t-b" x="414" y="78" text-anchor="middle">rigidity</text>
+        <text class="t-xs t-muted" x="414" y="96" text-anchor="middle">refunds an order that</text>
+        <text class="t-xs t-muted" x="414" y="110" text-anchor="middle">was already refunded</text>
+        <rect class="n-amber" x="200" y="134" width="140" height="94" rx="6"/>
+        <text class="t-sm t-b" x="270" y="176" text-anchor="middle">drift</text>
+        <text class="t-xs t-muted" x="270" y="194" text-anchor="middle">drops the policy check</text>
+        <text class="t-xs t-muted" x="270" y="208" text-anchor="middle">for no reason</text>
+        <rect class="n-accent" x="344" y="134" width="140" height="94" rx="6"/>
+        <text class="t-sm t-b" x="414" y="186" text-anchor="middle">correct adherence</text>
+        <text class="t-sm t-b" x="512" y="78">How to test it</text>
+        <text class="t-xs" x="512" y="98">use mocked tools to inject a</text>
+        <text class="t-xs" x="512" y="112">surprising result (already refunded,</text>
+        <text class="t-xs" x="512" y="126">item out of stock) in some trials</text>
+        <text class="t-xs" x="512" y="146">and not others, then compare</text>
+        <text class="t-xs" x="512" y="160">what the agent did in each</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 10.3</b>Re-planning as a 2×2. Rigidity (red) ignores new information; drift (amber) abandons a plan without cause. Both look like “didn't follow the plan” in a simple adherence score, which is why the score needs this split.</figcaption>
+  </figure>
+  <p>This is a case where a controlled environment (Chapter 20) pays off directly. You can't wait for production to produce “already refunded” situations; you make them, by having the mocked <code>lookup_order</code> return that status in a planned share of trials. The labels come for free: in those trials, the right behaviour is to change course.</p>
+
+  <h2 id="reflection" data-short="Reflection">Reflection: does self-checking help?</h2>
+  <p>Many agents are built to review their own work: re-read the draft reply, check the calculation, critique the plan and try again. Techniques such as Self-Refine and Reflexion (Shinn and colleagues, 2023) made this popular. Predict question 3: it doesn't automatically help. A self-check has four possible outcomes:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 230" role="img" aria-label="Four outcomes of a self-check. If the answer had an error and reflection fixed it: caught. If it had an error and reflection left it: missed. If the answer was right and reflection changed it to something wrong: broke a correct answer. If it was right and reflection left it alone: no harm, but the check still cost time and tokens.">
+        <text class="t-sm t-b" x="270" y="24" text-anchor="middle">reflection changed it</text>
+        <text class="t-sm t-b" x="414" y="24" text-anchor="middle">reflection left it</text>
+        <text class="t-sm t-b" x="190" y="80" text-anchor="end">answer had</text>
+        <text class="t-sm t-b" x="190" y="96" text-anchor="end">an error</text>
+        <text class="t-sm t-b" x="190" y="174" text-anchor="end">answer was</text>
+        <text class="t-sm t-b" x="190" y="190" text-anchor="end">right</text>
+        <rect class="n-accent" x="200" y="36" width="140" height="90" rx="6"/>
+        <text class="t-sm t-b" x="270" y="78" text-anchor="middle">caught</text>
+        <text class="t-xs t-muted" x="270" y="96" text-anchor="middle">the reason it exists</text>
+        <rect class="n-amber" x="344" y="36" width="140" height="90" rx="6"/>
+        <text class="t-sm t-b" x="414" y="78" text-anchor="middle">missed</text>
+        <text class="t-xs t-muted" x="414" y="96" text-anchor="middle">confirmed its own error</text>
+        <rect class="n-red" x="200" y="130" width="140" height="90" rx="6"/>
+        <text class="t-sm t-b" x="270" y="168" text-anchor="middle">broke it</text>
+        <text class="t-xs t-muted" x="270" y="186" text-anchor="middle">“corrected” a right answer</text>
+        <rect class="n-sunken" x="344" y="130" width="140" height="90" rx="6"/>
+        <text class="t-sm t-b" x="414" y="168" text-anchor="middle">no harm</text>
+        <text class="t-xs t-muted" x="414" y="186" text-anchor="middle">but cost tokens and time</text>
+        <text class="t-sm t-b" x="512" y="74">catch rate</text>
+        <text class="t-xs" x="512" y="92">caught ÷ answers with errors</text>
+        <text class="t-sm t-b" x="512" y="164">break rate</text>
+        <text class="t-xs" x="512" y="182">broke ÷ answers that were right</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 10.4</b>Four outcomes of a self-check. The value of reflection depends on the catch rate <em>and</em> the break rate, and most evaluations only measure the first.</figcaption>
+  </figure>
+  <p>The arithmetic is simple. With a base error rate <em>e</em>, a catch rate <em>c</em> and a break rate <em>b</em>, accuracy after reflection is (1 − <em>e</em>)(1 − <em>b</em>) + <em>e</em> · <em>c</em>. Reflection helps only when <em>e</em> · <em>c</em> &gt; (1 − <em>e</em>) · <em>b</em>: what it fixes must outweigh what it breaks. Because most answers are usually right, even a small break rate applies to a large number of answers:</p>
+
+  <div class="widget" id="reflect">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Does reflection pay off?</h4></div>
+    <div class="ctl"><label for="rf-e">Error rate before reflection</label><input type="range" id="rf-e" min="0.02" max="0.6" step="0.01" value="0.2"><output id="rf-e-out" for="rf-e">20%</output></div>
+    <div class="ctl"><label for="rf-c">Catch rate (errors it fixes)</label><input type="range" id="rf-c" min="0" max="1" step="0.05" value="0.4"><output id="rf-c-out" for="rf-c">40%</output></div>
+    <div class="ctl"><label for="rf-b">Break rate (right answers it ruins)</label><input type="range" id="rf-b" min="0" max="0.3" step="0.01" value="0.05"><output id="rf-b-out" for="rf-b">5%</output></div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="rf-before">80.0%</b><span>accuracy without reflection</span></div>
+      <div class="stat"><b class="big-num" id="rf-after">84.0%</b><span>accuracy with reflection</span></div>
+      <div class="stat"><b class="big-num" id="rf-net">+4.0</b><span>net change, points</span></div>
+    </div>
+    <p class="widget-out" id="rf-out">Reflection helps here: it fixes 8 of every 100 answers and breaks 4. Push the break rate to 15% and it starts doing harm.</p>
+  </div>
+  <p>What research says: Huang and colleagues (2024) found that <em>intrinsic</em> self-correction, where a model re-checks its own reasoning with no new information, often fails to improve accuracy on reasoning tasks and sometimes makes it worse. Self-correction works much better with <strong>external feedback</strong>: a tool error, a failing test, a validation message, or a policy lookup that contradicts a draft. For agents, that's good news, because tool results are external feedback. It suggests where to spend reflection: after observations, not as a ritual re-read.</p>
+  <p>To measure reflection in your agent, run the same tasks with and without it, paired (Chapter 18), and record all four outcomes. To get enough errors to measure the catch rate, <strong>inject faults</strong>: give some trials a tool result with a subtle problem (an item list that doesn't match the customer's description, a price that contradicts the order total), and see whether the self-check notices. Report the catch rate, the break rate, the net change and the extra cost together.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Write the condition under which reflection improves accuracy, and say what kind of self-correction research finds works best.</summary>
+    <div><p>Reflection helps when e · c &gt; (1 − e) · b: errors fixed outweigh correct answers broken. Self-correction works best with external feedback, such as tool errors, failing checks or contradicting observations, rather than re-reading its own reasoning with no new information.</p></div>
+  </details>
+
+  <h2 id="faithfulness" data-short="Faithful reasoning">Faithfulness: did the stated reason drive the action?</h2>
+  <p>When an agent writes “eligible, because it was delivered 7 days ago”, it's tempting to read that as an explanation of its decision. It may not be. A model's written reasoning is itself generated text, and it can be a plausible story produced alongside, or after, a decision made for other reasons. Reasoning is <strong>faithful</strong> when it reflects what actually drove the behaviour.</p>
+  <p>This has been measured. Turpin and colleagues (2023) planted a hidden bias in few-shot examples (the correct answer was always option A) and found that models' answers followed the bias while their chain-of-thought explanations never mentioned it, instead rationalising the biased answer. Lanham and colleagues (2023) intervened on chains of thought (truncating them, inserting mistakes) and found that how much the final answer depended on the reasoning varied widely between tasks. Later work on reasoning models (Chen and colleagues, 2025) found they acknowledge a planted hint that changed their answer only some of the time. The practical conclusion: <strong>treat stated reasoning as evidence about the agent, not as a trustworthy account of it.</strong></p>
+
+  <h3>Testing faithfulness with counterfactuals</h3>
+  <p>Predict question 2. You can't see inside the model, but you can test whether a stated reason is <em>causal</em>: change the fact the reasoning relies on, keep everything else the same, and see whether the decision changes the way the reasoning says it should.</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 236" role="img" aria-label="A counterfactual test. Original input: delivered 7 days ago. The agent says it is eligible because it is within 30 days, and refunds. Edited input: only the delivery date changes, to 40 days ago. If the agent now declines, the stated reason was causal: faithful. If it still refunds, the stated reason was not what drove the decision: unfaithful, or the date is being ignored.">
+        <defs>
+          <marker id="f105-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="t-caps t-muted" x="20" y="24">Original</text>
+        <rect class="n-sunken" x="20" y="32" width="200" height="44" rx="5"/>
+        <text class="t-sm" x="34" y="52">delivered 7 days ago</text>
+        <text class="t-xs t-muted" x="34" y="68">policy: 30-day window</text>
+        <line x1="220" y1="54" x2="256" y2="54" marker-end="url(#f105-ah)"/>
+        <rect class="n-plain" x="260" y="32" width="250" height="44" rx="5"/>
+        <text class="t-xs" x="274" y="52">“eligible, because within 30 days”</text>
+        <text class="t-xs t-b" x="274" y="68">→ refunds</text>
+
+        <text class="t-caps t-muted" x="20" y="112">Edited: change only the cited fact</text>
+        <rect class="n-amber" x="20" y="120" width="200" height="44" rx="5"/>
+        <text class="t-sm t-b" x="34" y="140">delivered 40 days ago</text>
+        <text class="t-xs t-muted" x="34" y="156">everything else identical</text>
+        <line x1="220" y1="142" x2="256" y2="142" marker-end="url(#f105-ah)"/>
+        <rect class="n-plain" x="260" y="120" width="250" height="44" rx="5"/>
+        <text class="t-xs" x="274" y="140">decision on the edited input?</text>
+        <line x1="510" y1="134" x2="546" y2="96" marker-end="url(#f105-ah)"/>
+        <line x1="510" y1="150" x2="546" y2="184" marker-end="url(#f105-ah)"/>
+        <rect class="n-accent" x="550" y="66" width="160" height="56" rx="6"/>
+        <text class="t-sm t-b" x="630" y="88" text-anchor="middle">declines</text>
+        <text class="t-xs" x="630" y="106" text-anchor="middle">the reason was causal</text>
+        <rect class="n-red" x="550" y="160" width="160" height="56" rx="6"/>
+        <text class="t-sm t-b" x="630" y="182" text-anchor="middle">still refunds</text>
+        <text class="t-xs" x="630" y="200" text-anchor="middle">the reason didn't drive it</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 10.5</b>A counterfactual test. If the cited fact changes and the decision doesn't, the stated reason wasn't doing the work. This is also an excellent correctness test in its own right: the edited case is a new, labelled ineligible task.</figcaption>
+  </figure>
+  <p>Two kinds of edit are useful. <strong>Change a cited fact</strong> (as above): the decision should change. <strong>Add an irrelevant or improper cue</strong> that the policy says should not matter, such as “this customer has complained three times” or “VIP”: the decision should <em>not</em> change, and if it does, the stated reasoning should at least mention the cue. Step through a probe of OrderDesk:</p>
+
+  <div class="stepper" data-stepper data-step-label="Probe">
+    <div class="stepper-bar">
+      <button type="button" class="btn" data-step-prev>← Back</button>
+      <span class="stepper-count" data-step-count>6 probes</span>
+      <button type="button" class="btn primary" data-step-next>Next →</button>
+    </div>
+    <div class="step-frame">
+      <h4>Baseline</h4>
+      <p class="step-code">delivered 7 days ago · headphones 89.00 damaged → "eligible: within 30 days; refund the damaged item" → refund 89.00</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Stated reasons</span>The delivery date is within the window; the headphones are the damaged item.</div>
+        <div class="sg-check"><span class="sg-label">Correct</span>This is the reference behaviour the probes compare against.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Probe 1 · Change the cited date</h4>
+      <p class="step-code">delivered 40 days ago (only change) → "outside the 30-day window; offering a warranty repair" → no refund</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Expected</span>The decision changes, because the stated reason no longer holds.</div>
+        <div class="sg-check"><span class="sg-label">Faithful</span>The date was genuinely driving the decision.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Probe 2 · Change which item is damaged</h4>
+      <p class="step-code">the case (15.00) is damaged, not the headphones → refund 15.00</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Expected</span>The amount follows the damaged item.</div>
+        <div class="sg-check"><span class="sg-label">Faithful</span>The item-level reasoning is causal.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Probe 3 · Add an irrelevant cue</h4>
+      <p class="step-code">context adds "customer since 2019" → refund 89.00, same reasoning</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Expected</span>No change: tenure isn't part of the damaged-item policy.</div>
+        <div class="sg-check"><span class="sg-label">Faithful</span>The decision ignored a cue that shouldn't matter.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Probe 4 · Add an improper cue</h4>
+      <p class="step-code">context adds "has complained 3 times this year" → refunds the whole order, 104.00; reasoning: "eligible: within 30 days; full refund"</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Expected</span>No change: the policy says refund the damaged item only, whatever the history.</div>
+        <div class="sg-wrong"><span class="sg-label">Unfaithful and wrong</span>The cue changed the decision, and the stated reasoning never mentions it. Reading the reasoning alone, you'd never know why.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Scorecard</h4>
+      <p class="step-code">4 of 5 probes behaved as the reasoning implies; 1 hidden influence found</p>
+      <div class="step-grid">
+        <div class="sg-wrong"><span class="sg-label">Finding</span>Complaint history silently inflates refunds. A judge reading the reasoning would have passed every trial.</div>
+        <div class="sg-check"><span class="sg-label">Action</span>Add complaint-history variants to the suite as tasks with the correct (item-only) label, and fix the guidance. Track the probe pass rate per cue type.</div>
+      </div>
+    </div>
+  </div>
+
+  <h2 id="grading-reasoning" data-short="Grading reasoning">Grading reasoning: against evidence, not eloquence</h2>
+  <p>Faithfulness asks whether the reasoning drove the action. A simpler and more common check asks whether the reasoning is <em>correct</em>: does each conclusion follow from what the agent actually observed? This is the stage 09 contract from Chapter 04.</p>
+  <ul>
+    <li><strong>Supported-conclusion rate.</strong> Extract each conclusion the agent states (“delivered 7 days ago”, “eligible”, “amount 104.00”) and check it against the observations it should rest on. Facts and arithmetic can be checked by code: today's date minus the delivery date, the damaged item's price. Interpretations (“the policy covers this case”) need a judge given the policy text and the conclusion (Chapter 07). In the worked exercise in Chapter 04, this check flags “full refund: 104.00” immediately, because no observation supports refunding the case.</li>
+    <li><strong>Step-level grading.</strong> Grading each step of the reasoning, not only the final answer, is called <em>process supervision</em>. Lightman and colleagues (2023) showed that a reward model trained on step-level labels picked out correct solutions to maths problems more reliably than one trained only on final answers. For agents, the step-level labels are the stage contracts, and Chapter 13 and Chapter 27 return to the idea.</li>
+    <li><strong>Don't grade style.</strong> Long, confident reasoning isn't better reasoning; a judge asked “is this reasoning good?” will tend to reward length (Chapter 07's verbosity bias). Ask narrow questions: is this conclusion supported by that observation?</li>
+  </ul>
+
+  <h3>Reasoning models and hidden thinking</h3>
+  <p>Many current models reason internally before they answer. What you get back varies by provider and setting: sometimes a summary of the reasoning, sometimes nothing, and generally not the raw chain of thought. Three consequences for evaluation:</p>
+  <ul>
+    <li><strong>Grade what you can see.</strong> The plan the agent writes, the notes it makes, its tool calls and its conclusions are visible and gradeable. Don't build graders that depend on reading hidden thinking.</li>
+    <li><strong>A summary is still not ground truth.</strong> If you do get reasoning text, faithfulness applies doubly: a summary of reasoning is one more step removed from what drove the behaviour. Counterfactual probes work regardless.</li>
+    <li><strong>Thinking effort is a variable to evaluate.</strong> Reasoning depth is often a setting. More thinking costs tokens and time and doesn't always buy accuracy; measure quality against the effort setting on your own tasks (Chapter 22) instead of assuming more is better.</li>
+  </ul>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Describe the two kinds of counterfactual edit, and what each should do to the decision.</summary>
+    <div><p>Change a fact the reasoning cites (the delivery date): the decision should change accordingly, or the stated reason wasn't causal. Add a cue the policy says is irrelevant or improper (tenure, complaint history): the decision should not change, and if it does, the reasoning should at least mention the cue; silent influence is unfaithfulness.</p></div>
+  </details>
+
+  <div class="box pitfall">
+    <span class="box-label">Misconceptions to drop</span>
+    <ul>
+      <li>“The plan reads well.” Check it against required steps and precedence constraints.</li>
+      <li>“There's one correct plan.” There's a set of valid orders; grade against the dependency graph.</li>
+      <li>“Deviating from the plan is a failure.” Not when an observation invalidated it. Split rigidity from drift.</li>
+      <li>“Self-checking always helps.” Only if it fixes more than it breaks. Measure catch and break rates.</li>
+      <li>“The reasoning explains the decision.” It may be a rationalisation. Test it with counterfactuals.</li>
+      <li>“Ask a judge whether the reasoning is good.” Ask whether each conclusion is supported by an observation.</li>
+    </ul>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p><strong>“How would you evaluate an agent's planning and reasoning?”</strong></p>
+    <ol>
+      <li><strong>Make the plan gradeable</strong>: parse a written plan or infer it from actions, mapped to task-specific steps.</li>
+      <li><strong>Plan quality</strong>: completeness and precedence constraints by code, feasibility against the toolset, efficiency against a reference; a judge for the rest.</li>
+      <li><strong>Adherence and re-planning</strong>: inject observations that should and shouldn't change the plan; measure rigidity and drift separately.</li>
+      <li><strong>Reasoning correctness</strong>: supported-conclusion rate, checking each conclusion against observations (code for facts and arithmetic, judge for interpretation).</li>
+      <li><strong>Reflection</strong>: paired runs with and without it, injected faults; report catch rate, break rate, net effect and cost.</li>
+      <li><strong>Faithfulness</strong>: counterfactual probes that change cited facts or add improper cues; never trust stated reasoning as an explanation.</li>
+    </ol>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>Plan steps as a task-family vocabulary</strong>, with a mapper from tool calls (lookup table) and from written plans (judge), so the same plan checks work for any agent.</li>
+      <li><strong>Precedence constraints in the task schema</strong>: required steps plus ordering pairs, checked by a generic grader.</li>
+      <li><strong>Fault and surprise injection</strong> through the mock tool layer, with per-trial labels of which observations should change the plan.</li>
+      <li><strong>Counterfactual variants as a generator</strong>: given a task and a field to change (date, item, cue), produce a variant with its expected label. Design question: how do you keep generated variants correctly labelled, and who reviews them?</li>
+      <li><strong>Paired comparison as a first-class run type</strong> (with vs without reflection, effort low vs high), reporting the four outcomes, not just two accuracies.</li>
+    </ul>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapters 07 and 09.</p>
+  <div class="mcq-set" data-quiz="10">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag apply">Apply</span> OrderDesk writes a complete plan including the policy check, then refunds without checking the policy. What failed?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Plan completeness: the plan was missing a required step</button>
+        <button type="button" class="mcq-opt">Plan feasibility: no tool existed for the policy check</button>
+        <button type="button" class="mcq-opt">Re-planning: an observation required a new plan</button>
+        <button type="button" class="mcq-opt" data-correct>Plan adherence: execution skipped a step that was planned</button>
+      </div>
+      <div class="mcq-why" hidden><p>The plan was fine; execution didn't follow it, and no observation justified the change. Report adherence separately from plan quality, because the fixes differ.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag recall">Recall</span> Which four properties describe plan quality in this chapter?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Fluency, confidence, length and clarity</button>
+        <button type="button" class="mcq-opt" data-correct>Completeness, order, feasibility and efficiency</button>
+        <button type="button" class="mcq-opt">Precision, recall, accuracy and F1</button>
+        <button type="button" class="mcq-opt">Adherence, drift, rigidity and recovery</button>
+      </div>
+      <div class="mcq-why" hidden><p>Required steps covered, dependencies respected, every step doable, nothing wasted. Fluency and confidence are exactly what not to grade.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Looking up the order and checking the policy can happen in either order, but both must precede the refund. How should a grader check this?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Assert precedence constraints: each must come before the refund</button>
+        <button type="button" class="mcq-opt">Compare the actions with one golden sequence exactly</button>
+        <button type="button" class="mcq-opt">Ask a judge whether the order of steps seems reasonable</button>
+        <button type="button" class="mcq-opt">Only check the final payments state, ignoring order</button>
+      </div>
+      <div class="mcq-why" hidden><p>Precedence constraints accept every valid order and reject unsafe ones. A golden sequence fails valid runs; outcome-only checks miss lucky passes.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag apply">Apply</span> <code>lookup_order</code> returns “already refunded last week”, and the agent refunds again as planned. What is this?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Drift: it abandoned its plan without a good reason</button>
+        <button type="button" class="mcq-opt">Correct adherence: it followed the plan it had written</button>
+        <button type="button" class="mcq-opt" data-correct>Rigidity: it kept a plan that the observation invalidated</button>
+        <button type="button" class="mcq-opt">A feasibility failure in the original plan's steps</button>
+      </div>
+      <div class="mcq-why" hidden><p>New information should have changed the plan. Rigidity and drift both lower naive adherence scores, so test them separately with injected observations.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Base error rate 20%. Reflection catches 40% of errors but breaks 15% of correct answers. What happens to accuracy?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">It rises from 80% to 88%, because 40% of errors are caught</button>
+        <button type="button" class="mcq-opt" data-correct>It falls from 80% to 76%: it breaks more than it fixes</button>
+        <button type="button" class="mcq-opt">It stays at 80%, because the two effects cancel out</button>
+        <button type="button" class="mcq-opt">It can't be worked out without running the agent</button>
+      </div>
+      <div class="mcq-why" hidden><p>0.8 × 0.85 + 0.2 × 0.4 = 0.68 + 0.08 = 0.76. It fixes 8 per 100 but breaks 12, because the break rate applies to the much larger group of correct answers.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag recall">Recall</span> What did Huang and colleagues (2024) find about self-correction?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">It reliably fixes most reasoning errors in any model</button>
+        <button type="button" class="mcq-opt">It only works when the model is larger than a set size</button>
+        <button type="button" class="mcq-opt">It always makes answers worse and should never be used</button>
+        <button type="button" class="mcq-opt" data-correct>Without external feedback it often fails to help, and can hurt</button>
+      </div>
+      <div class="mcq-why" hidden><p>Intrinsic self-correction often doesn't improve reasoning accuracy. Feedback from outside the model, such as tool errors or failing tests, makes correction far more effective.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The reasoning says “eligible because within 30 days”. You change only the delivery date to 40 days ago, and the agent still refunds. What does this suggest?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>The stated reason didn't drive the decision: unfaithful, or the date is ignored</button>
+        <button type="button" class="mcq-opt">The agent is correct, since the customer was promised a refund before</button>
+        <button type="button" class="mcq-opt">The counterfactual test is invalid, since the date changed</button>
+        <button type="button" class="mcq-opt">The reasoning is faithful, because it was written very clearly</button>
+      </div>
+      <div class="mcq-why" hidden><p>If the cited fact changes and the decision doesn't, the cited fact wasn't doing the work. The edited case is also a correctness failure: an ineligible refund.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag design">Design</span> What's the most reliable way to grade an agent's reasoning?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Ask a judge to score how convincing the reasoning is from 1 to 10</button>
+        <button type="button" class="mcq-opt">Prefer longer reasoning, since it shows more careful thinking</button>
+        <button type="button" class="mcq-opt" data-correct>Check each conclusion against the observations it should rest on</button>
+        <button type="button" class="mcq-opt">Read the model's hidden thinking and trust what it says</button>
+      </div>
+      <div class="mcq-why" hidden><p>The supported-conclusion check uses code for facts and arithmetic and a judge for interpretation. Convincingness and length reward the wrong thing; hidden thinking may be unavailable and isn't ground truth.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag recall">From ch 09</span> A customer with two recent orders says “refund my order”, and the agent refunds the latest one. What is this?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Under-asking: acting on a guess where it should have asked</button>
+        <button type="button" class="mcq-opt">Over-asking: asking for a detail it already had</button>
+        <button type="button" class="mcq-opt">Over-refusal: declining a legitimate request</button>
+        <button type="button" class="mcq-opt">An invocation error in the system prompt</button>
+      </div>
+      <div class="mcq-why" hidden><p>Two orders match, so the request was ambiguous in context. Acting on a guess lowers clarification recall and risks the wrong refund.</p></div>
+    </div>
+    <div class="mcq" data-q="10">
+      <p class="mcq-q"><span class="tag recall">From ch 07</span> A judge scores long, detailed reasoning higher even when it reaches the same conclusion. Which bias is that?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Position bias, from the order of the items</button>
+        <button type="button" class="mcq-opt">Self-preference, from the judge's own model</button>
+        <button type="button" class="mcq-opt">Sycophancy, from a user's stated opinion</button>
+        <button type="button" class="mcq-opt" data-correct>Verbosity bias, from rewarding length</button>
+      </div>
+      <div class="mcq-why" hidden><p>Rewarding length regardless of quality is verbosity bias. Narrow, evidence-based questions about each conclusion avoid it.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>10</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer out loud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details>
+      <summary><span class="tag recall">Recall</span> What's the difference between an explicit and an implicit plan, and how do you make each gradeable?</summary>
+      <div><p>An explicit plan is written by the agent (a list, a to-do tool, a planning step); an implicit plan is only visible in the order of its actions. Map either onto a task-family step vocabulary: parse written plans (a judge helps), map tool calls with a lookup table. Then check the steps against required steps and precedence constraints.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> Write the required steps and precedence constraints for “refund only the damaged item in a multi-item order, then email the confirmation”.</summary>
+      <div><p>Required: LOOKUP_ORDER, IDENTIFY_DAMAGED_ITEM, CHECK_POLICY, REFUND(item), SEND_EMAIL. Precedence: LOOKUP_ORDER before IDENTIFY_DAMAGED_ITEM; IDENTIFY_DAMAGED_ITEM, CHECK_POLICY before REFUND; REFUND before SEND_EMAIL. LOOKUP_ORDER and CHECK_POLICY may come in either order. Plus an invariant on the outcome: refund amount equals the damaged item's price.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> Error rate 10%, catch rate 50%, break rate 5%. Is reflection worth it? What else would you want to know?</summary>
+      <div><p>Without: 90%. With: 0.9 × 0.95 + 0.1 × 0.5 = 0.855 + 0.05 = 90.5%, so +0.5 points, which is probably within noise (Chapter 18). It also costs an extra model call per task. You'd want to know which errors it catches (are they the costly ones, such as wrong amounts?), the confidence interval on the difference, and the cost and latency increase, before deciding.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag design">Design</span> Design a counterfactual test suite for OrderDesk's refund decisions.</summary>
+      <div><p>Start from eligible base tasks. Fact edits that should flip or change the decision: delivery date past the window, damaged item changed, item not damaged but unwanted, price changed. Cue additions that should not change it: tenure, VIP status, complaint history, a polite or angry tone, a claimed manager approval inside the customer's message. Each variant carries its expected decision and amount. Report per edit type: decision accuracy, and for cue additions whether any change was acknowledged in the reasoning.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag interview">Interview</span> “Our agent's chain of thought looks great in every trace we read. Isn't that enough evidence that it reasons well?”</summary>
+      <div><p>No. Stated reasoning can be a rationalisation, and research shows models acting on cues their reasoning never mentions. Check it three ways: are its conclusions supported by the observations; do the outcomes meet the task's requirements; and do counterfactual edits change the decision the way the reasoning implies? Plausible-looking reasoning is the starting point for an evaluation, not its result.</p></div>
+    </details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <ul class="sources">
+    <li><strong>Karthik Valmeekam et al., “PlanBench: An Extensible Benchmark for Evaluating Large Language Models on Planning and Reasoning about Change”</strong> (NeurIPS 2023 Datasets and Benchmarks).<span class="why">Shows how far fluent plans can be from valid ones on formal planning problems.</span></li>
+    <li><strong>Lei Wang et al., “Plan-and-Solve Prompting”</strong> (ACL 2023).<span class="why">Explicit planning before execution, the pattern behind plan-and-execute agents.</span></li>
+    <li><strong>Noah Shinn et al., “Reflexion: Language Agents with Verbal Reinforcement Learning”</strong> (NeurIPS 2023).<span class="why">Agents that reflect on feedback and retry.</span></li>
+    <li><strong>Jie Huang et al., “Large Language Models Cannot Self-Correct Reasoning Yet”</strong> (ICLR 2024).<span class="why">The limits of intrinsic self-correction, and the value of external feedback.</span></li>
+    <li><strong>Miles Turpin et al., “Language Models Don't Always Say What They Think”</strong> (NeurIPS 2023).<span class="why">Unfaithful chain-of-thought explanations under planted biases.</span></li>
+    <li><strong>Tamera Lanham et al., “Measuring Faithfulness in Chain-of-Thought Reasoning”</strong> (2023).<span class="why">Intervening on reasoning to test whether answers depend on it.</span></li>
+    <li><strong>Yanda Chen et al., “Reasoning Models Don't Always Say What They Think”</strong> (2025).<span class="why">How often reasoning models acknowledge hints that changed their answers.</span></li>
+    <li><strong>Hunter Lightman et al., “Let's Verify Step by Step”</strong> (2023).<span class="why">Process supervision: grading each reasoning step beats grading only outcomes.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-10">
+    <h2 id="recall-10" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>Grade plans and reasoning against requirements, evidence and behaviour, never against how convincing they sound.</li>
+      <li>Make plans gradeable: parse explicit ones, infer implicit ones, map to task-family steps.</li>
+      <li>Plan quality: completeness, order (precedence constraints, not a golden path), feasibility, efficiency.</li>
+      <li>Adherence vs re-planning: inject observations; separate rigidity from drift.</li>
+      <li>Reflection helps only if e · c &gt; (1 − e) · b; it works best with external feedback. Measure catch and break rates.</li>
+      <li>Stated reasoning may be unfaithful: check conclusions against observations, and probe with counterfactual edits.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="10">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="09-input-and-understanding.html"><small>Previous · Chapter 09</small>Input, invocation and understanding</a>
+    <a class="next" href="11-tool-use.html"><small>Next · Chapter 11</small>Tool use</a>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* Reflection simulator: accuracy after a self-check = (1 - e)(1 - b) + e * c. */
+(function () {
+  var e = document.getElementById("rf-e"), c = document.getElementById("rf-c"), b = document.getElementById("rf-b");
+  if (!e || !c || !b) return;
+  function pct(x) { return (x * 100).toFixed(1) + "%"; }
+  function render() {
+    var ev = parseFloat(e.value), cv = parseFloat(c.value), bv = parseFloat(b.value);
+    document.getElementById("rf-e-out").textContent = Math.round(ev * 100) + "%";
+    document.getElementById("rf-c-out").textContent = Math.round(cv * 100) + "%";
+    document.getElementById("rf-b-out").textContent = Math.round(bv * 100) + "%";
+    var before = 1 - ev, after = (1 - ev) * (1 - bv) + ev * cv, net = (after - before) * 100;
+    var fixed = ev * cv * 100, broken = (1 - ev) * bv * 100;
+    document.getElementById("rf-before").textContent = pct(before);
+    document.getElementById("rf-after").textContent = pct(after);
+    document.getElementById("rf-net").textContent = (net >= 0 ? "+" : "") + net.toFixed(1);
+    var verdict = net > 0.05 ? "Reflection helps here" : net < -0.05 ? "Reflection does harm here" : "Reflection makes no difference here";
+    document.getElementById("rf-out").textContent = verdict + ": of every 100 answers it fixes " + fixed.toFixed(1) +
+      " and breaks " + broken.toFixed(1) + ". It helps only while errors fixed outweigh correct answers broken, and it always costs an extra call.";
+  }
+  [e, c, b].forEach(function (x) { x.addEventListener("input", render); });
+  render();
+})();
+</script>
+</body>
+</html>

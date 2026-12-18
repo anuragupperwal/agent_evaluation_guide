@@ -82,6 +82,7 @@ f.onload = function () {
         r.value = start; r.dispatchEvent(new w.Event("input"));
       });
       wg.querySelectorAll("button").forEach(function (b) {
+        if (b.getAttribute("aria-pressed") === "true") return;   // already selected: no change expected
         var before = wg.textContent;
         b.click();
         var after = wg.textContent;

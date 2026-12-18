@@ -89,3 +89,94 @@ A dated record of what was discussed and decided, so any later session can pick 
 **Milestone.** Part 1 (Foundations, L1) is complete: Chapters 01–05.
 
 **Next:** Part 2 begins with Chapter 06, "Code-based graders". Prompt: "build the next chapter".
+
+## 2026-12-01: Session 6, Chapter 06 (Part 2 begins)
+
+**Request.** "Build the next chapter."
+
+**Built.** Chapter 06, "Code-based graders" (L2, 55 min). It covers:
+- **The grader interface:** pass, fail or **error** (a grader that can't decide is reported separately, never counted against the agent), with score, reasons, evidence, version, declared stage and the artefacts it reads.
+- **A ladder of code checks,** from string/regex up to state diffs ("did the intended change happen, and nothing else?") and execution-based grading (SWE-bench's FAIL_TO_PASS and PASS_TO_PASS tests).
+- **Graders make mistakes:** a grader as a classifier with false passes and false failures, with a live regex-grader widget showing that no general pattern handles negation or spelled-out numbers.
+- **Writing good assertions:** nine rules for good assertions, and gates with partial credit.
+- **Testing graders like code:** fixtures and mutation testing, demonstrated with a stepper where a naive "contains 'refund issued'" grader catches 0 of 4 mutants while a robust state-plus-trace grader catches all 4.
+
+**Next:** Chapter 07, "LLM-as-a-judge". Prompt: "build the next chapter".
+
+## 2026-12-01: Session 7, Chapter 07
+
+**Request.** "Build the next chapter". The session was interrupted after the checks and resumed with "now try and continue".
+
+**Built.** Chapter 07, "LLM-as-a-judge" (L2, 60 min). It covers:
+- **What a judge is:** an instrument (model + rubric + output format) that has to be calibrated before it can be trusted.
+- **Three ways to judge:** pointwise, pairwise and reference-guided.
+- **A complete OrderDesk judge prompt** that catches the unsupported "3–5 business days" because it is given the evidence and a strict definition of "supported".
+- **Writing rubrics:** binary criteria with definitions, anchors, examples and exclusions; reasoning before the verdict; G-Eval.
+- **Seven judge biases,** with mitigations, and a swap-test simulator showing that a fixed order can make the better reply lose.
+- **Calibrating against human labels:** a development/held-out split, a rubric-iteration stepper, and the false-pass rate as the key gate metric.
+- **Operating judges:** drift and version pinning, cost, what evidence to give a judge of an agent, and a preview of agent-as-a-judge.
+
+**Next:** Chapter 08, "Human evaluation and agreement" (Cohen's kappa from scratch), the last chapter of Part 2. Prompt: "build the next chapter".
+
+## 2026-12-04: Session 8, Chapter 08 (Part 2 complete)
+
+**Request.** "Build the next chapter". The session was interrupted twice during screenshot checks (headless Chrome stalled) and resumed with "continue".
+
+**Built.** Chapter 08, "Human evaluation and agreement" (L2, 50 min). It covers:
+- **When people are really needed.**
+- **Designing the labelling task:** guidelines, an interface figure, binary vs Likert vs side-by-side, pilots and gold questions.
+- **Why not to show raters the judge's verdict** (automation bias).
+- **Chance agreement and Cohen's kappa by hand:** 85% raw agreement turns out to be κ 0.32, with a calculator widget. Also weighted kappa, Fleiss' kappa, Krippendorff's alpha and the kappa paradox.
+- **The human–human agreement ceiling** for judges.
+- **Disagreement triage** (guideline gap, genuine ambiguity, rater error) and adjudication.
+- **Sampling strategies:** targeted samples find errors but must never be used to estimate rates.
+- **Cost, who should label** (domain experts for policy), a full labelling round as a stepper, and a preview of error analysis.
+
+**Milestone.** Parts 1 and 2 are complete: Chapters 01–08.
+
+**Next:** Part 3 begins with Chapter 09, "Input, invocation and understanding" (stages 01–02). Prompt: "build the next chapter".
+
+## 2026-12-07: Session 9, Chapter 09 (Part 3 begins)
+
+**Request.** "Build the next chapter."
+
+**Built.** Chapter 09, "Input, invocation and understanding" (L3, 50 min), covering lifecycle stages 01–02. It covers:
+- **Checking the first request:** prompt and tool versions, unfilled template placeholders, only this customer's data, token budget.
+- **Understanding as four decisions,** each with its own metrics: route (per-route precision/recall, a confusion matrix showing 9 exchanges wrongly sent to refunds, cost-weighted cells, out-of-scope requests), entities (four error types, with hallucinated values reported separately), ask or act (clarification precision/recall, an interactive exercise showing that ambiguity depends on context), help or refuse (separate over-refusal and under-refusal sets).
+- **System-prompt rules made verifiable** by code.
+- **Paraphrase robustness** via invariance tests, as a stepper.
+- **How to design test cases** for intake.
+
+**Noted.** Headless Chrome stalled on some screenshots again; affected figures were checked by the overlap linter instead.
+
+**Next:** Chapter 10, "Planning and reasoning" (stages 03 and 09). Prompt: "build the next chapter".
+
+## 2026-12-14: Session 10, Chapter 10
+
+**Request.** "Build the next chapter" (sent twice; one chapter was built, as planned).
+
+**Built.** Chapter 10, "Planning and reasoning" (L3, 50 min), covering lifecycle stages 03 and 09. The organising rule: grade plans and reasoning against requirements, evidence and behaviour, never against how convincing they sound. It covers:
+- **Making plans gradeable,** and plan quality checked by code: completeness, precedence constraints instead of a golden sequence, feasibility, efficiency.
+- **Adherence vs re-planning:** rigidity vs drift, tested by injecting surprising observations.
+- **Reflection:** catch and break rates, and a simulator showing when self-checking hurts; external feedback beats intrinsic self-correction.
+- **Faithfulness of stated reasoning,** tested with counterfactual probes. A stepper finds complaint history silently inflating refunds.
+- **Supported-conclusion grading,** process supervision, and reasoning models with hidden thinking.
+
+**Next:** Chapter 11, "Tool use" (stages 04–07). Prompt: "build the next chapter".
+
+## 2026-12-14: Session 11, Chapter 11
+
+**Request.** "Build the next chapter". The session was interrupted during the screenshot checks and resumed with "continue and complete".
+
+**Built.** Chapter 11, "Tool use" (L3, 50 min), covering stages 04–07. It covers:
+- **The four parts of a tool step:** choice, arguments, execution and observation. Execution counts as environment health, not against the agent.
+- **Tool-choice failures,** with no-tool-fits and distractor tests.
+- **Argument matching:** exact, normalised, structural (BFCL-style) and outcome-based, with a widget showing structural matching grading six calls as a person would.
+- **Argument provenance:** grounded, wrong field, or no source.
+- **Dependencies and parallel batches.**
+- **Retries:** idempotency keys and duplicate refunds.
+- **Seeded fault injection,** with a stepper scoring OrderDesk's handling of six faults.
+- **Tool descriptions and error messages** as variables to evaluate.
+- **A metrics table for the Act phase.**
+
+**Next:** Chapter 12, "Retrieval, context and memory" (stage 08). Prompt: "build the next chapter".

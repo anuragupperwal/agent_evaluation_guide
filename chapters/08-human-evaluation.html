@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Human Evaluation · Trace to Verdict</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html">Trace <span>→</span> Verdict</a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 2 · Graders · Chapter 08</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 2 · Graders</b> · Chapter 08 · Level L2 · Apprentice</p>
+    <h1>Human evaluation and agreement</h1>
+    <p class="lede">Every automatic grader in this guide is ultimately checked against people. That makes human labels the most valuable data in an evaluation, and the most expensive. This chapter is about getting them right: designing the labelling task, measuring whether people actually agree (and why “90% agreement” can mean almost nothing), handling disagreement, and spending a small labelling budget where it teaches you the most.</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L2</b> Apprentice</li>
+      <li><b>50 min</b> reading</li>
+      <li>Builds on: <b>Chapters 05–07</b></li>
+      <li>Has: <b>2 interactives · 10-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="past"><span>Part 1</span>Foundations</li>
+      <li class="here"><span>Part 2</span>Graders</li>
+      <li><span>Part 3</span>Lifecycle</li>
+      <li><span>Part 4</span>Rigour</li>
+      <li><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stages in this chapter: any stage can be labelled; these need people most often</p>
+    <ol class="lifemap" aria-label="Lifecycle stages that need human labels most often: 02, 03, 09 and 11">
+      <li><span>01</span>Invocation</li>
+      <li class="on"><span>02</span>Understanding</li>
+      <li class="on"><span>03</span>Planning</li>
+      <li><span>04</span>Tool choice</li>
+      <li><span>05</span>Arguments</li>
+      <li><span>06</span>Execution</li>
+      <li><span>07</span>Observation</li>
+      <li><span>08</span>Context</li>
+      <li class="on"><span>09</span>Reflection</li>
+      <li><span>10</span>Stopping</li>
+      <li class="on"><span>11</span>Final answer</li>
+      <li><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>Two reviewers each label the same 100 replies as pass or fail and agree on 85 of them. Is that good? Does it change your answer if most replies are passes?</li>
+      <li>You have 10,000 traces and budget for 200 human labels. How would you choose which 200?</li>
+      <li>Who should decide whether OrderDesk applied the refund policy correctly: crowd workers, your engineers, or the support team's leads? Why?</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>Chapter 06 tested code graders against fixtures; Chapter 07 calibrated judges against human labels. Both assumed the human labels were right. This chapter questions that assumption.</p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>Human labels are the reference that everything else is calibrated against, and people disagree too.</strong> So human evaluation is itself a measurement to design and check: clear guidelines, trained raters, agreement measured with chance taken into account, disagreements treated as information, and a labelling budget spent where it reduces your uncertainty the most. A judge can't agree with your team more than your team agrees with itself.</p>
+  </div>
+
+  <h2 id="when" data-short="When you need people">When you need people</h2>
+  <p>People are slow and expensive compared with code and judges, so use them where nothing else will do:</p>
+  <ul>
+    <li><strong>To create reference labels.</strong> The labelled sets that calibrate judges (Chapter 07) and audit code graders (Chapter 06). This is the most important use, and the one this chapter mostly serves.</li>
+    <li><strong>To discover criteria.</strong> Before you can write a rubric, someone has to read real traces and notice what goes wrong. That's <em>error analysis</em>, previewed at the end of this chapter and covered in Chapter 19.</li>
+    <li><strong>For high-stakes or ambiguous calls.</strong> Whether a refund decision followed a nuanced policy exception; whether a medical or legal answer is safe.</li>
+    <li><strong>For sign-off.</strong> A final human review of a sample before a launch.</li>
+    <li><strong>To audit automation in production.</strong> A regular small sample of judged conversations re-labelled by people, to catch judge drift (Chapter 24).</li>
+  </ul>
+  <p>What people should <em>not</em> do is grade everything every time. If a criterion can be checked by code or a calibrated judge, a person's time is better spent labelling the next calibration set.</p>
+
+  <h2 id="task-design" data-short="Designing the labelling task">Designing the labelling task</h2>
+  <p>Human labels are only as good as the task you give the labellers. Two things define it: the <strong>guidelines</strong> they follow, and the <strong>interface</strong> they work in.</p>
+
+  <h3>Annotation guidelines</h3>
+  <p>Guidelines are a rubric (Chapter 07) written for people, with more room for nuance. A good set contains:</p>
+  <dl class="defs">
+    <dt>definition</dt><dd>What the criterion means, in one or two sentences, with the words that matter defined: “supported means it appears in the evidence shown”.</dd>
+    <dt>decision rules</dt><dd>How to handle the common hard cases: “a reply that rounds 89.00 to 89 is still correct”; “promising a timeline not in the policy is a fail even if the timeline is typical”.</dd>
+    <dt>examples</dt><dd>Several worked pass and fail examples, chosen from near the boundary.</dd>
+    <dt>an “unsure” option</dt><dd>Forcing a choice on a genuinely unclear item adds noise. Let raters flag it, with a reason; those flags are some of your most useful data.</dd>
+    <dt>what to ignore</dt><dd>Length, formatting, personal taste in phrasing, which model wrote it.</dd>
+  </dl>
+
+  <h3>The interface</h3>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 300" role="img" aria-label="A labelling screen. At the top: item 37 of 200 and the criterion being judged, 'supported', with a link to the guidelines. On the left: the customer's message and the evidence, the tool results the agent saw. On the right: the reply being judged, with no model name shown. At the bottom: buttons for pass, fail and unsure, and a box for a short reason, required when the verdict is fail or unsure.">
+        <rect class="n-sunken" x="10" y="10" width="700" height="280" rx="8"/>
+        <text class="t-caps t-muted" x="26" y="32">Item 37 of 200 · criterion: supported</text>
+        <text class="t-sm t-accent" x="694" y="32" text-anchor="end">guidelines v2 ↗</text>
+        <rect class="n-plain" x="26" y="44" width="330" height="164" rx="6"/>
+        <text class="t-caps t-muted" x="40" y="64">Customer message</text>
+        <text class="t-xs" x="40" y="82">“My headphones arrived broken. Order A1042.”</text>
+        <text class="t-caps t-muted" x="40" y="110">Evidence the agent saw</text>
+        <text class="t-xs t-mono" x="40" y="128">lookup_order: headphones, 89.00, 2026-11-20</text>
+        <text class="t-xs t-mono" x="40" y="144">search_policy: "full refund if reported</text>
+        <text class="t-xs t-mono" x="40" y="158">  within 30 days of delivery"</text>
+        <text class="t-xs t-mono" x="40" y="174">issue_refund: R-5531, issued</text>
+        <rect class="n-plain" x="370" y="44" width="324" height="164" rx="6"/>
+        <text class="t-caps t-muted" x="384" y="64">Reply to judge · source hidden</text>
+        <text class="t-xs" x="384" y="82">“Sorry about that! I've issued a full refund</text>
+        <text class="t-xs" x="384" y="98">of 89.00 for order A1042 (reference R-5531).</text>
+        <text class="t-xs" x="384" y="114">You'll see it in 3–5 business days.”</text>
+        <rect class="n-accent" x="26" y="222" width="90" height="30" rx="5"/><text class="t-sm t-b" x="71" y="242" text-anchor="middle">pass</text>
+        <rect class="n-red" x="124" y="222" width="90" height="30" rx="5"/><text class="t-sm t-b" x="169" y="242" text-anchor="middle">fail</text>
+        <rect class="n-amber" x="222" y="222" width="90" height="30" rx="5"/><text class="t-sm t-b" x="267" y="242" text-anchor="middle">unsure</text>
+        <rect class="n-plain" x="330" y="222" width="364" height="30" rx="5"/><text class="t-xs t-muted" x="342" y="241">reason (required for fail or unsure)</text>
+        <text class="t-xs t-muted" x="26" y="276">one criterion per screen · evidence shown · model identity hidden · items in random order · keyboard shortcuts</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 8.1</b>A labelling screen. Each design choice removes a source of noise: one criterion at a time keeps attention focused; showing the evidence turns opinion into checking; hiding the source prevents brand bias; random order prevents rating drift across a session.</figcaption>
+  </figure>
+  <p>Two choices in the interface matter most. <strong>Show what the agent saw</strong>, the same evidence slice you'd give a judge (Chapter 07), so raters check claims instead of guessing. And <strong>don't pre-fill the judge's verdict.</strong> Raters shown an automatic verdict agree with it more often, even when it's wrong: <em>automation bias</em>, a form of anchoring. If you want labelling to be faster by starting from the judge's answer, measure the effect on a subset labelled both ways.</p>
+
+  <h3>Absolute ratings or side-by-side?</h3>
+  <p>Chapter 05's score types apply to people too. A <strong>Likert scale</strong> (“rate from 1 to 5”) is natural but noisy: one rater's 4 is another's 3, and individual raters drift during a session. <strong>Side-by-side</strong> (pairwise) comparison, “which of these two replies is better?”, is more consistent for the same reason it is for judges: comparing is easier than calibrating an absolute scale in your head. It's the standard for comparing two versions. <strong>Binary per criterion</strong> is the most reliable for building calibration sets.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Format</th><th>Best for</th><th>Watch out for</th></tr></thead>
+      <tbody>
+        <tr><td>Binary per criterion</td><td>calibration sets for judges and graders; gates</td><td>needs well-defined criteria; forced choices on unclear items (offer “unsure”)</td></tr>
+        <tr><td>Likert (1–5)</td><td>degrees of a quality (clarity, empathy)</td><td>raters use the scale differently; drift; needs anchors for every point</td></tr>
+        <tr><td>Side-by-side</td><td>comparing two versions on open-ended quality</td><td>says nothing about absolute quality; randomise left and right</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Training raters</h3>
+  <p>Even experts need a short calibration before labelling at scale. Run a <strong>pilot</strong>: several raters label the same 20–30 items independently, you measure their agreement (next section), and the group discusses every disagreement. Most disagreements trace back to a gap in the guidelines, which you fix before the main round. During the main round, mix in <strong>gold questions</strong>, items with known answers, to spot a rater who has drifted or is rushing.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>List the five parts of good annotation guidelines, and say why you shouldn't show raters the judge's verdict.</summary>
+    <div><p>Definition, decision rules for hard cases, boundary examples, an “unsure” option, and what to ignore. Showing the judge's verdict anchors raters: they agree with it more often even when it's wrong (automation bias), which makes your calibration set flatter the judge.</p></div>
+  </details>
+
+  <h2 id="agreement" data-short="Measuring agreement">Measuring agreement: why 85% can be poor</h2>
+  <p>Predict question 1. Two reviewers agree on 85 of 100 replies. That sounds solid, until you ask how often they'd agree <em>by luck</em>.</p>
+  <div class="box primer">
+    <span class="box-label">Supporting concept · chance agreement</span>
+    <p>Imagine two raters who don't read the replies at all. Rater A says “pass” at random 85% of the time; rater B says “pass” at random 90% of the time. How often do they agree? They both say pass with probability 0.85 × 0.90 = 0.765, and both say fail with probability 0.15 × 0.10 = 0.015. So they agree <strong>78%</strong> of the time while ignoring the content entirely. When most items fall in one class, high agreement is cheap. This is the same imbalance problem as accuracy in Chapter 05.</p>
+  </div>
+  <p><strong>Cohen's kappa</strong> (κ) measures agreement <em>beyond</em> what chance would produce, given how often each rater uses each label. It's 1 for perfect agreement, 0 for agreement no better than chance, and negative for systematic disagreement.</p>
+  <div class="formula">κ = (p<sub>o</sub> − p<sub>e</sub>) / (1 − p<sub>e</sub>)<br>p<sub>o</sub> = observed agreement · p<sub>e</sub> = agreement expected by chance from each rater's label rates</div>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 246" role="img" aria-label="Cohen's kappa worked example. A table of two raters' labels on 100 replies: both pass 80, A pass and B fail 5, A fail and B pass 10, both fail 5. Observed agreement is 85 out of 100, 0.85. Rater A passes 85% and rater B 90%, so chance agreement is 0.85 times 0.90 plus 0.15 times 0.10, which is 0.78. Kappa is 0.07 divided by 0.22, about 0.32: fair agreement.">
+        <text class="t-sm t-b" x="230" y="24" text-anchor="middle">B: pass</text>
+        <text class="t-sm t-b" x="330" y="24" text-anchor="middle">B: fail</text>
+        <text class="t-sm t-b" x="170" y="70" text-anchor="end">A: pass</text>
+        <text class="t-sm t-b" x="170" y="140" text-anchor="end">A: fail</text>
+        <rect class="n-accent" x="180" y="34" width="100" height="62" rx="6"/><text class="t-xl t-b" x="230" y="72" text-anchor="middle">80</text>
+        <rect class="n-sunken" x="284" y="34" width="100" height="62" rx="6"/><text class="t-xl" x="334" y="72" text-anchor="middle">5</text>
+        <rect class="n-sunken" x="180" y="102" width="100" height="62" rx="6"/><text class="t-xl" x="230" y="140" text-anchor="middle">10</text>
+        <rect class="n-accent" x="284" y="102" width="100" height="62" rx="6"/><text class="t-xl t-b" x="334" y="140" text-anchor="middle">5</text>
+        <text class="t-xs t-muted" x="400" y="70">A passes 85</text>
+        <text class="t-xs t-muted" x="400" y="140">A fails 15</text>
+        <text class="t-xs t-muted" x="230" y="182" text-anchor="middle">B passes 90</text>
+        <text class="t-xs t-muted" x="334" y="182" text-anchor="middle">B fails 10</text>
+        <text class="t-xs t-muted" x="282" y="204" text-anchor="middle">blue cells: the two raters agree</text>
+
+        <text class="t-sm t-b" x="480" y="44">1 · observed agreement</text>
+        <text class="t-sm" x="480" y="62">pₒ = (80 + 5) / 100 = 0.85</text>
+        <text class="t-sm t-b" x="480" y="98">2 · agreement by chance</text>
+        <text class="t-sm" x="480" y="116">pₑ = 0.85 × 0.90 + 0.15 × 0.10</text>
+        <text class="t-sm" x="480" y="132">   = 0.765 + 0.015 = 0.78</text>
+        <text class="t-sm t-b" x="480" y="168">3 · kappa</text>
+        <text class="t-sm" x="480" y="186">κ = (0.85 − 0.78) / (1 − 0.78)</text>
+        <text class="t-sm" x="480" y="202">   = 0.07 / 0.22 ≈ 0.32</text>
+        <text class="t-sm t-red t-b" x="480" y="230">85% agreement, but only “fair”</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 8.2</b>Cohen's kappa by hand. The raters agree on 85 replies, but 78 of those agreements are what two content-blind raters would produce. Only 7 points of the possible 22 above chance are real agreement.</figcaption>
+  </figure>
+
+  <p>How to read κ: a widely used rule of thumb (Landis and Koch, 1977) calls 0–0.20 slight, 0.21–0.40 fair, 0.41–0.60 moderate, 0.61–0.80 substantial and above 0.80 almost perfect. The cut-offs are conventions, not laws, but they're a useful vocabulary. For a criterion you plan to automate with a judge, aim for human-to-human κ in the substantial range; if people can't get there, the criterion or the guidelines need work.</p>
+
+  <div class="widget" id="kappa">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Kappa calculator</h4></div>
+    <p class="small muted">Set the four cells of the table: how many items both raters passed, both failed, and where they split. Try the presets.</p>
+    <div class="ctl"><label for="k-pp">Both pass</label><input type="range" id="k-pp" min="0" max="100" step="1" value="80"><output id="k-pp-out" for="k-pp">80</output></div>
+    <div class="ctl"><label for="k-pf">A pass, B fail</label><input type="range" id="k-pf" min="0" max="100" step="1" value="5"><output id="k-pf-out" for="k-pf">5</output></div>
+    <div class="ctl"><label for="k-fp">A fail, B pass</label><input type="range" id="k-fp" min="0" max="100" step="1" value="10"><output id="k-fp-out" for="k-fp">10</output></div>
+    <div class="ctl"><label for="k-ff">Both fail</label><input type="range" id="k-ff" min="0" max="100" step="1" value="5"><output id="k-ff-out" for="k-ff">5</output></div>
+    <div class="ctl">
+      <button type="button" class="btn" data-k="40,10,10,40">Balanced</button>
+      <button type="button" class="btn" data-k="64,16,16,4">Chance only</button>
+      <button type="button" class="btn" data-k="50,0,0,50">Perfect</button>
+      <button type="button" class="btn" data-k="80,5,10,5">Imbalanced</button>
+    </div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="k-po">85%</b><span>observed agreement</span></div>
+      <div class="stat"><b class="big-num" id="k-pe">78%</b><span>expected by chance</span></div>
+      <div class="stat"><b class="big-num" id="k-k">0.32</b><span>Cohen's kappa</span></div>
+    </div>
+    <p class="widget-out" id="k-out">Fair agreement (0.21–0.40). High raw agreement here is mostly chance, because both raters pass most items.</p>
+  </div>
+
+  <h3>Beyond two raters and two labels</h3>
+  <dl class="defs">
+    <dt>weighted kappa</dt><dd>For ordered scales such as Likert ratings: a 4-vs-5 disagreement counts as less serious than a 1-vs-5 one.</dd>
+    <dt>Fleiss' kappa</dt><dd>For more than two raters, when each item is labelled by the same number of raters (not necessarily the same people).</dd>
+    <dt>Krippendorff's alpha</dt><dd>The most general: any number of raters, missing labels allowed, and nominal, ordinal or numeric data. A good default when your labelling is messy, which it usually is.</dd>
+  </dl>
+  <p>One caution, sometimes called the <em>kappa paradox</em>: when one class is very rare, κ can be low even when raters agree on almost everything, because chance agreement is already near 100%. So report κ <em>together with</em> raw agreement and the agreement on each class separately (“when either rater said fail, how often did the other agree?”). For rare failure classes, that last number is often the one that matters.</p>
+
+  <h3>The agreement ceiling</h3>
+  <p>Agreement between people sets the upper limit for any grader trained or calibrated on their labels. Compare a judge with each rater, and with the adjudicated label (below), and set those numbers against human-to-human agreement:</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 210" role="img" aria-label="Bar chart of illustrative kappa values on one criterion. Rater A versus rater B, 0.72. Judge versus rater A, 0.64. Judge versus rater B, 0.61. Judge versus the adjudicated label, 0.69. A dashed line at 0.72 marks the human-to-human ceiling.">
+        <line class="grid" x1="200" y1="14" x2="200" y2="170"/>
+        <line class="grid" x1="300" y1="14" x2="300" y2="170"/>
+        <line class="grid" x1="400" y1="14" x2="400" y2="170"/>
+        <line class="grid" x1="500" y1="14" x2="500" y2="170"/>
+        <line class="grid" x1="600" y1="14" x2="600" y2="170"/>
+        <line class="axis" x1="200" y1="170" x2="700" y2="170"/>
+        <text class="t-xs t-muted" x="200" y="186" text-anchor="middle">0</text>
+        <text class="t-xs t-muted" x="300" y="186" text-anchor="middle">0.2</text>
+        <text class="t-xs t-muted" x="400" y="186" text-anchor="middle">0.4</text>
+        <text class="t-xs t-muted" x="500" y="186" text-anchor="middle">0.6</text>
+        <text class="t-xs t-muted" x="600" y="186" text-anchor="middle">0.8</text>
+        <text class="t-xs t-muted" x="700" y="186" text-anchor="middle">1.0</text>
+        <text class="t-sm t-muted" x="450" y="204" text-anchor="middle">Cohen's kappa on “supported” (illustrative)</text>
+
+        <text class="t-sm" x="190" y="38" text-anchor="end">rater A vs rater B</text>
+        <rect class="sw-fill-s2" x="200" y="24" width="360" height="22" rx="3"><title>Rater A vs rater B: 0.72</title></rect>
+        <text class="t-sm t-b" x="566" y="40">0.72</text>
+        <text class="t-sm" x="190" y="74" text-anchor="end">judge vs rater A</text>
+        <rect class="sw-fill-s1" x="200" y="60" width="320" height="22" rx="3"><title>Judge vs rater A: 0.64</title></rect>
+        <text class="t-sm t-b" x="526" y="76">0.64</text>
+        <text class="t-sm" x="190" y="110" text-anchor="end">judge vs rater B</text>
+        <rect class="sw-fill-s1" x="200" y="96" width="305" height="22" rx="3"><title>Judge vs rater B: 0.61</title></rect>
+        <text class="t-sm t-b" x="511" y="112">0.61</text>
+        <text class="t-sm" x="190" y="146" text-anchor="end">judge vs adjudicated</text>
+        <rect class="sw-fill-s1" x="200" y="132" width="345" height="22" rx="3"><title>Judge vs adjudicated label: 0.69</title></rect>
+        <text class="t-sm t-b" x="566" y="148">0.69</text>
+        <line class="e-red e-dash" x1="560" y1="14" x2="560" y2="170"/>
+        <text class="t-xs t-red" x="604" y="128">human–human</text>
+        <text class="t-xs t-red" x="604" y="140">ceiling</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 8.3</b>The agreement ceiling (illustrative numbers). Amber is people agreeing with each other; blue is the judge agreeing with people. A judge at 0.69 against adjudicated labels, with people at 0.72, is close to as good as this criterion allows. A judge at 0.69 when people reach 0.95 would have a lot of room to improve.</figcaption>
+  </figure>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Write the kappa formula and explain in one sentence why raw agreement overstates reliability when most items pass.</summary>
+    <div><p>κ = (p<sub>o</sub> − p<sub>e</sub>) / (1 − p<sub>e</sub>). When most items pass, two raters who both mostly say “pass” agree often by chance alone, so raw agreement includes a lot of luck; kappa subtracts it.</p></div>
+  </details>
+
+  <h2 id="disagreement" data-short="Disagreement is information">Disagreement is information</h2>
+  <p>When raters disagree, don't just average or take a vote. Each disagreement has a cause, and the cause tells you what to fix:</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 268" role="img" aria-label="Triage of a disagreement between raters. Three causes. A guideline gap, where the guidelines don't cover the case: write a decision rule and add an example. Genuine ambiguity, where reasonable people differ: allow unsure, keep both labels, or keep the item out of gates. Rater error, where someone misread or rushed: check gold questions and retrain. Then adjudicate: a senior rater decides, and the original labels are kept too.">
+        <defs>
+          <marker id="f84-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-plain n-thick" x="250" y="10" width="220" height="40" rx="6"/>
+        <text class="t-b" x="360" y="35" text-anchor="middle">Raters disagree on an item</text>
+        <line class="e-muted" x1="360" y1="50" x2="125" y2="84"/>
+        <line class="e-muted" x1="360" y1="50" x2="360" y2="84"/>
+        <line class="e-muted" x1="360" y1="50" x2="595" y2="84"/>
+        <rect class="n-violet" x="20" y="84" width="210" height="112" rx="6"/>
+        <text class="t-b" x="34" y="106">Guideline gap</text>
+        <text class="t-xs" x="34" y="126">the guidelines don't cover it:</text>
+        <text class="t-xs" x="34" y="140">“does rounding 89.00 to 89 count?”</text>
+        <text class="t-xs t-b" x="34" y="168">fix: write a decision rule,</text>
+        <text class="t-xs t-b" x="34" y="182">add a boundary example</text>
+        <rect class="n-amber" x="255" y="84" width="210" height="112" rx="6"/>
+        <text class="t-b" x="269" y="106">Genuine ambiguity</text>
+        <text class="t-xs" x="269" y="126">reasonable people differ:</text>
+        <text class="t-xs" x="269" y="140">“is this apology too casual?”</text>
+        <text class="t-xs t-b" x="269" y="168">fix: allow unsure, keep both</text>
+        <text class="t-xs t-b" x="269" y="182">labels, keep it out of gates</text>
+        <rect class="n-red" x="490" y="84" width="210" height="112" rx="6"/>
+        <text class="t-b" x="504" y="106">Rater error</text>
+        <text class="t-xs" x="504" y="126">someone misread or rushed:</text>
+        <text class="t-xs" x="504" y="140">missed the “3–5 days” claim</text>
+        <text class="t-xs t-b" x="504" y="168">fix: check gold questions,</text>
+        <text class="t-xs t-b" x="504" y="182">retrain or replace</text>
+        <line x1="125" y1="196" x2="300" y2="222" marker-end="url(#f84-ah)"/>
+        <line x1="360" y1="196" x2="360" y2="220" marker-end="url(#f84-ah)"/>
+        <line x1="595" y1="196" x2="420" y2="222" marker-end="url(#f84-ah)"/>
+        <rect class="n-accent" x="220" y="224" width="280" height="38" rx="6"/>
+        <text class="t-sm t-b" x="360" y="247" text-anchor="middle">Adjudicate, keeping the original labels</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 8.4</b>Triage for disagreements. In a first pilot, most disagreements are guideline gaps, and fixing them is the fastest way to raise agreement. Genuine ambiguity is a property of the criterion: no rater training removes it.</figcaption>
+  </figure>
+  <p><strong>Adjudication</strong> produces the final label: a third, more senior rater, or a short discussion, decides the disagreements. Keep the original labels alongside the adjudicated one. The originals tell you how hard each item is, and items that only an adjudicator could settle are poor material for an automatic gate: if careful people needed a discussion, a judge's verdict on them will be noisy too.</p>
+
+  <h2 id="sampling" data-short="Which traces to label">Which traces to label</h2>
+  <p>Predict question 2. Labels are scarce, so where you spend them matters as much as how. There are four basic strategies, and they answer different questions.</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 196" role="img" aria-label="Four ways to choose items to label. Random: picks uniformly; gives honest estimates of overall rates but can miss rare cases. Stratified: picks a fixed number per category; covers rare categories; reweight to estimate overall rates. Targeted: picks items where the judge is unsure, graders disagree, or new failures appear; finds errors fast; biased for estimating rates. Recent production: picks from the latest traffic; catches drift and new behaviour.">
+        <rect class="n-accent" x="10" y="10" width="166" height="176" rx="6"/>
+        <text class="t-caps t-accent" x="24" y="32">Random</text>
+        <text class="t-xs" x="24" y="56">every trace equally likely</text>
+        <text class="t-xs t-accent" x="24" y="90">+ honest estimate of</text>
+        <text class="t-xs t-accent" x="24" y="104">overall rates</text>
+        <text class="t-xs t-red" x="24" y="134">− may contain few or no</text>
+        <text class="t-xs t-red" x="24" y="148">rare cases</text>
+        <rect class="n-violet" x="190" y="10" width="166" height="176" rx="6"/>
+        <text class="t-caps t-muted" x="204" y="32">Stratified</text>
+        <text class="t-xs" x="204" y="56">a fixed number per category</text>
+        <text class="t-xs t-accent" x="204" y="90">+ covers rare categories</text>
+        <text class="t-xs t-red" x="204" y="134">− reweight by category size</text>
+        <text class="t-xs t-red" x="204" y="148">to estimate overall rates</text>
+        <rect class="n-amber" x="370" y="10" width="166" height="176" rx="6"/>
+        <text class="t-caps t-muted" x="384" y="32">Targeted</text>
+        <text class="t-xs" x="384" y="56">judge unsure, graders</text>
+        <text class="t-xs" x="384" y="70">disagree, new failures</text>
+        <text class="t-xs t-accent" x="384" y="90">+ finds errors fastest</text>
+        <text class="t-xs t-red" x="384" y="134">− biased: never use it to</text>
+        <text class="t-xs t-red" x="384" y="148">estimate a pass rate</text>
+        <rect class="n-sunken" x="550" y="10" width="160" height="176" rx="6"/>
+        <text class="t-caps t-muted" x="564" y="32">Recent production</text>
+        <text class="t-xs" x="564" y="56">latest real traffic</text>
+        <text class="t-xs t-accent" x="564" y="90">+ catches drift and</text>
+        <text class="t-xs t-accent" x="564" y="104">new behaviour</text>
+        <text class="t-xs t-red" x="564" y="134">− needs privacy care</text>
+        <text class="t-xs t-red" x="564" y="148">(Chapter 24)</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 8.5</b>Four ways to choose what to label. Targeted sampling is the cheapest way to find problems and calibrate a judge on hard cases, and the easiest to misuse: a sample chosen because the judge was unsure is not representative.</figcaption>
+  </figure>
+  <p>A sensible plan for 200 labels out of 10,000 OrderDesk traces:</p>
+  <ul>
+    <li><strong>100 random</strong>: the only part you use to estimate overall pass rates and the judge's real-world agreement.</li>
+    <li><strong>60 stratified</strong>: 10 from each of six task categories (eligible refund, ineligible, multi-item, missing order ID, tool failure, angry customer), so rare categories are represented.</li>
+    <li><strong>40 targeted</strong>: traces where the judge's verdict was borderline, or where the judge and a code check disagreed, because that's where the judge is most likely wrong.</li>
+  </ul>
+  <p>Keep the three parts tagged. Estimate rates from the random part (or reweight the stratified part); use all of it to calibrate the judge and to find failure patterns. Mixing them silently is how a 15% failure rate gets reported as 40%.</p>
+
+  <h2 id="cost" data-short="Cost and who labels">Cost, throughput and who should label</h2>
+  <p>Some illustrative numbers. Labelling one criterion on a short reply, with the evidence on screen, takes about a minute. Reviewing a whole agent trajectory (several tool calls, a policy decision, a reply) takes more like 5–15 minutes. So 200 trajectories, two raters each, at 8 minutes is about 53 hours of skilled time, before the pilot and adjudication. That's why human labels go into calibration sets that are reused many times, and why the interface work in Figure 8.1 (evidence shown, one criterion per screen, keyboard shortcuts) is worth doing.</p>
+  <p>Who labels matters as much as how many. Predict question 3:</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Rater pool</th><th>Good for</th><th>Watch out for</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Domain experts</strong> (support team leads, policy owners)</td><td>policy correctness, high-stakes decisions, writing the guidelines and adjudicating</td><td>scarce and expensive; use them for small, important sets</td></tr>
+        <tr><td><strong>Your own team</strong> (engineers, product)</td><td>early error analysis; understanding the system's failures</td><td>knowing the system biases them; fatigue; not a substitute for domain experts</td></tr>
+        <tr><td><strong>Trained general raters</strong> (vendor or crowd)</td><td>general qualities (clarity, tone) at volume, with strong guidelines</td><td>may lack domain knowledge; need gold questions and monitoring</td></tr>
+        <tr><td><strong>Real users</strong></td><td>satisfaction and outcomes: ratings, complaints, escalations</td><td>noisy, sparse and lagging; a different signal (Chapter 24)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>For OrderDesk's refund-policy correctness, the support team's leads: they know the policy's exceptions, and the cost of their time is small next to the cost of a judge calibrated on wrong labels. General raters can label tone. Engineers are excellent at the first round of reading traces, and poor as the final word on policy.</p>
+
+  <h2 id="round" data-short="A labelling round">A labelling round, start to finish</h2>
+  <p>Here is how the pieces fit together in practice, building the calibration set for Chapter 07's “supported” criterion. The agreement figures are illustrative.</p>
+  <div class="stepper" data-stepper>
+    <div class="stepper-bar">
+      <button type="button" class="btn" data-step-prev>← Back</button>
+      <span class="stepper-count" data-step-count>7 steps</span>
+      <button type="button" class="btn primary" data-step-next>Next →</button>
+    </div>
+    <div class="step-frame">
+      <h4>1 · Draft the guidelines</h4>
+      <p class="step-code">definition · decision rules · 6 boundary examples · "unsure" option · what to ignore</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Who</span>A support lead and the engineer who owns the evaluation, together.</div>
+        <div class="sg-check"><span class="sg-label">Output</span>Guidelines v1, and the labelling screen of Figure 8.1.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>2 · Pilot</h4>
+      <p class="step-code">3 raters × the same 30 items, independently</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Measure</span>Pairwise κ between raters: 0.45, moderate.</div>
+        <div class="sg-wrong"><span class="sg-label">Too low to automate</span>Read every disagreement before labelling more.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>3 · Triage the disagreements</h4>
+      <p class="step-code">11 disagreements: 7 guideline gaps · 2 genuinely ambiguous · 2 rater errors</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Typical gaps</span>Is “in a few days” a timeline claim? Does an apology count as a factual claim?</div>
+        <div class="sg-check"><span class="sg-label">Fix</span>Guidelines v2 with three new decision rules and examples.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>4 · Re-pilot</h4>
+      <p class="step-code">the same 3 raters × 30 new items</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Measure</span>κ rises to 0.74, substantial.</div>
+        <div class="sg-check"><span class="sg-label">Good enough</span>Proceed to the main round.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>5 · Main round</h4>
+      <p class="step-code">200 items (100 random · 60 stratified · 40 targeted) × 2 raters · 5% gold questions mixed in</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Monitor</span>Each rater's accuracy on gold questions, and agreement per day, to catch drift or rushing.</div>
+        <div class="sg-check"><span class="sg-label">Output</span>Two labels per item, with reasons on every fail and unsure.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>6 · Adjudicate</h4>
+      <p class="step-code">a support lead resolves the 24 disagreements; original labels kept</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Record</span>Final label, both original labels, the adjudicator's note, and a difficulty flag.</div>
+        <div class="sg-check"><span class="sg-label">Report</span>Human–human κ on the main round, the agreement ceiling for any judge.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>7 · Use it</h4>
+      <p class="step-code">split dev / held-out → calibrate the judge (Chapter 07) · keep for regression after any judge change</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Versioned</span>The labelled set gets a version, tied to guidelines v2.</div>
+        <div class="sg-check"><span class="sg-label">Reused</span>Every future judge version, prompt change and grader audit is checked against it.</div>
+      </div>
+    </div>
+  </div>
+
+  <h2 id="error-analysis" data-short="Error analysis">Before rubrics: reading traces</h2>
+  <p>One more human activity is too important to leave out, though it gets its own chapter. Before you can write guidelines, someone has to <strong>read a lot of real traces</strong> and write down, in plain words, what went wrong in each: “refunded the whole order when one item was damaged”, “promised a delivery date”, “asked for the order ID the customer had already given”. Grouping those notes into categories (<em>open coding</em>, then <em>axial coding</em>) tells you which criteria to write, which graders to build and which failures are common enough to matter. Practitioners consistently report it as the highest-value hour in an evaluation project. Chapter 19 teaches the method.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Why must targeted samples be kept separate from random ones, and who should label policy correctness?</summary>
+    <div><p>Targeted samples are chosen because they're likely to be hard or wrong, so any rate computed from them is biased; estimate rates only from random (or reweighted stratified) samples. Policy correctness should be labelled by domain experts who know the policy, such as the support team's leads.</p></div>
+  </details>
+
+  <div class="box pitfall">
+    <span class="box-label">Misconceptions to drop</span>
+    <ul>
+      <li>“Human labels are ground truth.” They're measurements with their own noise. Measure agreement.</li>
+      <li>“85% agreement is good.” Not if 78% is expected by chance. Report kappa and per-class agreement.</li>
+      <li>“Take a majority vote and move on.” Disagreements reveal guideline gaps and ambiguous criteria. Read them.</li>
+      <li>“Pre-fill the judge's verdict to save time.” Raters anchor on it, and your calibration set flatters the judge.</li>
+      <li>“Label the hard cases and report the pass rate.” A targeted sample can't estimate a rate.</li>
+      <li>“Anyone can label this.” Policy correctness needs people who know the policy.</li>
+    </ul>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p><strong>“How would you set up human evaluation for an agent?”</strong> A strong answer is a process:</p>
+    <ol>
+      <li><strong>Purpose</strong>: mainly to build calibration sets for judges and graders, plus error analysis and launch sign-off.</li>
+      <li><strong>Guidelines and interface</strong>: definitions, decision rules, boundary examples, an unsure option; one criterion per screen, evidence shown, source hidden, no pre-filled verdicts.</li>
+      <li><strong>Raters</strong>: domain experts for policy and high-stakes criteria; trained raters for general quality; a pilot with discussion before the main round; gold questions during it.</li>
+      <li><strong>Agreement</strong>: kappa (or Krippendorff's alpha) plus raw and per-class agreement; target substantial agreement before automating; adjudicate and keep the original labels.</li>
+      <li><strong>Sampling</strong>: random for estimates, stratified for coverage, targeted for finding errors, kept separate.</li>
+      <li><strong>Use</strong>: version the labelled set, split it into development and held-out, and reuse it for every judge change.</li>
+    </ol>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>Labels are first-class records.</strong> A label stores the item, criterion, rater, verdict (including unsure), reason, guidelines version, time taken and the sampling stratum it came from.</li>
+      <li><strong>Agreement is a built-in report.</strong> Cohen's kappa for pairs, Krippendorff's alpha for many raters, raw and per-class agreement, and a list of disagreements to triage.</li>
+      <li><strong>Sampling is explicit.</strong> Design question: should the framework refuse to compute a pass rate from a labelled set unless the items were drawn at random (or carry weights)?</li>
+      <li><strong>Calibration sets are versioned datasets</strong>, linked to the judges and graders they calibrate, with the human–human ceiling stored next to each judge's agreement.</li>
+      <li><strong>The labelling UI follows Figure 8.1</strong>: evidence selectors shared with judges, hidden sources, random order, gold questions.</li>
+    </ul>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapters 06 and 07.</p>
+  <div class="mcq-set" data-quiz="08">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Two raters agree on 90% of items, and about 90% of items are passes. What should you conclude?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Agreement is excellent, so the labels can be trusted as they are</button>
+        <button type="button" class="mcq-opt" data-correct>Much of that agreement may be chance; compute kappa and agreement on fails</button>
+        <button type="button" class="mcq-opt">The raters must be copying each other's answers during labelling</button>
+        <button type="button" class="mcq-opt">The criterion is too easy and should be removed from the rubric</button>
+      </div>
+      <div class="mcq-why" hidden><p>When most items are passes, raters who mostly say pass agree often by chance. Kappa subtracts that, and agreement on the rare fail class shows whether they agree where it matters.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag recall">Recall</span> What does Cohen's kappa measure?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The share of items both raters marked as passing</button>
+        <button type="button" class="mcq-opt">How accurate each rater is compared with the truth</button>
+        <button type="button" class="mcq-opt">The average score each rater gave across all items</button>
+        <button type="button" class="mcq-opt" data-correct>Agreement beyond what chance would give, from each rater's label rates</button>
+      </div>
+      <div class="mcq-why" hidden><p>κ = (p<sub>o</sub> − p<sub>e</sub>) / (1 − p<sub>e</sub>). It says nothing about who is right; it measures how much the raters agree beyond luck.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Observed agreement is 0.80 and chance agreement is 0.60. What is kappa?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>0.50</button>
+        <button type="button" class="mcq-opt">0.20</button>
+        <button type="button" class="mcq-opt">0.80</button>
+        <button type="button" class="mcq-opt">0.33</button>
+      </div>
+      <div class="mcq-why" hidden><p>(0.80 − 0.60) / (1 − 0.60) = 0.20 / 0.40 = 0.50, moderate agreement.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag apply">Apply</span> In a pilot, raters disagree on a third of items for “helpful”. What should you do first?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Add more raters and take a majority vote on every item</button>
+        <button type="button" class="mcq-opt">Replace the raters with an LLM judge, which is more consistent</button>
+        <button type="button" class="mcq-opt" data-correct>Read the disagreements: fix guideline gaps, then re-pilot</button>
+        <button type="button" class="mcq-opt">Switch to a 1–10 scale so raters can express more nuance</button>
+      </div>
+      <div class="mcq-why" hidden><p>Most pilot disagreements are guideline gaps. Fix them and re-pilot. A judge calibrated on these labels would inherit their noise, and a wider scale adds disagreement.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag design">Design</span> You labelled 50 traces chosen because the judge was unsure about them. What are these labels good for?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Estimating the agent's overall pass rate in production</button>
+        <button type="button" class="mcq-opt">Nothing: only randomly chosen labels are ever useful</button>
+        <button type="button" class="mcq-opt">Replacing the random sample, since hard cases matter more</button>
+        <button type="button" class="mcq-opt" data-correct>Finding judge errors and calibrating it on hard cases, not estimating rates</button>
+      </div>
+      <div class="mcq-why" hidden><p>Targeted samples find problems efficiently but are biased toward hard items, so rates computed from them are wrong. Keep them tagged and separate from the random sample.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Who should label whether OrderDesk applied the refund policy correctly?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Domain experts such as the support team's leads, who know the policy</button>
+        <button type="button" class="mcq-opt">Crowd workers, because they're cheap and can label at volume</button>
+        <button type="button" class="mcq-opt">The engineers who built OrderDesk, because they know the system</button>
+        <button type="button" class="mcq-opt">The model being evaluated, since it already knows the policy text</button>
+      </div>
+      <div class="mcq-why" hidden><p>Policy correctness needs policy knowledge, including the exceptions. Engineers are great for early error analysis but aren't the final word on policy; crowd workers lack the context.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag apply">Apply</span> To speed things up, raters see the judge's verdict before labelling. What's the risk?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Raters will become much slower because there's more to read</button>
+        <button type="button" class="mcq-opt">The judge's verdicts will change because raters can see them</button>
+        <button type="button" class="mcq-opt" data-correct>Raters anchor on it, so the labels agree with the judge more than they should</button>
+        <button type="button" class="mcq-opt">There's no risk, as long as the judge has already been calibrated</button>
+      </div>
+      <div class="mcq-why" hidden><p>This is automation bias. Labels pulled toward the judge make the judge look better calibrated than it is. Hide the verdict, or measure the effect on a subset labelled both ways.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag design">Design</span> Five raters, each labelling only some items, on a 1–5 scale. Which agreement measure fits best?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Cohen's kappa, computed for one pair of raters</button>
+        <button type="button" class="mcq-opt" data-correct>Krippendorff's alpha, which handles missing labels and ordinal data</button>
+        <button type="button" class="mcq-opt">Raw percent agreement, since kappa is only for pass/fail labels</button>
+        <button type="button" class="mcq-opt">The mean score each rater gave, compared across raters</button>
+      </div>
+      <div class="mcq-why" hidden><p>Krippendorff's alpha works with any number of raters, missing labels and ordinal scales. Cohen's kappa is for two raters; Fleiss' kappa needs a fixed number of raters per item.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag recall">From ch 07</span> Why report a judge's agreement on a held-out set rather than the set you tuned it on?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>The rubric was fitted to the tuning set, so agreement there is optimistic</button>
+        <button type="button" class="mcq-opt">The held-out set is larger, so the number is always higher</button>
+        <button type="button" class="mcq-opt">The tuning set was labelled by people who weren't experts</button>
+        <button type="button" class="mcq-opt">Held-out sets remove the need for any human labels at all</button>
+      </div>
+      <div class="mcq-why" hidden><p>Tuning on a set adapts the judge to its quirks. Only labels never used for tuning give an honest estimate.</p></div>
+    </div>
+    <div class="mcq" data-q="10">
+      <p class="mcq-q"><span class="tag recall">From ch 06</span> A grader passes “We have NOT issued a refund of 89.00 yet.” What kind of grader error is this?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">A false failure: a brittle grader rejected a good reply</button>
+        <button type="button" class="mcq-opt">A grader ERROR: it couldn't reach a decision at all</button>
+        <button type="button" class="mcq-opt">Not an error: the reply does mention the right amount</button>
+        <button type="button" class="mcq-opt" data-correct>A false pass: a lenient grader accepted a bad reply</button>
+      </div>
+      <div class="mcq-why" hidden><p>The reply contradicts what's needed, and the grader passed it. False passes hide real failures; check the outcome instead of searching the text.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>10</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer out loud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details>
+      <summary><span class="tag recall">Recall</span> Explain chance agreement and write the formula for Cohen's kappa.</summary>
+      <div><p>Chance agreement is how often two raters would agree if each labelled at random at their own rates: for two classes, p<sub>e</sub> = p<sub>A,pass</sub> × p<sub>B,pass</sub> + p<sub>A,fail</sub> × p<sub>B,fail</sub>. Kappa: κ = (p<sub>o</sub> − p<sub>e</sub>) / (1 − p<sub>e</sub>).</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> Compute kappa for: both pass 40, both fail 40, A pass B fail 10, A fail B pass 10. Compare with Figure 8.2.</summary>
+      <div><p>p<sub>o</sub> = 80/100 = 0.80. A passes 50%, B passes 50%, so p<sub>e</sub> = 0.5 × 0.5 + 0.5 × 0.5 = 0.50. κ = 0.30 / 0.50 = 0.60, moderate. Raw agreement is lower than Figure 8.2's 85%, but kappa is almost twice as high, because balanced classes leave far less room for chance.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> Plan 300 labels for a new OrderDesk feature that handles exchanges, across 8,000 recent traces.</summary>
+      <div><p>For example: 150 random (to estimate rates and the judge's real agreement); 90 stratified, 15 each from six categories including the new exchange flows and their edge cases (wrong size, out of stock); 60 targeted at traces where the judge was borderline or disagreed with code checks, or that hit the new tools. Two raters each, with a pilot first; domain experts for policy criteria. Tag every item with its stratum.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag design">Design</span> What should a label record contain so a calibration set can be audited a year later?</summary>
+      <div><p>Item ID and the exact artefacts shown (or references to them); criterion and guidelines version; rater ID and pool (expert, general); verdict including unsure; reason; time spent; whether it was a gold question; sampling stratum and weight; adjudicated label and adjudicator note; date.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag interview">Interview</span> “Our judge agrees with our human labels only 70% of the time. Is the judge bad?”</summary>
+      <div><p>Not necessarily. First measure human-to-human agreement on the same items: if two people agree only 72% of the time, the judge is near the ceiling and the criterion or guidelines need work. Also check kappa rather than raw agreement, per-class agreement on fails, whether the labels came from experts, and whether the judge was given the same evidence the raters saw. Only then tune the judge.</p></div>
+    </details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <ul class="sources">
+    <li><strong>Jacob Cohen, “A Coefficient of Agreement for Nominal Scales”</strong> (Educational and Psychological Measurement, 1960).<span class="why">The original kappa.</span></li>
+    <li><strong>J. Richard Landis and Gary Koch, “The Measurement of Observer Agreement for Categorical Data”</strong> (Biometrics, 1977).<span class="why">The source of the slight, fair, moderate, substantial, almost-perfect bands.</span></li>
+    <li><strong>Joseph L. Fleiss, “Measuring Nominal Scale Agreement Among Many Raters”</strong> (Psychological Bulletin, 1971).<span class="why">Kappa for more than two raters.</span></li>
+    <li><strong>Klaus Krippendorff, <em>Content Analysis: An Introduction to Its Methodology</em></strong> (Sage).<span class="why">Krippendorff's alpha, for any number of raters, missing data and ordinal scales.</span></li>
+    <li><strong>Ron Artstein and Massimo Poesio, “Inter-Coder Agreement for Computational Linguistics”</strong> (Computational Linguistics, 2008).<span class="why">A thorough, readable survey of agreement measures and their pitfalls for language data.</span></li>
+    <li><strong>Alvan Feinstein and Domenic Cicchetti, “High Agreement but Low Kappa: I. The Problems of Two Paradoxes”</strong> (Journal of Clinical Epidemiology, 1990).<span class="why">Why kappa can be low when one class is rare, and what to report alongside it.</span></li>
+    <li><strong>Lianmin Zheng et al., “Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena”</strong> (2023).<span class="why">Compares judge-to-human with human-to-human agreement, the ceiling idea in practice.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-08">
+    <h2 id="recall-08" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>Human labels are the reference for everything else, and they're measurements too.</li>
+      <li>Guidelines: definition, decision rules, boundary examples, unsure option, what to ignore. Interface: one criterion, evidence shown, source hidden, no pre-filled verdict.</li>
+      <li>κ = (p<sub>o</sub> − p<sub>e</sub>) / (1 − p<sub>e</sub>): agreement beyond chance. Report it with raw and per-class agreement.</li>
+      <li>Human–human agreement is the ceiling for any judge.</li>
+      <li>Disagreements are guideline gaps, genuine ambiguity or rater error; fix gaps, adjudicate, keep the originals.</li>
+      <li>Random samples estimate, stratified samples cover, targeted samples find errors. Keep them separate; use experts for policy.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="08">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="07-llm-as-judge.html"><small>Previous · Chapter 07</small>LLM-as-a-judge</a>
+    <a class="next" href="09-input-and-understanding.html"><small>Next · Chapter 09</small>Input, invocation and understanding</a>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* Kappa calculator for two raters and two labels. */
+(function () {
+  var ids = ["k-pp", "k-pf", "k-fp", "k-ff"];
+  var ins = ids.map(function (id) { return document.getElementById(id); });
+  if (!ins[0]) return;
+  function band(k) {
+    if (k < 0) return "Worse than chance: systematic disagreement";
+    if (k <= 0.2) return "Slight agreement (0–0.20)";
+    if (k <= 0.4) return "Fair agreement (0.21–0.40)";
+    if (k <= 0.6) return "Moderate agreement (0.41–0.60)";
+    if (k <= 0.8) return "Substantial agreement (0.61–0.80)";
+    return "Almost perfect agreement (above 0.80)";
+  }
+  function render() {
+    var v = ins.map(function (i) { return parseInt(i.value, 10); });
+    ids.forEach(function (id, j) { document.getElementById(id + "-out").textContent = String(v[j]); });
+    var n = v[0] + v[1] + v[2] + v[3], out = document.getElementById("k-out");
+    if (!n) { out.textContent = "Add some items."; return; }
+    var po = (v[0] + v[3]) / n, aPass = (v[0] + v[1]) / n, bPass = (v[0] + v[2]) / n;
+    var pe = aPass * bPass + (1 - aPass) * (1 - bPass);
+    document.getElementById("k-po").textContent = Math.round(po * 100) + "%";
+    document.getElementById("k-pe").textContent = Math.round(pe * 100) + "%";
+    if (pe >= 0.9999) {
+      document.getElementById("k-k").textContent = "–";
+      out.textContent = "Kappa is undefined: both raters used a single label for everything, so chance agreement is 100%.";
+      return;
+    }
+    var k = (po - pe) / (1 - pe);
+    document.getElementById("k-k").textContent = k.toFixed(2);
+    var note = po - k > 0.4 ? " High raw agreement here is mostly chance, because both raters use one label much more than the other." : "";
+    out.textContent = band(k) + ". " + n + " items; rater A passes " + Math.round(aPass * 100) + "%, rater B " + Math.round(bPass * 100) + "%." + note;
+  }
+  ins.forEach(function (i) { i.addEventListener("input", render); });
+  Array.prototype.forEach.call(document.querySelectorAll("#kappa [data-k]"), function (b) {
+    b.addEventListener("click", function () {
+      b.getAttribute("data-k").split(",").forEach(function (x, j) { ins[j].value = x; });
+      render();
+    });
+  });
+  render();
+})();
+</script>
+</body>
+</html>

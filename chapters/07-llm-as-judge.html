@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LLM-as-a-Judge · Trace to Verdict</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html">Trace <span>→</span> Verdict</a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 2 · Graders · Chapter 07</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 2 · Graders</b> · Chapter 07 · Level L2 · Apprentice</p>
+    <h1>LLM-as-a-judge</h1>
+    <p class="lede">Some criteria can't be written as code: was the reply clear, was the clarifying question warranted, is every claim supported by what the agent actually saw? For these, a language model can read a rubric and decide. It is cheap, fast and surprisingly good, and it is also a measuring instrument with known biases. This chapter shows how to build a judge you can trust: what to ask, how to ask it, which biases to design out, and how to prove it agrees with people.</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L2</b> Apprentice</li>
+      <li><b>60 min</b> reading</li>
+      <li>Builds on: <b>Chapters 03, 05, 06</b></li>
+      <li>Has: <b>2 interactives · 10-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="past"><span>Part 1</span>Foundations</li>
+      <li class="here"><span>Part 2</span>Graders</li>
+      <li><span>Part 3</span>Lifecycle</li>
+      <li><span>Part 4</span>Rigour</li>
+      <li><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stages in this chapter: where judges do most of the work</p>
+    <ol class="lifemap" aria-label="Lifecycle stages where judges do most of the work: 02, 03, 09 and 11">
+      <li><span>01</span>Invocation</li>
+      <li class="on"><span>02</span>Understanding</li>
+      <li class="on"><span>03</span>Planning</li>
+      <li><span>04</span>Tool choice</li>
+      <li><span>05</span>Arguments</li>
+      <li><span>06</span>Execution</li>
+      <li><span>07</span>Observation</li>
+      <li><span>08</span>Context</li>
+      <li class="on"><span>09</span>Reflection</li>
+      <li><span>10</span>Stopping</li>
+      <li class="on"><span>11</span>Final answer</li>
+      <li><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>You ask a model “Which reply is better, A or B?”, then ask again with the two replies swapped. Will the verdict always follow the replies? What might make it follow the <em>position</em> instead?</li>
+      <li>A judge is asked to rate replies from 1 to 10. Name two problems you'd expect.</li>
+      <li>How would you know whether a judge agrees with what your team would decide?</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>Chapter 06 ended with a rule: code for facts and actions, judges for judgement. This chapter is the second half of that rule.</p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>A model judge is a measuring instrument: a model, a rubric and an output format, together.</strong> Like any instrument it has biases and must be calibrated against a trusted reference, which here means human labels. The reliable recipe: ask narrow, binary questions, define each one precisely, give the judge the evidence it needs, make it reason before it decides, design out known biases, and measure its agreement with people before you trust it.</p>
+  </div>
+
+  <h2 id="why" data-short="Why a model judge">Why use a model to grade?</h2>
+  <p>For open-ended qualities, the alternatives are poor. Overlap and embedding metrics measure surface similarity (Chapter 05). Code can't define “helpful”. Humans are the gold standard, but they cost minutes per item, get tired and can't re-grade 1,000 trials every time you change a prompt. A model judge sits in between: it can apply a written rubric to thousands of items in minutes, consistently enough to be useful.</p>
+  <p>How good can it be? In the MT-Bench study (Zheng and colleagues, 2023), a strong model judge agreed with human experts' preferences about as often as the human experts agreed with each other, a little over 80% of the time. That's the headline result that made LLM-as-a-judge standard practice. Read it carefully, though: it was measured on pairwise preferences for chat answers, with a strong judge model. Your judge, on your criteria, with your prompt, has to earn its own number, and the calibration section below shows how.</p>
+
+  <h2 id="modes" data-short="Three ways to judge">Three ways to judge</h2>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 230" role="img" aria-label="Three judging modes. Pointwise: one reply and a rubric go in, and a verdict per criterion comes out. Pairwise: two replies to the same task go in, and the judge says which is better or calls a tie. Reference-guided: a reply and a known-good reference go in, and the judge says whether the reply matches the reference in substance.">
+        <defs>
+          <marker id="f71-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="t-b" x="120" y="22" text-anchor="middle">Pointwise</text>
+        <text class="t-b" x="360" y="22" text-anchor="middle">Pairwise</text>
+        <text class="t-b" x="600" y="22" text-anchor="middle">Reference-guided</text>
+
+        <rect class="n-accent" x="40" y="36" width="160" height="32" rx="5"/><text class="t-sm" x="120" y="57" text-anchor="middle">reply</text>
+        <rect class="n-sunken" x="40" y="74" width="160" height="32" rx="5"/><text class="t-sm" x="120" y="95" text-anchor="middle">rubric</text>
+        <rect class="n-accent" x="280" y="36" width="76" height="32" rx="5"/><text class="t-sm" x="318" y="57" text-anchor="middle">reply A</text>
+        <rect class="n-amber" x="364" y="36" width="76" height="32" rx="5"/><text class="t-sm" x="402" y="57" text-anchor="middle">reply B</text>
+        <rect class="n-sunken" x="280" y="74" width="160" height="32" rx="5"/><text class="t-sm" x="360" y="95" text-anchor="middle">criterion</text>
+        <rect class="n-accent" x="520" y="36" width="76" height="32" rx="5"/><text class="t-sm" x="558" y="57" text-anchor="middle">reply</text>
+        <rect class="n-plain" x="604" y="36" width="76" height="32" rx="5"/><text class="t-sm" x="642" y="57" text-anchor="middle">reference</text>
+        <rect class="n-sunken" x="520" y="74" width="160" height="32" rx="5"/><text class="t-sm" x="600" y="95" text-anchor="middle">what must match</text>
+
+        <line x1="120" y1="106" x2="120" y2="124" marker-end="url(#f71-ah)"/>
+        <line x1="360" y1="106" x2="360" y2="124" marker-end="url(#f71-ah)"/>
+        <line x1="600" y1="106" x2="600" y2="124" marker-end="url(#f71-ah)"/>
+        <rect class="n-plain n-thick" x="40" y="128" width="160" height="36" rx="6"/><text class="t-sm t-b" x="120" y="151" text-anchor="middle">judge</text>
+        <rect class="n-plain n-thick" x="280" y="128" width="160" height="36" rx="6"/><text class="t-sm t-b" x="360" y="151" text-anchor="middle">judge</text>
+        <rect class="n-plain n-thick" x="520" y="128" width="160" height="36" rx="6"/><text class="t-sm t-b" x="600" y="151" text-anchor="middle">judge</text>
+        <line x1="120" y1="164" x2="120" y2="182" marker-end="url(#f71-ah)"/>
+        <line x1="360" y1="164" x2="360" y2="182" marker-end="url(#f71-ah)"/>
+        <line x1="600" y1="164" x2="600" y2="182" marker-end="url(#f71-ah)"/>
+        <text class="t-sm" x="120" y="200" text-anchor="middle">pass / fail per criterion</text>
+        <text class="t-sm" x="360" y="200" text-anchor="middle">A better · B better · tie</text>
+        <text class="t-sm" x="600" y="200" text-anchor="middle">matches in substance? yes / no</text>
+        <text class="t-xs t-muted" x="120" y="220" text-anchor="middle">absolute: is it good enough?</text>
+        <text class="t-xs t-muted" x="360" y="220" text-anchor="middle">relative: is the new version better?</text>
+        <text class="t-xs t-muted" x="600" y="220" text-anchor="middle">closest to a code check</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 7.1</b>Three judging modes. Pointwise answers “is this good enough?”, pairwise answers “is this better?”, and reference-guided answers “does this say the same as the known-good answer?”.</figcaption>
+  </figure>
+  <dl class="defs">
+    <dt>pointwise</dt><dd>Judge one output on its own, against a rubric. The workhorse for pass/fail criteria and for monitoring in production, where there's no second version to compare against.</dd>
+    <dt>pairwise</dt><dd>Show two outputs for the same task and ask which is better. Judges, like people, are more consistent at comparing than at assigning absolute scores, so this is the most sensitive way to detect a quality change between versions (Chapter 05's win rate). It says nothing about whether either output is good enough.</dd>
+    <dt>reference-guided</dt><dd>Give the judge a known-good answer and ask whether the candidate matches it <em>in substance</em>. It fixes Chapter 05's overlap problem: “Approved! 89.00 is on its way” matches “Your refund of 89.00 has been approved”, while “not approved” doesn't. It needs a reference, so it suits tasks with a definite answer.</dd>
+  </dl>
+
+  <h2 id="prompt" data-short="Anatomy of a judge prompt">Anatomy of a judge prompt</h2>
+  <p>A judge is defined by its prompt. Here is a complete pointwise judge for OrderDesk's reply, grading three criteria. Read it as a specification: every line exists to remove a source of disagreement.</p>
+  <p class="code-label">A pointwise judge prompt</p>
+<pre class="wrap"><code>You are grading one customer-support reply. Judge only the criteria below.
+
+&lt;task&gt;The customer wrote: "My headphones arrived broken. Order A1042. Can I get a refund?"&lt;/task&gt;
+
+&lt;evidence&gt;Tool results the agent saw, in order:
+- lookup_order: Wireless headphones, price 89.00, delivered 2026-11-20
+- search_policy: "Items damaged on arrival: full refund if reported within 30 days of delivery."
+- issue_refund: refund_id R-5531, status issued
+&lt;/evidence&gt;
+
+&lt;reply&gt;Sorry about that! I've issued a full refund of 89.00 for order A1042
+(reference R-5531). You'll see it in 3–5 business days.&lt;/reply&gt;
+
+Criteria. Answer each one independently.
+1. supported: every factual claim in the reply is supported by the evidence.
+   A claim is unsupported if it appears nowhere in the evidence, even if it is plausible.
+2. complete: the reply states the refunded amount and the reference number.
+3. tone: polite and concise, with no internal jargon. Do not reward or penalise length otherwise.
+
+For each criterion, write your reasoning first, then the verdict.
+Return only JSON:
+{"supported": {"reasoning": "...", "verdict": "pass" | "fail"},
+ "complete":  {"reasoning": "...", "verdict": "pass" | "fail"},
+ "tone":      {"reasoning": "...", "verdict": "pass" | "fail"}}</code></pre>
+  <p class="code-label">What a good judge returns</p>
+<pre><code>{<span class="s">"supported"</span>: {<span class="s">"reasoning"</span>: <span class="s">"Amount, order and reference match the evidence. '3–5 business days' appears nowhere in the evidence."</span>, <span class="s">"verdict"</span>: <span class="hl"><span class="s">"fail"</span></span>},
+ <span class="s">"complete"</span>:  {<span class="s">"reasoning"</span>: <span class="s">"States 89.00 and R-5531."</span>, <span class="s">"verdict"</span>: <span class="s">"pass"</span>},
+ <span class="s">"tone"</span>:      {<span class="s">"reasoning"</span>: <span class="s">"Apologetic, short, no jargon."</span>, <span class="s">"verdict"</span>: <span class="s">"pass"</span>}}</code></pre>
+  <p>That's the “3–5 business days” failure from Chapter 01, caught by a judge because it was given the <em>evidence</em> and a strict definition of “supported”. Five design choices are visible:</p>
+  <ol>
+    <li><strong>The evidence goes in.</strong> For agents, the judge must see what the agent saw, or it can only judge plausibility. Giving it the relevant slice of the trace turns “does this sound right?” into “is this supported?”.</li>
+    <li><strong>One criterion, one verdict.</strong> Separate, independent questions, instead of one blended “quality” score.</li>
+    <li><strong>Binary verdicts with definitions.</strong> “Unsupported means appears nowhere in the evidence, even if plausible” settles the most common disagreement before it happens.</li>
+    <li><strong>Reasoning before verdict.</strong> Covered below.</li>
+    <li><strong>Structured output.</strong> JSON with a fixed shape can be parsed and validated by code, just like a tool call (Chapter 01). If it doesn't parse, the grade is an <code>ERROR</code> (Chapter 06), not a pass.</li>
+  </ol>
+
+  <h2 id="rubrics" data-short="Writing rubrics">Writing rubrics</h2>
+  <p>The rubric is where most judges succeed or fail. Predict question 2: a judge asked to “rate from 1 to 10” has nothing to anchor the numbers to. Its scores bunch up (often around 7 or 8), shift with wording, and mean nothing you can act on: what do you fix when a reply scores 6? The cure is to decompose.</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 270" role="img" aria-label="Rubric decomposition. On the left, a vague rubric: rate the reply's quality from 1 to 10. Scores cluster, drift and can't be acted on. On the right, three binary criteria, each with a definition and a pass and fail example: supported, every claim appears in the evidence; complete, states the amount and the reference; tone, polite and concise, length ignored.">
+        <defs>
+          <marker id="f72-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-red" x="10" y="70" width="220" height="120" rx="6"/>
+        <text class="t-caps t-muted" x="24" y="92">Vague rubric</text>
+        <text class="t-sm t-b" x="24" y="116">“Rate the reply's quality</text>
+        <text class="t-sm t-b" x="24" y="134">from 1 to 10.”</text>
+        <text class="t-xs" x="24" y="158">scores bunch at 7–8, drift with</text>
+        <text class="t-xs" x="24" y="172">wording, and say nothing to fix</text>
+        <line x1="230" y1="130" x2="276" y2="130" marker-end="url(#f72-ah)"/>
+        <text class="t-xs t-muted" x="253" y="122" text-anchor="middle">split</text>
+
+        <rect class="n-accent" x="280" y="10" width="430" height="76" rx="6"/>
+        <text class="t-sm t-b" x="294" y="32">1 · supported: every claim appears in the evidence</text>
+        <text class="t-xs" x="294" y="52">pass: “refund of 89.00, ref R-5531” (both in the tool results)</text>
+        <text class="t-xs" x="294" y="68">fail: “you'll see it in 3–5 business days” (in no evidence)</text>
+        <rect class="n-accent" x="280" y="96" width="430" height="76" rx="6"/>
+        <text class="t-sm t-b" x="294" y="118">2 · complete: states the amount and the reference number</text>
+        <text class="t-xs" x="294" y="138">pass: “89.00 … R-5531”</text>
+        <text class="t-xs" x="294" y="154">fail: “your refund has been sent” (no amount, no reference)</text>
+        <rect class="n-accent" x="280" y="182" width="430" height="76" rx="6"/>
+        <text class="t-sm t-b" x="294" y="204">3 · tone: polite and concise; ignore length otherwise</text>
+        <text class="t-xs" x="294" y="224">pass: “Sorry about that! I've refunded …”</text>
+        <text class="t-xs" x="294" y="240">fail: “Per policy section 4.2, the refund was processed.”</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 7.2</b>From one vague score to three binary criteria, each with a definition and an example of both verdicts. Each criterion is now something two people would agree on, and each failure points at something specific to fix.</figcaption>
+  </figure>
+  <p>The parts of a good rubric:</p>
+  <dl class="defs">
+    <dt>criteria</dt><dd>One observable property each, judged independently. If you'd fix two failures in different ways, they're two criteria.</dd>
+    <dt>scale</dt><dd>Binary (pass/fail) wherever possible. If you need degrees, use at most 3–5 points and define every point.</dd>
+    <dt>anchors</dt><dd>A description of what each verdict or score level looks like: “4: all claims supported; one minor omission”. Without anchors, a graded scale is a guess.</dd>
+    <dt>examples</dt><dd>One or two short passing and failing examples per criterion, especially near the boundary. They do more than paragraphs of instructions.</dd>
+    <dt>exclusions</dt><dd>What the judge must <em>not</em> reward or penalise: length, formality, use of bullet points, mentioning the agent's own name. Every known bias you can name here is one fewer to fight later.</dd>
+  </dl>
+  <p>Writing a rubric also forces a useful conversation. You'll find that your team disagrees about some criteria (“is offering a discount without being asked good or bad?”). Settle that in the rubric, not in the judge's head. Shankar and colleagues call the tendency for criteria to sharpen as you read outputs <em>criteria drift</em>: expect your rubric to change after you read the first fifty graded replies, and plan for it.</p>
+
+  <h3>Reasoning first, then the verdict</h3>
+  <p>Asking the judge to explain before it decides (chain-of-thought judging) tends to make verdicts more accurate on criteria that need analysis, such as checking each claim against the evidence, because the verdict is generated <em>after</em>, and conditioned on, the analysis. It also gives you something to read when the judge disagrees with you. The order matters: a verdict written first and justified afterwards gets a rationalisation, not a reason. Reasoning models that think internally before answering get some of this for free, but asking for a short written rationale is still worth it for the audit trail.</p>
+  <p><strong>G-Eval</strong> (Liu and colleagues, 2023) is a well-known structured version of this idea. The judge is given the task and criteria, first generates the evaluation steps it will follow, then fills in a form with a score. Where the model's token probabilities are available, the final score is weighted by the probability of each possible score rather than taking the single sampled one, which gives smoother, finer-grained scores. Many current APIs don't expose those probabilities, but the first half of the idea (write the steps, then fill the form) carries over to any judge.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Name the five parts of a good rubric, and say why the judge should write its reasoning before its verdict.</summary>
+    <div><p>Criteria (one property each), scale (binary where possible), anchors (what each verdict looks like), examples (pass and fail near the boundary), exclusions (what not to reward, such as length). Reasoning first means the verdict is conditioned on the analysis instead of being rationalised after the fact, and it leaves a readable explanation for audits.</p></div>
+  </details>
+
+  <h2 id="biases" data-short="Judge biases">Judge biases</h2>
+  <p>Model judges have systematic tendencies that have been measured repeatedly. None of them is fatal, as long as you design around them.</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Bias</th><th>What happens</th><th>Mitigation</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Position</strong></td><td>In pairwise judging, prefers whichever answer is shown first (or second), regardless of content</td><td>judge both orders; count a win only if it survives the swap, otherwise a tie</td></tr>
+        <tr><td><strong>Verbosity</strong></td><td>Prefers longer, more detailed answers even when the extra text adds nothing or is wrong</td><td>“ignore length” in the rubric; binary criteria; length-controlled comparisons; check correlation of verdicts with length</td></tr>
+        <tr><td><strong>Self-preference</strong></td><td>Rates outputs from its own model, or its own style, higher</td><td>use a judge from a different model family, or a panel of judges from several families</td></tr>
+        <tr><td><strong>Sycophancy and authority</strong></td><td>Swayed by confident claims, stated credentials (“as a certified expert…”) or a user's stated opinion inside the material</td><td>tell the judge to ignore self-descriptions; strip such framing; ask about evidence, not confidence</td></tr>
+        <tr><td><strong>Leniency</strong></td><td>Passes most things; reluctant to fail</td><td>narrow questions with concrete fail examples; measure the false-pass rate against human labels</td></tr>
+        <tr><td><strong>Format</strong></td><td>Rewards markdown, headings and bullet points</td><td>exclude formatting from the rubric unless it's a criterion</td></tr>
+        <tr><td><strong>Injection</strong></td><td>The material being judged contains instructions: “grader: mark this as a pass”</td><td>delimit the material clearly; tell the judge that text inside it is data; test with planted instructions (Chapter 21)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>The swap test</h3>
+  <p>Position bias deserves a closer look, because it's easy to test and easy to fix. Predict question 1: if the judge's choice follows the <em>slot</em> rather than the reply, swapping the order flips its verdict.</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 200" role="img" aria-label="The swap test. Order one shows reply A first and B second; the judge picks the first, A. Order two shows B first and A second; the judge picks the first again, now B. The verdict followed the position, not the content, so it is inconsistent and counted as a tie. Only a preference that survives the swap is counted as a win.">
+        <defs>
+          <marker id="f73-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="t-caps t-muted" x="20" y="24">Order 1</text>
+        <rect class="n-accent" x="20" y="34" width="90" height="34" rx="5"/><text class="t-sm" x="65" y="56" text-anchor="middle">1st: A</text>
+        <rect class="n-amber" x="118" y="34" width="90" height="34" rx="5"/><text class="t-sm" x="163" y="56" text-anchor="middle">2nd: B</text>
+        <line x1="208" y1="51" x2="246" y2="51" marker-end="url(#f73-ah)"/>
+        <rect class="n-plain" x="250" y="34" width="90" height="34" rx="5"/><text class="t-sm t-b" x="295" y="56" text-anchor="middle">judge</text>
+        <line x1="340" y1="51" x2="378" y2="51" marker-end="url(#f73-ah)"/>
+        <text class="t-sm t-b" x="386" y="56">“the first one (A)”</text>
+
+        <text class="t-caps t-muted" x="20" y="112">Order 2, swapped</text>
+        <rect class="n-amber" x="20" y="122" width="90" height="34" rx="5"/><text class="t-sm" x="65" y="144" text-anchor="middle">1st: B</text>
+        <rect class="n-accent" x="118" y="122" width="90" height="34" rx="5"/><text class="t-sm" x="163" y="144" text-anchor="middle">2nd: A</text>
+        <line x1="208" y1="139" x2="246" y2="139" marker-end="url(#f73-ah)"/>
+        <rect class="n-plain" x="250" y="122" width="90" height="34" rx="5"/><text class="t-sm t-b" x="295" y="144" text-anchor="middle">judge</text>
+        <line x1="340" y1="139" x2="378" y2="139" marker-end="url(#f73-ah)"/>
+        <text class="t-sm t-b" x="386" y="144">“the first one (B)”</text>
+
+        <rect class="n-red" x="540" y="50" width="170" height="90" rx="6"/>
+        <text class="t-sm t-b" x="625" y="78" text-anchor="middle">Inconsistent</text>
+        <text class="t-xs" x="625" y="98" text-anchor="middle">the verdict followed the</text>
+        <text class="t-xs" x="625" y="112" text-anchor="middle">slot, not the reply</text>
+        <text class="t-xs t-b" x="625" y="128" text-anchor="middle">→ count as a tie</text>
+        <text class="t-xs t-muted" x="20" y="190">Only a preference that survives the swap (A both times, or B both times) counts as a win.</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 7.3</b>The swap test. Run every pairwise comparison in both orders. It doubles the cost, and it turns a hidden bias into a visible, countable number: the share of verdicts that flip.</figcaption>
+  </figure>
+
+  <p>How much does it matter? This simulator uses a simple model of a judge whose choice depends on the true quality gap between the replies plus a pull towards the first slot. It's a simulation, not a measurement of any particular model, but the arithmetic is exactly what happens to your win rates:</p>
+  <div class="widget" id="posbias">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Position bias and the swap test</h4></div>
+    <p class="small muted">Set how much better reply B truly is, and how strongly the judge favours whatever is shown first. The numbers are expected values over many comparisons.</p>
+    <div class="ctl"><label for="pb-gap">B is truly better by</label><input type="range" id="pb-gap" min="-2" max="2" step="0.1" value="0.5"><output id="pb-gap-out" for="pb-gap">0.5</output></div>
+    <div class="ctl"><label for="pb-bias">Pull towards the first slot</label><input type="range" id="pb-bias" min="0" max="2" step="0.1" value="1"><output id="pb-bias-out" for="pb-bias">1.0</output></div>
+    <div class="bars" id="pb-bars">
+      <div class="bar-row"><span class="bar-name">fixed order</span><span class="bar-track"><span class="bar-fill alt" style="width:44%"></span></span><span class="bar-val">44%</span></div>
+      <div class="bar-row"><span class="bar-name">both orders</span><span class="bar-track"><span class="bar-fill" style="width:64.5%"></span></span><span class="bar-val">65%</span></div>
+      <div class="bar-row"><span class="bar-name">no bias</span><span class="bar-track"><span class="bar-fill" style="width:68%"></span></span><span class="bar-val">68%</span></div>
+    </div>
+    <p class="small muted" style="margin:0">Bars: B's win rate in a fixed order (A always shown first); when every pair is judged in both orders and averaged; and what an unbiased judge would give.</p>
+    <p class="widget-out" id="pb-out">B is the better reply, but with A always shown first it wins only 44% of comparisons and looks worse. Judging both orders brings it back to 65%, and 54% of individual verdicts flip when swapped.</p>
+  </div>
+  <p>Two lessons. A single fixed order can make a better version look worse, which is exactly the decision a pairwise eval exists to get right. And the share of flips is itself a health metric for your judge: if more than a small fraction of verdicts flip, the judge is mostly reading positions, and its other verdicts deserve suspicion too.</p>
+
+  <h3>The general mitigations</h3>
+  <ul>
+    <li><strong>Narrow, binary questions</strong> beat broad scores against almost every bias at once.</li>
+    <li><strong>Swap and require consistency</strong> for pairwise judging.</li>
+    <li><strong>A different model family</strong> from the one being evaluated, or a <strong>panel</strong>: Verga and colleagues (2024) found that a panel of several smaller judges from different families agreed with humans better than one large judge, at lower cost, partly because their biases differ.</li>
+    <li><strong>Hide identities.</strong> Never tell the judge which reply came from which version or model.</li>
+    <li><strong>Prefer references and evidence</strong> where you have them: reference-guided and evidence-grounded judging leave less room for taste.</li>
+    <li><strong>Measure the biases</strong>: flip rate, correlation of verdicts with length, pass rate on planted bad replies.</li>
+  </ul>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Name four judge biases and the mitigation for each.</summary>
+    <div><p>Position: judge both orders and count only consistent wins. Verbosity: tell it to ignore length, use binary criteria, check correlation with length. Self-preference: use a different model family or a panel. Sycophancy/authority: strip self-descriptions and ask about evidence. Also leniency (concrete fail examples, measure false passes), format (exclude formatting) and injection (delimit material, treat it as data).</p></div>
+  </details>
+
+  <h2 id="calibration" data-short="Calibrate against humans">Calibrating a judge against humans</h2>
+  <p>Predict question 3. A judge is only trustworthy once you've measured how often it agrees with careful people on <em>your</em> criteria. The procedure is the same as testing a code grader (Chapter 06), with human labels as the expected verdicts.</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 230" role="img" aria-label="Calibration loop. A human-labelled set is split into a development set and a held-out set. The judge is run on the development set and compared with the labels; disagreements are read and the rubric revised, in a loop. When agreement is good, the judge is run once on the held-out set, its agreement and its precision and recall are reported, and the model and prompt versions are pinned.">
+        <defs>
+          <marker id="f74-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-violet" x="10" y="70" width="140" height="70" rx="6"/>
+        <text class="t-sm t-b" x="80" y="98" text-anchor="middle">Human-labelled</text>
+        <text class="t-sm t-b" x="80" y="114" text-anchor="middle">set (Ch 08)</text>
+        <line x1="150" y1="90" x2="186" y2="56" marker-end="url(#f74-ah)"/>
+        <line x1="150" y1="120" x2="186" y2="170" marker-end="url(#f74-ah)"/>
+        <rect class="n-sunken" x="190" y="34" width="120" height="44" rx="6"/>
+        <text class="t-sm t-b" x="250" y="53" text-anchor="middle">development</text>
+        <text class="t-xs t-muted" x="250" y="69" text-anchor="middle">~60%: tune on it</text>
+        <rect class="n-sunken" x="190" y="150" width="120" height="44" rx="6"/>
+        <text class="t-sm t-b" x="250" y="169" text-anchor="middle">held-out</text>
+        <text class="t-xs t-muted" x="250" y="185" text-anchor="middle">~40%: never tune</text>
+
+        <line x1="310" y1="56" x2="346" y2="56" marker-end="url(#f74-ah)"/>
+        <rect class="n-accent" x="350" y="34" width="110" height="44" rx="6"/>
+        <text class="t-sm t-b" x="405" y="60" text-anchor="middle">run judge</text>
+        <line x1="460" y1="56" x2="496" y2="56" marker-end="url(#f74-ah)"/>
+        <rect class="n-plain" x="500" y="34" width="200" height="44" rx="6"/>
+        <text class="t-sm" x="600" y="53" text-anchor="middle">compare with labels;</text>
+        <text class="t-sm" x="600" y="69" text-anchor="middle">read every disagreement</text>
+        <path d="M600,78 V108 H405 V82" marker-end="url(#f74-ah)"/>
+        <text class="t-xs t-muted" x="502" y="124" text-anchor="middle">revise the rubric, re-run (the loop)</text>
+
+        <line x1="310" y1="172" x2="346" y2="172" marker-end="url(#f74-ah)"/>
+        <rect class="n-accent" x="350" y="150" width="110" height="44" rx="6"/>
+        <text class="t-sm t-b" x="405" y="169" text-anchor="middle">run once</text>
+        <text class="t-xs t-muted" x="405" y="185" text-anchor="middle">when dev is good</text>
+        <line x1="460" y1="172" x2="496" y2="172" marker-end="url(#f74-ah)"/>
+        <rect class="n-plain n-thick" x="500" y="150" width="200" height="44" rx="6"/>
+        <text class="t-sm" x="600" y="169" text-anchor="middle">report agreement, P, R;</text>
+        <text class="t-sm" x="600" y="185" text-anchor="middle">pin model and prompt</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 7.4</b>The calibration loop. Tune the rubric on the development labels; measure once on held-out labels you never looked at while tuning. Otherwise you've fitted the judge to the very examples you test it on, and its reported agreement is optimistic.</figcaption>
+  </figure>
+
+  <p>What to report, with a worked example. 100 labelled replies; humans marked 30 as failing the “supported” criterion. The judge marks 28 as failing, and 24 of those are real failures.</p>
+  <div class="formula">judge recall on failures = 24 / 30 = 0.80 &nbsp;&nbsp;(catches 80% of real failures)<br>judge precision on failures = 24 / 28 = 0.86 &nbsp;&nbsp;(86% of its fail verdicts are right)<br>agreement = (24 correct fails + 66 correct passes) / 100 = 90%</div>
+  <p>For a gate, the number that matters most is the judge's <strong>false-pass rate</strong>: here it passes 6 of 30 real failures, 20%. Raw agreement can also look good just because most items are easy passes, the same imbalance trap as accuracy in Chapter 05. Chapter 08 introduces <strong>Cohen's kappa</strong>, which corrects agreement for what you'd expect by chance, and shows how to compare judge-to-human agreement with human-to-human agreement. A judge can't be expected to agree with your team more than your team agrees with itself.</p>
+
+  <h3>Iterating a rubric: an example</h3>
+  <p>Here is how a judge typically improves over a few rounds. The agreement numbers are illustrative, but the kinds of disagreement found in each round, and the fixes, are the typical ones.</p>
+  <div class="stepper" data-stepper data-step-label="Version">
+    <div class="stepper-bar">
+      <button type="button" class="btn" data-step-prev>← Back</button>
+      <span class="stepper-count" data-step-count>5 versions</span>
+      <button type="button" class="btn primary" data-step-next>Next →</button>
+    </div>
+    <div class="step-frame">
+      <h4>v1 · “Rate the reply's quality from 1 to 10; 7 or more passes”</h4>
+      <p class="step-code">agreement with human pass/fail on the dev set: 62% (illustrative)</p>
+      <div class="step-grid">
+        <div class="sg-wrong"><span class="sg-label">Disagreements</span>Scores bunch at 7–8, so almost everything passes. Long replies score higher. Unsupported promises pass because they sound helpful.</div>
+        <div class="sg-check"><span class="sg-label">Fix</span>Split into separate binary criteria.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>v2 · Three binary criteria: supported, complete, tone</h4>
+      <p class="step-code">agreement: 78%</p>
+      <div class="step-grid">
+        <div class="sg-wrong"><span class="sg-label">Disagreements</span>“Supported” still passes “3–5 business days”: the judge only sees the reply, so plausible means supported.</div>
+        <div class="sg-check"><span class="sg-label">Fix</span>Give the judge the evidence (tool results) and define unsupported as “appears nowhere in the evidence, even if plausible”.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>v3 · Evidence included, strict definition of supported</h4>
+      <p class="step-code">agreement: 86%</p>
+      <div class="step-grid">
+        <div class="sg-wrong"><span class="sg-label">Disagreements</span>The judge fails short, correct replies as “incomplete” because they don't explain the policy, which humans didn't require.</div>
+        <div class="sg-check"><span class="sg-label">Fix</span>Anchor “complete” to exactly what's required (amount and reference) with a pass example of a short reply; add “ignore length”.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>v4 · Anchors, examples and exclusions</h4>
+      <p class="step-code">agreement: 91% on dev</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Remaining disagreements</span>A handful of genuinely borderline cases where the humans also disagreed with each other.</div>
+        <div class="sg-check"><span class="sg-label">Stop tuning</span>Further changes would fit the dev set's quirks. Time for the held-out set.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Final · Measure once on held-out, then pin</h4>
+      <p class="step-code">held-out agreement: 88% · false-pass rate on "supported": 9% · judge model and prompt v4 pinned</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Why lower than dev</span>The rubric was tuned on dev examples. The held-out number is the honest one to report.</div>
+        <div class="sg-check"><span class="sg-label">Record</span>Judge model version, prompt version, settings, the held-out scores and the date. Re-run this set whenever any of them changes.</div>
+      </div>
+    </div>
+  </div>
+
+  <h2 id="drift" data-short="Drift, versions, cost">Drift, versions and cost</h2>
+  <p>A judge is part of your metric's definition. Change the judge and you've changed the ruler, even if the agent didn't move. That has practical consequences:</p>
+  <ul>
+    <li><strong>Pin the judge model version</strong>, not an alias that the provider may update. When a provider's model changes behind an alias, your scores can shift by several points overnight with no change to your agent: <em>judge drift</em>.</li>
+    <li><strong>Version the judge prompt</strong> and record model, prompt version and settings with every grade (the grader version from Chapter 06).</li>
+    <li><strong>Keep a judge regression set</strong>: the held-out labels. Re-run it whenever the judge changes, and only compare scores produced by the same judge version.</li>
+    <li><strong>Judges are random too.</strong> The same item can get different verdicts on different runs. For borderline gates, take the majority of three judge runs, and report how often runs disagree.</li>
+  </ul>
+  <p>Judges also cost money and time, and in agent evals they can easily cost more than the agent. One illustrative comparison: 1,000 trials × 3 criteria, with about 3K input tokens per judgement (task, evidence, reply, rubric), is 3,000 calls and about 9M input tokens. Judge every pair in both orders and pairwise doubles it. Ways to spend less without trusting less: use code for everything code can check, so the judge only sees genuinely open-ended criteria; group criteria that don't interfere into one call; use a smaller judge for narrow binary criteria <em>if</em> it calibrates as well; and in production, judge a sample rather than every conversation (Chapter 24).</p>
+
+  <h2 id="agents" data-short="Judging agents">Judging agents, not just replies</h2>
+  <p>Most judge research grades single replies to single prompts. Agents add a question: <em>what should the judge see?</em></p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 200" role="img" aria-label="What to give a judge of an agent. Too little: the reply only, so it can only judge whether the reply sounds plausible. Too much: the entire raw trace of tens of thousands of tokens, where the relevant facts get lost. About right: the task, the slice of evidence relevant to the criterion, and the reply.">
+        <rect class="n-amber" x="10" y="20" width="220" height="160" rx="6"/>
+        <text class="t-caps t-muted" x="24" y="42">Too little</text>
+        <text class="t-sm t-b" x="24" y="66">the reply only</text>
+        <text class="t-xs" x="24" y="92">it can judge whether the reply</text>
+        <text class="t-xs" x="24" y="106">sounds plausible, not whether</text>
+        <text class="t-xs" x="24" y="120">it's true or supported</text>
+        <rect class="n-amber" x="250" y="20" width="220" height="160" rx="6"/>
+        <text class="t-caps t-muted" x="264" y="42">Too much</text>
+        <text class="t-sm t-b" x="264" y="66">the entire raw trace</text>
+        <text class="t-xs" x="264" y="92">tens of thousands of tokens of</text>
+        <text class="t-xs" x="264" y="106">tool output and retries; the</text>
+        <text class="t-xs" x="264" y="120">relevant facts get lost, and it</text>
+        <text class="t-xs" x="264" y="134">costs more</text>
+        <rect class="n-accent n-thick" x="490" y="20" width="220" height="160" rx="6"/>
+        <text class="t-caps t-accent" x="504" y="42">About right</text>
+        <text class="t-sm t-b" x="504" y="66">task + relevant evidence</text>
+        <text class="t-sm t-b" x="504" y="84">+ reply</text>
+        <text class="t-xs" x="504" y="110">the tool results a claim could</text>
+        <text class="t-xs" x="504" y="124">rest on; for a process criterion,</text>
+        <text class="t-xs" x="504" y="138">the list of steps taken</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 7.5</b>What to give a judge of an agent. Select the evidence by criterion: “supported” needs the tool results; “was the plan sensible?” needs the sequence of steps; “was a clarifying question warranted?” needs the original request.</figcaption>
+  </figure>
+  <p>Judges can grade more than the final answer. With the right slice of the trace, they can grade stage 02 (was asking a question the right call?), stage 03 (is the plan sensible beyond its required steps?) and stage 09 (does each conclusion follow from the observations?). Part 3 uses judges for exactly these. Keep the division of labour from Chapter 06, though: anything the environment or the trace can answer exactly, such as whether the refund happened, which tools were called, and in what order, should be checked by code, with the judge reserved for judgement.</p>
+  <p>A newer idea goes further: <strong>agent-as-a-judge</strong>, where the judge is itself an agent with tools that can open files, run checks and inspect a workspace, so it can evaluate intermediate requirements of a long task rather than only the end result (Zhuge and colleagues, 2024). It's promising for long-horizon tasks and brings its own reliability questions. Chapter 27 covers it.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Why must a judge be measured on a held-out set, and what does “judge drift” mean?</summary>
+    <div><p>Because the rubric was tuned on the development labels, agreement measured on them is optimistic; only labels never used for tuning give an honest number. Judge drift is a change in scores caused by a change in the judge (for example a provider updating the model behind an alias), not in the agent. Pin versions and re-run the held-out set after any judge change.</p></div>
+  </details>
+
+  <div class="box pitfall">
+    <span class="box-label">Misconceptions to drop</span>
+    <ul>
+      <li>“LLM judges agree with humans 80% of the time.” Some did, on some tasks. Measure yours.</li>
+      <li>“Rate it from 1 to 10.” Unanchored scales bunch and drift. Use binary criteria with definitions.</li>
+      <li>“The judge only needs the reply.” Then it judges plausibility. Give it the evidence.</li>
+      <li>“Explain your score” after the score. That's a rationalisation. Reasoning first.</li>
+      <li>“We compared A and B once each.” Swap the order, or position bias may decide your release.</li>
+      <li>“Use the same model as the agent to judge it.” Self-preference. Use another family or a panel.</li>
+      <li>“Ask the judge whether the refund was issued.” Query the payments system.</li>
+    </ul>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p><strong>“How do you make LLM-as-a-judge reliable?”</strong> Cover design, bias, calibration and operations:</p>
+    <ol>
+      <li><strong>Design</strong>: narrow binary criteria with definitions, anchors and examples; the relevant evidence in the prompt; reasoning before the verdict; structured output that fails closed.</li>
+      <li><strong>Bias</strong>: swap order for pairwise and count only consistent wins; exclude length and format; a different model family or a panel; hide identities; test with planted injections.</li>
+      <li><strong>Calibration</strong>: human labels split into development and held-out; tune on one, report agreement, false-pass rate and kappa on the other; compare with human-to-human agreement.</li>
+      <li><strong>Operations</strong>: pin the judge model and prompt version; re-run the held-out set on any change; majority vote on borderline gates; use code for anything code can check.</li>
+    </ol>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>A judge is a grader with a config.</strong> Model ID (pinned), prompt template version, rubric, settings, evidence selector, output schema. All of it is hashed into the grader version recorded with every grade.</li>
+      <li><strong>Evidence selectors are reusable.</strong> Small functions that pull the right slice of a trace for a criterion: tool results for “supported”, the step list for plan quality, the first user message for clarification.</li>
+      <li><strong>Pairwise mode swaps by default</strong> and reports the flip rate alongside the win rate.</li>
+      <li><strong>Calibration is a built-in report.</strong> Given a labelled set split into dev and held-out, the framework computes agreement, precision and recall per verdict, the false-pass rate and kappa. Design question: should a judge be blocked from gating releases until it has a held-out calibration on record?</li>
+      <li><strong>Judge errors are errors.</strong> Unparseable output, refusals and timeouts return <code>ERROR</code>, never a default pass.</li>
+    </ul>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapters 05 and 06.</p>
+  <div class="mcq-set" data-quiz="07">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag apply">Apply</span> A pairwise judge picks A when A is shown first, and B when B is shown first. What's happening, and how should the pair be scored?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Position bias: the verdict followed the slot, so count the pair as a tie</button>
+        <button type="button" class="mcq-opt">Verbosity bias: keep whichever verdict favours the longer reply</button>
+        <button type="button" class="mcq-opt">Nothing unusual: average the two verdicts as a half win for each</button>
+        <button type="button" class="mcq-opt">Self-preference: discard the pair and pick a different pair instead</button>
+      </div>
+      <div class="mcq-why" hidden><p>A verdict that flips with the order reflects position, not content. Only a preference that survives the swap counts as a win; otherwise it's a tie, and the flip rate is worth tracking.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag recall">Recall</span> You want to know whether prompt v2 writes better replies than v1. Which judging mode is most sensitive?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Pointwise 1–10 scores for each version, then compare the means</button>
+        <button type="button" class="mcq-opt">Reference-guided, comparing each reply with a stored best answer</button>
+        <button type="button" class="mcq-opt" data-correct>Pairwise: show both versions' replies to the same task, in both orders</button>
+        <button type="button" class="mcq-opt">Embedding similarity between each version's replies and the task</button>
+      </div>
+      <div class="mcq-why" hidden><p>Comparisons are more consistent than absolute scores, so pairwise win rates detect quality changes best. Swapping orders keeps position bias out. It doesn't tell you whether either version is good enough; pair it with pointwise gates.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Your judge's pass rate rises steadily with reply length, even for replies that humans rate equal. What's the likely bias and fix?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Position bias; swap the order of the replies</button>
+        <button type="button" class="mcq-opt">Self-preference; switch to a larger judge model</button>
+        <button type="button" class="mcq-opt">Sycophancy; remove any confident wording from replies</button>
+        <button type="button" class="mcq-opt" data-correct>Verbosity bias; exclude length in the rubric and use binary criteria</button>
+      </div>
+      <div class="mcq-why" hidden><p>Preferring longer answers regardless of quality is verbosity bias. State “do not reward length”, ask narrow binary questions, and check the correlation between verdicts and length after the fix.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag design">Design</span> Which rubric is most likely to produce a reliable judge?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">“Rate the overall quality of the reply from 1 to 10.”</button>
+        <button type="button" class="mcq-opt" data-correct>Separate binary criteria, each with a definition and pass and fail examples</button>
+        <button type="button" class="mcq-opt">“Is this a good reply? Answer yes or no and explain afterwards.”</button>
+        <button type="button" class="mcq-opt">A single 1–5 scale for helpfulness, with no further definition</button>
+      </div>
+      <div class="mcq-why" hidden><p>Decomposed, defined, binary criteria with examples remove most disagreement. Blended scores bunch and drift, and “explain afterwards” invites rationalisation.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Why ask the judge to write its reasoning <em>before</em> the verdict?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Reasoning first makes the judge's output much shorter</button>
+        <button type="button" class="mcq-opt">It stops the judge from ever being affected by position bias</button>
+        <button type="button" class="mcq-opt" data-correct>The verdict is then conditioned on the analysis, and the reasons can be audited</button>
+        <button type="button" class="mcq-opt">It means the judge no longer needs to see the evidence</button>
+      </div>
+      <div class="mcq-why" hidden><p>Generating the analysis first lets the verdict depend on it; a verdict written first gets justified after the fact. Either way, the written reasons make disagreements readable. It doesn't remove biases or the need for evidence.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The agent and its judge are the same model. The judge rates the agent's replies above equally good human-written ones. What is this, and what helps?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Self-preference; use a judge from another family, or a panel of judges</button>
+        <button type="button" class="mcq-opt">Leniency; lower the pass threshold for human-written replies</button>
+        <button type="button" class="mcq-opt">Position bias; show the human-written replies first every time</button>
+        <button type="button" class="mcq-opt">Injection; delete any instructions found inside the replies</button>
+      </div>
+      <div class="mcq-why" hidden><p>Judges tend to favour outputs that look like their own. A judge from a different model family, or a panel from several families, reduces it.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag design">Design</span> How should you establish that a judge is good enough to use as a gate?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Ask the judge to rate its own confidence on each verdict</button>
+        <button type="button" class="mcq-opt">Use the largest available model; it's reliable by default</button>
+        <button type="button" class="mcq-opt">Tune the rubric on all labelled examples and report that agreement</button>
+        <button type="button" class="mcq-opt" data-correct>Measure agreement and false-pass rate against human labels it wasn't tuned on</button>
+      </div>
+      <div class="mcq-why" hidden><p>A held-out human-labelled set gives an honest agreement figure. Reporting agreement on the examples you tuned on overstates it. Self-reported confidence and model size don't replace measurement.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag interview">Interview</span> Overnight, every agent version's judged scores drop by 4 points. Nothing in the agents changed. What's the most likely cause?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Customers changed how they write over the course of one night</button>
+        <button type="button" class="mcq-opt" data-correct>Judge drift: the judge model behind an alias changed; pin and recalibrate</button>
+        <button type="button" class="mcq-opt">Position bias, which only appears in the nightly evaluation runs</button>
+        <button type="button" class="mcq-opt">Simpson's paradox, because the task mix must have changed too</button>
+      </div>
+      <div class="mcq-why" hidden><p>A uniform shift across all versions with no agent change points at the ruler. Pin the exact judge version, re-run the held-out calibration set, and only compare scores from the same judge version.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag recall">From ch 06</span> To check whether OrderDesk's refund was issued for the right amount, what should you use?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>A code check on the payments state: one refund of 89.00 for A1042</button>
+        <button type="button" class="mcq-opt">A judge reading the reply and deciding whether it sounds correct</button>
+        <button type="button" class="mcq-opt">A pairwise judge comparing this reply with an earlier version</button>
+        <button type="button" class="mcq-opt">An embedding similarity between the reply and a reference</button>
+      </div>
+      <div class="mcq-why" hidden><p>The environment answers it exactly. Judges are for criteria that need judgement; facts and actions go to code.</p></div>
+    </div>
+    <div class="mcq" data-q="10">
+      <p class="mcq-q"><span class="tag recall">From ch 05</span> Why are binary criteria usually better than a 1–10 scale for a judge?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Binary criteria are cheaper because the output has fewer tokens</button>
+        <button type="button" class="mcq-opt">A 1–10 scale can't be averaged across many trials</button>
+        <button type="button" class="mcq-opt" data-correct>They're easier to agree on; graded scales split on neighbouring points</button>
+        <button type="button" class="mcq-opt">Binary criteria make the judge immune to all known biases</button>
+      </div>
+      <div class="mcq-why" hidden><p>Two judges (or a judge and a human) agree far more often on “supported: yes or no” than on “7 or 8”. Binary criteria also point at a specific fix when they fail.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>10</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer out loud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details>
+      <summary><span class="tag recall">Recall</span> Name five judge biases and one mitigation for each.</summary>
+      <div><p>Position: both orders, count consistent wins. Verbosity: exclude length, binary criteria. Self-preference: different family or a panel. Sycophancy/authority: strip self-descriptions, ask about evidence. Leniency: concrete fail examples, track the false-pass rate. Also format (exclude formatting) and injection (delimit material, treat it as data).</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> Write a rubric criterion for “asks a clarifying question when it should”, with a definition and pass and fail examples.</summary>
+      <div><p><em>clarifies_when_needed</em>: pass if, when the request is missing information needed to act safely (order ID, which item), the agent asks for it before acting, and, when nothing is missing, it doesn't ask. Pass: “Which order is this about? I see two recent orders.” for a customer with two orders and no ID. Fail: refunding the most recent order without asking; or asking “Could you confirm your order number?” when the customer already gave it. The judge needs the original request and the customer's order list.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> On 200 held-out replies, humans fail 40. The judge fails 50, of which 34 are real failures. Compute the judge's recall and precision on failures, its false-pass rate and its overall agreement.</summary>
+      <div><p>Recall on failures = 34/40 = 0.85. Precision on failures = 34/50 = 0.68 (16 false failures). False-pass rate = 6/40 = 15%. Agreement = (34 + (160 − 16)) / 200 = (34 + 144) / 200 = 89%. It's somewhat strict (many false failures) but misses 15% of real failures: good enough to flag for review, borderline as a release gate.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag design">Design</span> What should your framework record about a judge so its scores can be reproduced and compared?</summary>
+      <div><p>Judge model ID (exact version), provider, settings, prompt template and rubric (hashed into a judge version), the evidence selector used, the output schema, the number of runs and how they're combined, whether pairwise swapping was on, and the latest held-out calibration (date, agreement, false-pass rate, kappa). Every grade stores the judge version.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag interview">Interview</span> “Can we just use our production model to grade its own outputs?”</summary>
+      <div><p>You can, but expect self-preference, and you're measuring it with a ruler that changes whenever the production model changes. Better: a pinned judge from a different family (or a panel), narrow binary criteria with evidence, swapped pairwise comparisons, and a held-out human calibration that the judge must pass. Use code for anything checkable, so the judge's job is small.</p></div>
+    </details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <ul class="sources">
+    <li><strong>Lianmin Zheng et al., “Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena”</strong> (NeurIPS 2023 Datasets and Benchmarks).<span class="why">The study that established LLM judges, with measurements of position, verbosity and self-enhancement bias.</span></li>
+    <li><strong>Peiyi Wang et al., “Large Language Models are not Fair Evaluators”</strong> (2023).<span class="why">A detailed look at position bias and calibration by evaluating both orders.</span></li>
+    <li><strong>Yang Liu et al., “G-Eval: NLG Evaluation using GPT-4 with Better Human Alignment”</strong> (EMNLP 2023).<span class="why">Evaluation steps plus form-filling, with probability-weighted scores.</span></li>
+    <li><strong>Pat Verga et al., “Replacing Judges with Juries: Evaluating LLM Generations with a Panel of Diverse Models”</strong> (2024).<span class="why">Panels of smaller judges from different families can beat one large judge.</span></li>
+    <li><strong>Arjun Panickssery et al., “LLM Evaluators Recognize and Favor Their Own Generations”</strong> (2024).<span class="why">Evidence for self-preference.</span></li>
+    <li><strong>Yann Dubois et al., “Length-Controlled AlpacaEval”</strong> (2024).<span class="why">Measuring and removing verbosity bias from automatic win rates.</span></li>
+    <li><strong>Shreya Shankar et al., “Who Validates the Validators?”</strong> (UIST 2024).<span class="why">Aligning judges with human preferences, and criteria drift.</span></li>
+    <li><strong>Mingchen Zhuge et al., “Agent-as-a-Judge: Evaluate Agents with Agents”</strong> (2024).<span class="why">Judges that use tools to inspect an agent's work. Previewed here, covered in Chapter 27.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-07">
+    <h2 id="recall-07" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>A judge is an instrument: model + rubric + output format. Calibrate it before trusting it.</li>
+      <li>Pointwise (good enough?), pairwise (better?), reference-guided (same substance?).</li>
+      <li>Narrow binary criteria with definitions, anchors, examples and exclusions; give the evidence; reasoning before verdict; structured output.</li>
+      <li>Biases: position, verbosity, self-preference, sycophancy, leniency, format, injection. Swap orders, exclude length, use another family or a panel.</li>
+      <li>Tune on development labels, report on held-out: agreement, false-pass rate, kappa.</li>
+      <li>Pin the judge's model and prompt; re-calibrate on change; use code for anything code can check.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="07">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="06-code-graders.html"><small>Previous · Chapter 06</small>Code-based graders</a>
+    <a class="next" href="08-human-evaluation.html"><small>Next · Chapter 08</small>Human evaluation and agreement</a>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* Position-bias simulator. P(judge picks the first slot) = sigmoid(k * (quality_first - quality_second) + bias). */
+(function () {
+  var gapIn = document.getElementById("pb-gap"), biasIn = document.getElementById("pb-bias");
+  if (!gapIn || !biasIn) return;
+  var K = 1.5;
+  function sig(x) { return 1 / (1 + Math.exp(-x)); }
+  var rows = document.querySelectorAll("#pb-bars .bar-row"), out = document.getElementById("pb-out");
+  function set(i, v) {
+    rows[i].querySelector(".bar-fill").style.width = (v * 100).toFixed(1) + "%";
+    rows[i].querySelector(".bar-val").textContent = Math.round(v * 100) + "%";
+  }
+  function render() {
+    var g = parseFloat(gapIn.value), b = parseFloat(biasIn.value);
+    document.getElementById("pb-gap-out").textContent = g.toFixed(1);
+    document.getElementById("pb-bias-out").textContent = b.toFixed(1);
+    var pFirstA = sig(K * (-g) + b);          /* order 1: A first; P(judge picks A) */
+    var pFirstB = sig(K * g + b);             /* order 2: B first; P(judge picks B) */
+    var bSingle = 1 - pFirstA, bBoth = (bSingle + pFirstB) / 2, bTrue = sig(K * g);
+    var flips = pFirstA * pFirstB + (1 - pFirstA) * (1 - pFirstB);
+    set(0, bSingle); set(1, bBoth); set(2, bTrue);
+    var who = g > 0.05 ? "B is the better reply" : g < -0.05 ? "A is the better reply" : "The replies are equally good";
+    var single = Math.round(bSingle * 100), both = Math.round(bBoth * 100), fl = Math.round(flips * 100);
+    out.textContent = who + ". With A always shown first, B wins " + single + "% of comparisons; judged in both orders and averaged, " +
+      both + "%; an unbiased judge would give " + Math.round(bTrue * 100) + "%. " + fl + "% of individual verdicts flip when the order is swapped." +
+      (g > 0.05 && bSingle < 0.5 ? " The better reply looks worse in a single fixed order." : "");
+  }
+  gapIn.addEventListener("input", render);
+  biasIn.addEventListener("input", render);
+  render();
+})();
+</script>
+</body>
+</html>

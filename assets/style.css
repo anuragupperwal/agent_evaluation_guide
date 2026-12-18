@@ -968,3 +968,19 @@ table.wide { min-width: 680px; }
 .dg .sw-fill-s1 { fill: var(--s1); stroke: none; }
 .dg .sw-fill-s2 { fill: var(--s2); stroke: none; }
 .dg .sw-fill-s3 { fill: var(--s3); stroke: none; }
+/* Long prose-like code (prompts) wraps instead of scrolling sideways. */
+pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---------- ask-or-act exercise (chapter 09) ---------- */
+.aa-item { border-top: 1px solid var(--line-soft); padding: 12px 0; }
+.aa-item:first-child { border-top: 0; padding-top: 4px; }
+.aa-ctx { font-family: var(--font-mono); font-size: var(--step--2); color: var(--muted); margin: 0 0 4px; }
+.aa-msg { font-style: italic; margin: 0 0 8px; }
+.aa-item .choice-row { margin: 0 0 6px; }
+.aa-fb { font-size: var(--step--1); margin: 0; }
+.aa-fb.ok { color: var(--accent); }
+.aa-fb.no { color: var(--red); }
+.aa-list { margin: 4px 0 0; }
+/* Long code inside narrow widget tables wraps instead of pushing columns off-screen. */
+#am-table td code { white-space: normal; overflow-wrap: anywhere; font-size: 0.8em; }
+#am-table td:last-child { white-space: nowrap; }

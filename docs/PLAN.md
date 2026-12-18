@@ -1,6 +1,6 @@
 # Plan: a visual study guide to agent evaluation
 
-Status: **confirmed and in progress** (2026-11-27). Sessions 1–5 are done: the design system, the home page, and Chapters 01–05 (all of Part 1). The guide lives at the repository root; this `docs/` folder sits next to it.
+Status: **confirmed and in progress** (2026-11-27). Sessions 1–11 are done: the design system, the home page, and Chapters 01–11 (Parts 1 and 2 complete; Part 3 in progress). The guide lives at the repository root; this `docs/` folder sits next to it.
 
 The detailed, per-chapter contract (scope of every chapter, template rules, release steps, how to run the checks) is in **`PROGRESS.md`** at the repository root. This file is the high-level plan and the decisions behind it.
 
@@ -56,6 +56,12 @@ Header with level chip, reading time, part strip and lifecycle mini-map → **Pr
 - **Session 3 (done, 2026-11-30):** Chapter 03, The vocabulary of evaluation.
 - **Session 4 (done, 2026-11-30):** Chapter 04, The agent lifecycle as an evaluation surface.
 - **Session 5 (done, 2026-11-30):** Chapter 05, Metrics 101. Part 1 complete.
-- **Sessions 6–28:** one chapter each, in order. To start one, say "build the next chapter".
+- **Session 6 (done, 2026-12-01):** Chapter 06, Code-based graders. Part 2 begins.
+- **Session 7 (done, 2026-12-01):** Chapter 07, LLM-as-a-judge.
+- **Session 8 (done, 2026-12-04):** Chapter 08, Human evaluation and agreement. Part 2 complete.
+- **Session 9 (done, 2026-12-07):** Chapter 09, Input, invocation and understanding. Part 3 begins.
+- **Session 10 (done, 2026-12-14):** Chapter 10, Planning and reasoning.
+- **Session 11 (done, 2026-12-14):** Chapter 11, Tool use.
+- **Sessions 12–28:** one chapter each, in order. To start one, say "build the next chapter".
 - **Sessions 29–30:** glossary and cheat sheet.
 - Each session: write the chapter, link it from the previous chapter and the home page, run the checks (`check.py`, `chain.py`, svglint, phone, jscheck, screenshots), update PROGRESS.md and `docs/DISCUSSION_LOG.md`.

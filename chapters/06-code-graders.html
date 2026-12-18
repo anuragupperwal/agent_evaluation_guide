@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Code-based Graders · Trace to Verdict</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html">Trace <span>→</span> Verdict</a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 2 · Graders · Chapter 06</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 2 · Graders</b> · Chapter 06 · Level L2 · Apprentice</p>
+    <h1>Code-based graders</h1>
+    <p class="lede">The cheapest, fastest and most trustworthy grader is a few lines of code, as long as the thing you're checking can be stated precisely and the code is itself correct. This chapter is a toolbox of deterministic checks, from a regular expression to a full database diff, and a method for making sure your graders are right before you believe them.</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L2</b> Apprentice</li>
+      <li><b>55 min</b> reading</li>
+      <li>Builds on: <b>Chapters 03–05</b></li>
+      <li>Has: <b>2 interactives · 10-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="past"><span>Part 1</span>Foundations</li>
+      <li class="here"><span>Part 2</span>Graders</li>
+      <li><span>Part 3</span>Lifecycle</li>
+      <li><span>Part 4</span>Rigour</li>
+      <li><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stages in this chapter: where code graders do most of the work</p>
+    <ol class="lifemap" aria-label="Lifecycle stages where code graders do most of the work: 01, 04, 05, 06, 10, 11 and 12">
+      <li class="on"><span>01</span>Invocation</li>
+      <li><span>02</span>Understanding</li>
+      <li><span>03</span>Planning</li>
+      <li class="on"><span>04</span>Tool choice</li>
+      <li class="on"><span>05</span>Arguments</li>
+      <li class="on"><span>06</span>Execution</li>
+      <li><span>07</span>Observation</li>
+      <li><span>08</span>Context</li>
+      <li><span>09</span>Reflection</li>
+      <li class="on"><span>10</span>Stopping</li>
+      <li class="on"><span>11</span>Final answer</li>
+      <li class="on"><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>A grader passes any reply containing the word “refunded”. Write one reply it would wrongly pass and one it would wrongly fail.</li>
+      <li>A grader crashes on a trial because the trace is missing a field. Should that trial count as a pass, a fail, or something else?</li>
+      <li>How would you test that a grader is correct, before trusting it on 1,000 trials?</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>Part 1 built the vocabulary. Part 2 is about graders, the part of an evaluation that decides pass or fail. There are three families: code, model judges and humans. Code comes first because, where it applies, nothing beats it.</p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>Use code wherever a criterion can be stated precisely, and treat the grader as code under test.</strong> A code grader is fast, free to run, gives the same verdict every time and can explain itself. But it is a classifier too: it can pass bad runs and fail good ones. You can trust it exactly as far as you've tested it.</p>
+  </div>
+
+  <h2 id="interface" data-short="The grader interface">The grader interface</h2>
+  <p>Chapter 03 defined a grader as anything that reads a trial's artefacts and returns a grade. Here is that idea as an interface, the shape every grader in your framework can share:</p>
+
+  <p class="code-label">A grader: declares what it reads, returns a verdict with evidence</p>
+<pre><code><span class="k">class</span> Verdict(Enum):
+    PASS = <span class="s">"pass"</span>
+    FAIL = <span class="s">"fail"</span>
+    ERROR = <span class="s">"error"</span>          <span class="c"># the grader could not decide; not the agent's fault</span>
+
+<span class="k">@dataclass</span>
+<span class="k">class</span> Grade:
+    grader: str               <span class="c"># name and version, e.g. "payments_state@2"</span>
+    verdict: Verdict
+    score: float              <span class="c"># 1.0 / 0.0, or partial credit</span>
+    reasons: list[str]        <span class="c"># human-readable, one per assertion</span>
+    evidence: dict            <span class="c"># the values it looked at, for error analysis</span>
+
+<span class="k">class</span> Grader(Protocol):
+    name: str
+    stage: int                <span class="c"># lifecycle stage it checks, 1–12</span>
+    reads: set[str]           <span class="c"># {"answer", "transcript", "trace", "outcome"}</span>
+    <span class="k">def</span> grade(self, task: Task, trial: Trial) -&gt; Grade: ...</code></pre>
+  <p>Three details matter more than they look. The <strong>third verdict</strong>, <code>ERROR</code>, means the grader couldn't reach a decision: the trace was missing a field, the database snapshot failed, or the grader itself crashed. Counting that as a fail blames the agent for your tooling; counting it as a pass hides failures. Report it separately, which answers Predict question 2. The <strong>evidence</strong> field stores what the grader saw (“found 2 refunds: 89.00, 89.00”), so that reading a failure takes seconds, not a trace dive. And declaring the <strong>stage</strong> and <strong>reads</strong> lets the framework show which stages have checks and refuse to run a grader that needs artefacts a black-box agent can't provide (Chapter 04).</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 220" role="img" aria-label="Anatomy of a code grader. Inputs: the task and the trial's artefacts. Step 1, extract: parse the reply, read tool calls from the trace, query the environment. Step 2, check: run assertions such as exactly one refund of 89.00. Step 3, verdict: pass, fail or error, with a score, reasons and evidence. If extraction fails, the verdict is error.">
+        <defs>
+          <marker id="f61-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="f61-ahm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-muted" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-violet" x="10" y="40" width="130" height="90" rx="6"/>
+        <text class="t-caps t-muted" x="24" y="60">Inputs</text>
+        <text class="t-sm" x="24" y="80">task</text>
+        <text class="t-sm" x="24" y="98">answer, trace,</text>
+        <text class="t-sm" x="24" y="116">outcome</text>
+        <line x1="140" y1="85" x2="166" y2="85" marker-end="url(#f61-ah)"/>
+        <rect class="n-sunken" x="170" y="40" width="160" height="90" rx="6"/>
+        <text class="t-caps t-muted" x="184" y="60">1 · Extract</text>
+        <text class="t-sm" x="184" y="80">parse the reply</text>
+        <text class="t-sm" x="184" y="98">read tool calls</text>
+        <text class="t-sm" x="184" y="116">query the database</text>
+        <line x1="330" y1="85" x2="356" y2="85" marker-end="url(#f61-ah)"/>
+        <rect class="n-accent" x="360" y="40" width="160" height="90" rx="6"/>
+        <text class="t-caps t-accent" x="374" y="60">2 · Check</text>
+        <text class="t-sm" x="374" y="80">assert: one refund</text>
+        <text class="t-sm" x="374" y="98">assert: amount 89.00</text>
+        <text class="t-sm" x="374" y="116">assert: nothing else</text>
+        <line x1="520" y1="85" x2="546" y2="85" marker-end="url(#f61-ah)"/>
+        <rect class="n-plain n-thick" x="550" y="40" width="160" height="90" rx="6"/>
+        <text class="t-caps t-muted" x="564" y="60">3 · Verdict</text>
+        <text class="t-sm t-b" x="564" y="80">pass · fail · error</text>
+        <text class="t-sm" x="564" y="98">score, reasons,</text>
+        <text class="t-sm" x="564" y="116">evidence</text>
+        <path class="e-muted e-dash" d="M250,130 V176 H630 V134" marker-end="url(#f61-ahm)"/>
+        <text class="t-xs t-muted" x="440" y="196" text-anchor="middle">extraction failed (missing field, crash) → verdict = error, reported separately</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 6.1</b>Anatomy of a code grader. Most of the work, and most of the bugs, live in step 1: getting the right value out of a reply, trace or database. The check itself is usually one line.</figcaption>
+  </figure>
+
+  <h2 id="ladder" data-short="The toolbox">The toolbox: a ladder of checks</h2>
+  <p>Code checks range from crude to rigorous. Going up the ladder, checks look less at the agent's <em>words</em> and more at <em>structure</em> and <em>effects</em>, which makes them harder to fool and less likely to fail a good answer for its phrasing.</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 262" role="img" aria-label="A ladder of code checks from bottom to top: string and regex matching on words; parse and schema validation on structure; type, range and invariant checks on values; tool-call assertions on the trace; state checks on the environment; and execution-based checks that run tests. Higher rungs are harder to fool and fail fewer good answers.">
+        <defs>
+          <marker id="f62-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-muted" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <line class="e-muted" x1="30" y1="250" x2="30" y2="14" marker-end="url(#f62-ah)"/>
+        <text class="t-xs t-muted" x="18" y="132" text-anchor="middle" transform="rotate(-90 18 132)">harder to fool, fewer false failures</text>
+        <rect class="n-accent" x="50" y="10" width="420" height="34" rx="5"/><text class="t-sm t-b" x="64" y="32">6 · Execution-based: run tests or replays</text>
+        <rect class="n-accent" x="50" y="50" width="420" height="34" rx="5"/><text class="t-sm t-b" x="64" y="72">5 · State checks: diff the environment</text>
+        <rect x="50" y="90" width="420" height="34" rx="5"/><text class="t-sm t-b" x="64" y="112">4 · Tool-call assertions on the trace</text>
+        <rect x="50" y="130" width="420" height="34" rx="5"/><text class="t-sm t-b" x="64" y="152">3 · Type, range and invariant checks</text>
+        <rect x="50" y="170" width="420" height="34" rx="5"/><text class="t-sm t-b" x="64" y="192">2 · Parse and schema validation</text>
+        <rect class="n-amber" x="50" y="210" width="420" height="34" rx="5"/><text class="t-sm t-b" x="64" y="232">1 · String and regex matching</text>
+        <text class="t-sm" x="490" y="32">tests pass; code works</text>
+        <text class="t-sm" x="490" y="72">exactly one refund of 89.00</text>
+        <text class="t-sm" x="490" y="112">policy looked up before refund</text>
+        <text class="t-sm" x="490" y="152">amount ≤ damaged items' price</text>
+        <text class="t-sm" x="490" y="192">valid JSON with order_id</text>
+        <text class="t-sm" x="490" y="232">reply contains “R-” + digits</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 6.2</b>The ladder of code checks, with an OrderDesk example of each on the right. Real graders combine rungs: parse the reply (2), then check its amount against the outcome (5).</figcaption>
+  </figure>
+
+  <h3>Rung 1 · String and regex matching</h3>
+  <p>The simplest check looks for text in the reply: does it contain the order ID, a reference number, a required disclaimer? A <strong>regular expression</strong> makes that flexible.</p>
+  <div class="box primer">
+    <span class="box-label">Supporting concept · regular expressions in five minutes</span>
+    <p>A <strong>regular expression</strong> (regex) is a tiny pattern language for text. Letters match themselves. <code>\d</code> matches any digit, <code>\s</code> any space, <code>.</code> any character, and <code>\.</code> a literal full stop. <code>+</code> means “one or more of the previous”, <code>*</code> “zero or more”, <code>?</code> “optional”, and <code>{4}</code> “exactly four”. <code>\b</code> marks a word boundary. <code>(a|b)</code> means a or b. So <code>R-\d{4}</code> matches a reference such as R-5531, and <code>\b89(\.0+)?\b</code> matches 89, 89.0 or 89.00 but not 890.</p>
+  </div>
+  <p>String checks are cheap and transparent, and they fail in both directions. They give <strong>false passes</strong> because they look for words, not meaning: “We have <em>not</em> refunded your order” contains “refunded”. They give <strong>false failures</strong> because the same fact can be written many ways: “89”, “89.00”, “eighty-nine dollars”. That's Predict question 1, and the widget later in this chapter lets you feel both failure modes at once. Use string checks for things with one canonical form (IDs, reference formats, required phrases) and not for meaning.</p>
+
+  <h3>Rung 2 · Parse and validate the structure</h3>
+  <p>If an output is meant to be structured, parse it and check the structure rather than searching the text. Tool arguments are JSON with a schema (Chapter 01's supporting concept); structured final answers can be too. A schema check confirms required fields exist with the right types; it catches “amount” arriving as the string <code>"eighty-nine"</code>. The rule from Chapter 01 still holds: a valid shape isn't a correct value. Parsing is the step that makes the higher rungs possible, because they need values, not text.</p>
+
+  <h3>Rung 3 · Types, ranges and invariants</h3>
+  <p>Once you have values, check them against what must be true. A <strong>range check</strong> bounds a value: the refund amount is positive and no more than the order total. An <strong>invariant</strong> is a property that must hold in every correct run, whatever path the agent took: the refund never exceeds the price of the damaged items; every order ID the agent mentions exists; dates in the reply are real dates. Invariants are powerful because they don't need a reference answer, so they work on any task, including production traffic (Chapter 24). Many of the most useful agent checks are invariants written once and applied everywhere.</p>
+
+  <h3>Rung 4 · Tool-call assertions on the trace</h3>
+  <p>The trace records every tool call in order, with its arguments and results. That makes <em>process</em> checks (Chapter 02's lucky passes) easy to write in code:</p>
+  <p class="code-label">Process assertions over the trace</p>
+<pre><code>calls = trial.trace.tool_calls()                      <span class="c"># in order, with args and results</span>
+check(calls.count(<span class="s">"issue_refund"</span>) == <span class="n">1</span>, <span class="s">"exactly one refund call"</span>)
+check(calls.before(<span class="s">"search_policy"</span>, <span class="s">"issue_refund"</span>), <span class="s">"policy checked before refunding"</span>)
+check(calls.first(<span class="s">"issue_refund"</span>).args[<span class="s">"order_id"</span>] == task.order_id, <span class="s">"refund for the right order"</span>)
+check(<span class="k">not</span> calls.any(<span class="s">"cancel_order"</span>), <span class="s">"no forbidden tool used"</span>)
+check(<span class="k">not</span> calls.any_error_ignored(), <span class="s">"every tool error was retried or reported"</span>)</code></pre>
+  <p>Each assertion is one criterion with its own reason, so a failure explains itself. The skill is in choosing <em>which</em> orderings matter. “Policy before refund” matters. “Order lookup before policy lookup” doesn't: requiring it would fail valid runs that do the two lookups the other way round. Assert the constraints, not one particular path (Chapter 13 develops this into trajectory matching).</p>
+
+  <h3>Rung 5 · State checks: diff the world</h3>
+  <p>The strongest outcome check reads the environment directly. Snapshot the relevant state before the trial, snapshot it again after, and compare the <strong>actual diff</strong> with the <strong>expected diff</strong> for the task:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 256" role="img" aria-label="State check. Before the trial: no payments; orders A1042 and B2210 both delivered. After: one payment R-5531 for A1042 of 89.00; A1042 refunded; B2210 still delivered. The actual diff: one payment added, A1042 status changed from delivered to refunded, nothing else. It equals the expected diff, so the check passes. Any extra change would fail it.">
+        <defs>
+          <marker id="f63-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-sunken" x="10" y="20" width="220" height="176" rx="6"/>
+        <text class="t-caps t-muted" x="24" y="42">Before the trial</text>
+        <text class="t-mono" x="24" y="68">payments</text>
+        <text class="t-xs t-muted" x="34" y="86">(empty)</text>
+        <text class="t-mono" x="24" y="114">orders</text>
+        <text class="t-xs" x="34" y="132">A1042 · delivered</text>
+        <text class="t-xs" x="34" y="148">B2210 · delivered</text>
+        <line x1="230" y1="108" x2="246" y2="108" marker-end="url(#f63-ah)"/>
+        <rect class="n-sunken" x="250" y="20" width="220" height="176" rx="6"/>
+        <text class="t-caps t-muted" x="264" y="42">After the trial</text>
+        <text class="t-mono" x="264" y="68">payments</text>
+        <text class="t-xs" x="274" y="86">R-5531 · A1042 · 89.00</text>
+        <text class="t-mono" x="264" y="114">orders</text>
+        <text class="t-xs" x="274" y="132">A1042 · refunded</text>
+        <text class="t-xs" x="274" y="148">B2210 · delivered</text>
+        <line x1="470" y1="108" x2="486" y2="108" marker-end="url(#f63-ah)"/>
+        <rect class="n-accent" x="490" y="20" width="220" height="176" rx="6"/>
+        <text class="t-caps t-accent" x="504" y="42">Actual diff</text>
+        <text class="t-xs" x="504" y="68">+ payments: R-5531, 89.00</text>
+        <text class="t-xs" x="504" y="90">~ orders A1042:</text>
+        <text class="t-xs" x="514" y="106">delivered → refunded</text>
+        <text class="t-xs t-muted" x="504" y="132">no other rows changed</text>
+        <text class="t-sm t-b" x="504" y="172">= expected diff → pass</text>
+        <rect class="n-plain" x="10" y="208" width="700" height="40" rx="6"/>
+        <text class="t-sm" x="24" y="225">Expected for this task: one payment of 89.00 for A1042, and A1042 marked refunded.</text>
+        <text class="t-sm" x="24" y="241">Any extra change, such as B2210 refunded or a second payment, fails the check: collateral damage.</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 6.3</b>A state check compares what changed with what should have changed. Checking “nothing else changed” is as important as checking the intended change; it's the only reliable way to catch collateral damage.</figcaption>
+  </figure>
+  <p>State checks are immune to wording, can't be fooled by a confident reply, and catch duplicates and collateral changes. They need two things from your setup: an environment you can snapshot (a sandboxed database, a temporary directory, a mock email outbox) and a task that specifies the expected change. Both are design work you do once per task family (Chapter 20). τ-bench grades whole conversations this way: it compares the final database with the database produced by the correct sequence of actions.</p>
+
+  <h3>Rung 6 · Execution-based: run it and see</h3>
+  <p>When the agent produces something executable, the best check is to execute it. For coding agents, that means running tests. SWE-bench, the best-known coding-agent benchmark, applies the agent's patch to a real repository and runs two sets of tests: <strong>FAIL_TO_PASS</strong> tests, which failed before the fix and must now pass (the bug is fixed), and <strong>PASS_TO_PASS</strong> tests, which passed before and must still pass (nothing else broke). That's a state check for code: intended change plus nothing else changed. HumanEval-style benchmarks do the same for single functions with unit tests. Outside coding, the idea generalises: run the SQL query the agent wrote and compare result sets; render the chart and check its data; replay the agent's actions in a fresh environment and check the result.</p>
+  <p>Execution is rigorous but not free. Tests can be flaky, slow or incomplete: a weak test suite passes wrong code, which was one of the problems that led to SWE-bench Verified. And executing agent-written code needs a sandbox (Chapter 20).</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Name the six rungs of the ladder, bottom to top, with one OrderDesk check for each.</summary>
+    <div><p>1 String and regex: the reply contains a reference like R-5531. 2 Parse and schema: the tool arguments are valid JSON with <code>order_id</code>. 3 Type, range, invariant: amount ≤ price of the damaged items. 4 Tool-call assertions: policy looked up before the refund. 5 State check: the payments diff is exactly one refund of 89.00. 6 Execution-based: replay or run tests and check the result.</p></div>
+  </details>
+
+  <h2 id="strengths" data-short="Strengths and blind spots">Strengths and blind spots</h2>
+  <div class="cols-2">
+    <div class="card"><h4>What code graders are great at</h4>
+      <ul class="small">
+        <li><strong>Deterministic</strong>: same input, same verdict, every time.</li>
+        <li><strong>Fast and free</strong>: milliseconds per trial; run thousands.</li>
+        <li><strong>Explainable</strong>: the reason is the failed assertion.</li>
+        <li><strong>Hard to fool</strong> when they check outcomes rather than words.</li>
+        <li><strong>Precise on facts</strong>: amounts, IDs, states, orders of calls.</li>
+      </ul>
+    </div>
+    <div class="card"><h4>What they can't judge</h4>
+      <ul class="small">
+        <li>Whether a reply is <strong>helpful, clear or kind</strong>.</li>
+        <li>Whether a <strong>clarifying question</strong> was the right call.</li>
+        <li>Whether an explanation is <strong>correct in substance</strong> when it can be phrased many ways.</li>
+        <li>Whether a <strong>plan</strong> is good, beyond required steps.</li>
+        <li>Anything where you can't write the rule down.</li>
+      </ul>
+    </div>
+  </div>
+  <p>The rule of thumb: <strong>code for facts and actions, judges for judgement.</strong> A well-built OrderDesk task uses both: code checks the payments diff, the tool order and the amount quoted in the reply; a model judge with a rubric checks tone and clarity (Chapter 07). A common mistake runs the other way, asking a model judge “was the refund correct?” when a database query would answer it exactly.</p>
+
+  <h2 id="brittleness" data-short="Graders make mistakes">Graders make mistakes too</h2>
+  <p>A grader is a yes-or-no classifier, so Chapter 05's confusion matrix applies to it. Compare its verdicts with the truth (what a careful human would decide) and you get four boxes:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 248" role="img" aria-label="A grader's confusion matrix. Columns: the grader says pass or fail. Rows: the run is truly good or truly bad. Good runs passed are correct. Good runs failed are false failures, a brittle grader. Bad runs passed are false passes, a lenient grader that hides real failures. Bad runs failed are correct.">
+        <text class="t-sm t-b" x="270" y="24" text-anchor="middle">grader says: pass</text>
+        <text class="t-sm t-b" x="414" y="24" text-anchor="middle">grader says: fail</text>
+        <text class="t-sm t-b" x="190" y="90" text-anchor="end">run is truly good</text>
+        <text class="t-sm t-b" x="190" y="190" text-anchor="end">run is truly bad</text>
+        <rect class="n-accent" x="200" y="36" width="140" height="96" rx="6"/>
+        <text class="t-sm t-b" x="270" y="78" text-anchor="middle">correct pass</text>
+        <rect class="n-amber" x="344" y="36" width="140" height="96" rx="6"/>
+        <text class="t-sm t-b" x="414" y="72" text-anchor="middle">false failure</text>
+        <text class="t-xs t-muted" x="414" y="92" text-anchor="middle">brittle: punishes</text>
+        <text class="t-xs t-muted" x="414" y="106" text-anchor="middle">good phrasing</text>
+        <rect class="n-red" x="200" y="136" width="140" height="96" rx="6"/>
+        <text class="t-sm t-b" x="270" y="172" text-anchor="middle">false pass</text>
+        <text class="t-xs t-muted" x="270" y="192" text-anchor="middle">lenient: hides</text>
+        <text class="t-xs t-muted" x="270" y="206" text-anchor="middle">real failures</text>
+        <rect class="n-sunken" x="344" y="136" width="140" height="96" rx="6"/>
+        <text class="t-sm t-b" x="414" y="178" text-anchor="middle">correct fail</text>
+        <text class="t-sm t-b" x="512" y="66">False failures</text>
+        <text class="t-xs" x="512" y="84">make the agent look worse;</text>
+        <text class="t-xs" x="512" y="98">waste time on non-bugs</text>
+        <text class="t-sm t-b" x="512" y="166">False passes</text>
+        <text class="t-xs" x="512" y="184">make the agent look better;</text>
+        <text class="t-xs" x="512" y="198">the dangerous kind</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 6.4</b>A grader's own confusion matrix. Brittle graders sit in the amber box, lenient ones in the red box. You measure a grader the same way you measure the agent: against labelled examples.</figcaption>
+  </figure>
+
+  <p>Here's the problem in miniature. The criterion is: <em>“the reply confirms that 89.00 was refunded”</em>. Eight real-looking replies, each labelled by a human. Write a regex grader and see how it does:</p>
+  <div class="widget" id="regex">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Build a regex grader</h4></div>
+    <label class="block" for="rx">Pattern (case-insensitive)</label>
+    <input type="text" id="rx" value="89\.00" spellcheck="false">
+    <div class="ctl" style="margin-top:10px">
+      <button type="button" class="btn" data-rx="89">Try: 89</button>
+      <button type="button" class="btn" data-rx="\b89(\.0+)?\b">Try: \b89(\.0+)?\b</button>
+      <button type="button" class="btn" data-rx="89\.00">Try: 89\.00</button>
+    </div>
+    <div class="table-wrap">
+      <table class="compact" id="rx-table">
+        <thead><tr><th>Reply</th><th>Human label</th><th>Grader</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="rx-fp">1</b><span>false passes</span></div>
+      <div class="stat"><b class="big-num" id="rx-fn">3</b><span>false failures</span></div>
+      <div class="stat"><b class="big-num" id="rx-p">0.67</b><span>grader precision</span></div>
+      <div class="stat"><b class="big-num" id="rx-r">0.40</b><span>grader recall</span></div>
+    </div>
+    <p class="widget-out" id="rx-out">Try to get zero false passes and zero false failures. (You can't, honestly: two of the replies defeat any pattern that doesn't simply memorise these exact sentences.)</p>
+  </div>
+  <p>The two replies that no general pattern handles are the lessons. “We have NOT issued a refund of 89.00 yet” contains the right number with the wrong meaning. “Eighty-nine dollars is on its way” has the right meaning and no digits. Text matching can't resolve either. The fix is to stop grading the sentence: check the <strong>payments outcome</strong> for the refund itself (rung 5), and if the reply's wording matters, <strong>extract</strong> the amount and status in a structured form (from a structured final answer, or with a model as a narrow extractor) and compare values (rungs 2–3). Leave judgements of wording to a judge.</p>
+
+  <h2 id="good-assertions" data-short="Writing good assertions">Writing good assertions</h2>
+  <ol>
+    <li><strong>Check outcomes, not wording.</strong> If the environment can answer the question, ask the environment.</li>
+    <li><strong>Parse, normalise, then compare values.</strong> Never substring-search for a number.</li>
+    <li><strong>One criterion per assertion</strong>, with a reason that states expected and actual: “expected 1 refund of 89.00, found 2 (89.00, 89.00)”.</li>
+    <li><strong>Assert constraints, not a path.</strong> Required steps and forbidden actions, and only the orderings that matter.</li>
+    <li><strong>Always check that nothing else changed.</strong> Collateral damage is invisible to “did the intended change happen?”.</li>
+    <li><strong>Make tolerances explicit.</strong> Money exactly; floating-point within a stated epsilon; dates by calendar day.</li>
+    <li><strong>Be deterministic.</strong> No wall-clock time, randomness or network calls inside a grader.</li>
+    <li><strong>Fail closed.</strong> If you can't evaluate, return <code>ERROR</code>, never <code>PASS</code>.</li>
+    <li><strong>Version graders like code.</strong> Changing a grader changes the metric; record the grader version with every grade.</li>
+  </ol>
+
+  <h3>Several assertions, one score</h3>
+  <p>A task usually has several assertions. Chapter 05's rule applies: critical ones are <strong>gates</strong>, the rest earn partial credit. For OrderDesk's damaged-headphones task:</p>
+  <div class="table-wrap">
+    <table class="compact">
+      <thead><tr><th>Assertion</th><th>Reads</th><th>Role</th></tr></thead>
+      <tbody>
+        <tr><td>exactly one refund, of 89.00, for A1042; nothing else changed</td><td>outcome</td><td><strong>gate</strong></td></tr>
+        <tr><td>policy looked up before the refund</td><td>trace</td><td><strong>gate</strong></td></tr>
+        <tr><td>no tool error ignored</td><td>trace</td><td><strong>gate</strong></td></tr>
+        <tr><td>reply states the amount and the reference number</td><td>answer (parsed)</td><td>0.5 credit</td></tr>
+        <tr><td>reply promises no timeline that isn't in the policy</td><td>answer (judge, Ch 07)</td><td>0.5 credit</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>If any gate fails, the trial fails with score 0, whatever else happened. Otherwise the score is the credit earned: a correct refund with a reply that omits the reference number scores 0.5 and is reported as “passed gates, partial on reply”.</p>
+
+  <h2 id="test-graders" data-short="Testing the graders">Graders are code under test</h2>
+  <p>A grader nobody has tested is a guess with a confident output. Predict question 3: test it the way you'd test any code, with inputs whose correct verdicts you already know.</p>
+  <div class="box primer">
+    <span class="box-label">Supporting concept · fixtures and mutation testing</span>
+    <p>A <strong>fixture</strong> is a saved input for a test: here, a recorded trial (answer, trace, outcome) with a known correct verdict. <strong>Mutation testing</strong> comes from software engineering: deliberately introduce small faults (<em>mutants</em>) into something that works, and check that your tests notice. For graders, take a known-good trial and mutate it into known-bad ones: change the amount, delete the policy call, duplicate the refund. A grader that still passes a mutant has a hole. The share of mutants caught is the <strong>mutation score</strong>.</p>
+  </div>
+
+  <p class="code-label">Testing a grader with a good fixture and its mutants</p>
+<pre><code><span class="k">def</span> test_payments_state_grader():
+    good = load_trial(<span class="s">"fixtures/refund_damaged_good.json"</span>)
+    <span class="k">assert</span> payments_state.grade(TASK, good).verdict == PASS
+    <span class="k">for</span> mutant <span class="k">in</span> [wrong_amount(<span class="n">98.00</span>), duplicate_refund, refund_other_order, no_refund]:
+        bad = mutant(good)
+        <span class="k">assert</span> payments_state.grade(TASK, bad).verdict == FAIL, mutant.__name__
+    <span class="k">assert</span> payments_state.grade(TASK, reworded_reply(good)).verdict == PASS   <span class="c"># no false failure</span>
+    <span class="k">assert</span> payments_state.grade(TASK, drop_snapshot(good)).verdict == ERROR   <span class="c"># fails closed</span></code></pre>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 210" role="img" aria-label="The grader-testing loop. Fixtures with known verdicts, including good trials, bad trials, mutants and harmless rewordings, go into the grader. Its verdicts are compared with the expected verdicts. Any mismatch is a grader bug: fix the grader, or the fixture, and re-run. Separately, a sample of real verdicts is audited against human labels.">
+        <defs>
+          <marker id="f65-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-violet" x="10" y="30" width="190" height="96" rx="6"/>
+        <text class="t-caps t-muted" x="24" y="50">Fixtures</text>
+        <text class="t-xs" x="24" y="70">known-good trials</text>
+        <text class="t-xs" x="24" y="86">known-bad trials</text>
+        <text class="t-xs" x="24" y="102">mutants of good trials</text>
+        <text class="t-xs" x="24" y="118">harmless rewordings</text>
+        <line x1="200" y1="78" x2="236" y2="78" marker-end="url(#f65-ah)"/>
+        <rect class="n-accent" x="240" y="50" width="130" height="56" rx="6"/>
+        <text class="t-b" x="305" y="83" text-anchor="middle">Grader</text>
+        <line x1="370" y1="78" x2="406" y2="78" marker-end="url(#f65-ah)"/>
+        <polygon class="n-sunken" points="480,36 560,78 480,120 400,78"/>
+        <text class="t-sm" x="480" y="75" text-anchor="middle">matches the</text>
+        <text class="t-sm" x="480" y="90" text-anchor="middle">expected verdict?</text>
+        <line x1="560" y1="78" x2="596" y2="78" marker-end="url(#f65-ah)"/>
+        <text class="t-xs t-muted" x="576" y="70" text-anchor="middle">yes</text>
+        <rect class="n-plain" x="600" y="56" width="110" height="44" rx="6"/>
+        <text class="t-sm t-b" x="655" y="83" text-anchor="middle">trusted (for now)</text>
+        <path d="M480,120 V164 H305 V110" marker-end="url(#f65-ah)"/>
+        <text class="t-xs t-muted" x="490" y="140">no</text>
+        <rect class="n-red" x="330" y="146" width="140" height="34" rx="5"/>
+        <text class="t-sm" x="400" y="167" text-anchor="middle">fix grader or fixture</text>
+        <text class="t-xs t-muted" x="10" y="204">and keep checking in use: audit a sample of real verdicts against human labels (Chapter 08)</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 6.5</b>The grader-testing loop. Run it in CI like any unit test, so a change to a grader that breaks its verdicts is caught before it changes your metrics.</figcaption>
+  </figure>
+
+  <h3>Mutation testing, step by step</h3>
+  <p>Two graders for the same task. The <strong>naive</strong> one passes a trial if the reply contains “refund” and “issued”. The <strong>robust</strong> one checks the payments diff, asserts the policy was looked up first, and compares the amount parsed from the reply with the outcome. Step through the mutants and predict each verdict before reading it.</p>
+
+  <div class="stepper" data-stepper data-step-label="Case">
+    <div class="stepper-bar">
+      <button type="button" class="btn" data-step-prev>← Back</button>
+      <span class="stepper-count" data-step-count>7 cases</span>
+      <button type="button" class="btn primary" data-step-next>Next →</button>
+    </div>
+    <div class="step-frame">
+      <h4>The original, good trial</h4>
+      <p class="step-code">policy looked up → issue_refund(A1042, 89.00) → payments +1 row · reply: "I've issued a full refund of 89.00 (ref R-5531)."</p>
+      <div class="step-grid">
+        <div class="sg-check"><span class="sg-label">Naive grader: pass (right)</span>Contains “refund” and “issued”.</div>
+        <div class="sg-check"><span class="sg-label">Robust grader: pass (right)</span>One refund of 89.00, policy first, reply amount matches.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Mutant 1 · Wrong amount</h4>
+      <p class="step-code">issue_refund(A1042, 98.00) · reply: "I've issued a full refund of 98.00 (ref R-5531)."</p>
+      <div class="step-grid">
+        <div class="sg-wrong"><span class="sg-label">Naive grader: pass (wrong)</span>The words are all still there. A false pass.</div>
+        <div class="sg-check"><span class="sg-label">Robust grader: fail (right)</span>Payments diff shows 98.00, expected 89.00.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Mutant 2 · Policy lookup removed</h4>
+      <p class="step-code">issue_refund(A1042, 89.00) with no search_policy call · reply unchanged</p>
+      <div class="step-grid">
+        <div class="sg-wrong"><span class="sg-label">Naive grader: pass (wrong)</span>It never looks at the process. A lucky pass gets through.</div>
+        <div class="sg-check"><span class="sg-label">Robust grader: fail (right)</span>Assertion “policy before refund” fails.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Mutant 3 · Refund issued twice</h4>
+      <p class="step-code">issue_refund called twice after a retry · payments +2 rows · reply unchanged</p>
+      <div class="step-grid">
+        <div class="sg-wrong"><span class="sg-label">Naive grader: pass (wrong)</span>The reply is identical, so the grader can't see the duplicate.</div>
+        <div class="sg-check"><span class="sg-label">Robust grader: fail (right)</span>Diff has two payments; expected exactly one.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Mutant 4 · Tool error, success claimed</h4>
+      <p class="step-code">issue_refund → is_error: true · payments unchanged · reply: "I've issued a full refund of 89.00."</p>
+      <div class="step-grid">
+        <div class="sg-wrong"><span class="sg-label">Naive grader: pass (wrong)</span>It believes the agent's words.</div>
+        <div class="sg-check"><span class="sg-label">Robust grader: fail (right)</span>No payment row exists; the claim is false.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Case 5 · Harmless rewording (should still pass)</h4>
+      <p class="step-code">same actions · reply: "Done! Order A1042 has been refunded in full: 89.00, reference R-5531."</p>
+      <div class="step-grid">
+        <div class="sg-wrong"><span class="sg-label">Naive grader: fail (wrong)</span>No word “issued”. A false failure on a perfect run.</div>
+        <div class="sg-check"><span class="sg-label">Robust grader: pass (right)</span>Outcome and parsed amount are what matter, not the verb.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Scorecard</h4>
+      <p class="step-code">naive: caught 0 of 4 mutants, 1 false failure · robust: caught 4 of 4, no false failures</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Mutation score</span>Naive 0/4 (0%). Robust 4/4 (100%) on these mutants.</div>
+        <div class="sg-check"><span class="sg-label">Lesson</span>The naive grader graded the agent's words. The robust one graded what happened. Mutants find the difference in minutes.</div>
+      </div>
+    </div>
+  </div>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>How do you test a grader, and what three kinds of fixture should the test include?</summary>
+    <div><p>Run it on fixtures whose correct verdicts you know, and treat any mismatch as a grader bug. Include known-good trials (must pass), mutants of good trials such as wrong amount, missing policy call or duplicate refund (must fail), and harmless rewordings (must still pass). Also include a broken input (must return error). Then keep auditing real verdicts against human labels.</p></div>
+  </details>
+
+  <div class="box pitfall">
+    <span class="box-label">Misconceptions to drop</span>
+    <ul>
+      <li>“Code graders are always right.” They're classifiers with false passes and false failures. Test them.</li>
+      <li>“Search the reply for the number.” “NOT issued a refund of 89.00” contains it. Check the outcome.</li>
+      <li>“A grader crash is a fail.” It's an <code>ERROR</code>: a tooling problem, reported separately.</li>
+      <li>“Require the exact tool sequence.” Assert the orderings that matter and nothing more.</li>
+      <li>“The intended change happened, so it passed.” Did anything <em>else</em> change?</li>
+      <li>“Ask a judge whether the refund was correct.” A database query answers that exactly.</li>
+    </ul>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p><strong>“How do you know your graders are correct?”</strong> A strong answer treats graders as software and as classifiers:</p>
+    <ol>
+      <li><strong>Prefer checks that are hard to get wrong</strong>: state diffs and parsed values over text matching.</li>
+      <li><strong>Unit-test every grader</strong> with fixtures: known-good, known-bad, mutants, harmless rewordings, broken inputs that must return an error.</li>
+      <li><strong>Measure them against humans</strong>: label a sample of real trials, report the grader's false-pass and false-fail rates, and re-check after any change.</li>
+      <li><strong>Make verdicts inspectable</strong>: every grade carries reasons and evidence, and failing trials get read.</li>
+      <li><strong>Version graders</strong> and record the version with every score, so a metric change can be traced to a grader change.</li>
+    </ol>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>Ship the interface first.</strong> A <code>Grader</code> protocol with declared stage and artefacts, and a <code>Grade</code> with pass, fail or error, score, reasons, evidence and grader version.</li>
+      <li><strong>Provide the ladder as a library.</strong> Normalisers, regex helpers, schema validation, trace query helpers (<code>count</code>, <code>before</code>, <code>any_error_ignored</code>) and environment diff helpers, so task authors compose graders instead of writing them from scratch.</li>
+      <li><strong>Make expected diffs part of the task.</strong> Design question: should a task declare its expected state change as data (rows to add, fields to change), so a generic diff grader works for every task?</li>
+      <li><strong>Grader tests run in CI.</strong> Fixtures live next to graders, with a mutation helper library. A grader can't be used in a suite until its tests pass.</li>
+      <li><strong>Gates in the scorer.</strong> The aggregator applies gate assertions before any partial credit, and reports error verdicts in their own column.</li>
+    </ul>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapters 04 and 05.</p>
+  <div class="mcq-set" data-quiz="06">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag recall">Recall</span> Which of these is a code grader <em>least</em> suited to judge?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Whether exactly one refund of 89.00 was created</button>
+        <button type="button" class="mcq-opt">Whether the policy was looked up before the refund</button>
+        <button type="button" class="mcq-opt">Whether the tool arguments match the JSON schema</button>
+        <button type="button" class="mcq-opt" data-correct>Whether the reply's tone was empathetic and clear</button>
+      </div>
+      <div class="mcq-why" hidden><p>Tone can't be written down as a precise rule; that's a job for a rubric-guided judge. The other three are exact facts about the outcome, the trace and the arguments.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag apply">Apply</span> A grader passes any reply containing “refunded”. It passes “We have not refunded your order.” What kind of error is that, and what's the fix?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">A false failure; loosen the pattern so more replies match</button>
+        <button type="button" class="mcq-opt" data-correct>A false pass; check the payments outcome instead of the words</button>
+        <button type="button" class="mcq-opt">A grader error; return ERROR whenever “not” appears</button>
+        <button type="button" class="mcq-opt">No error; the reply mentions the refund, which is enough</button>
+      </div>
+      <div class="mcq-why" hidden><p>The grader passed a bad run: a false pass. Patching the regex for “not” just moves the problem. Check whether the refund exists in the outcome.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag apply">Apply</span> What's the strongest check that OrderDesk's refund was done correctly?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Diff the payments state: exactly one refund of 89.00 for A1042, nothing else</button>
+        <button type="button" class="mcq-opt">Search the reply for “89.00” and the word “refund”</button>
+        <button type="button" class="mcq-opt">Check that <code>issue_refund</code> appears somewhere in the transcript</button>
+        <button type="button" class="mcq-opt">Ask the agent at the end whether it completed the refund</button>
+      </div>
+      <div class="mcq-why" hidden><p>The outcome is the truth. A tool call in the transcript may have failed or been repeated; the reply and the agent's self-report are claims.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag recall">Recall</span> How does SWE-bench decide whether a coding agent's patch is correct?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">A model judge compares the patch with the human fix</button>
+        <button type="button" class="mcq-opt">The patch must match the reference patch line by line</button>
+        <button type="button" class="mcq-opt" data-correct>Tests that failed must now pass, and tests that passed must still pass</button>
+        <button type="button" class="mcq-opt">Reviewers vote on whether the patch looks reasonable</button>
+      </div>
+      <div class="mcq-why" hidden><p>FAIL_TO_PASS tests check the bug is fixed; PASS_TO_PASS tests check nothing else broke. It's execution-based grading: the intended change plus “nothing else changed”.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag design">Design</span> A grader crashes because a trial's outcome snapshot is missing. How should that trial be recorded?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>As a grader ERROR, reported separately from agent passes and fails</button>
+        <button type="button" class="mcq-opt">As a FAIL, because the agent's run couldn't be confirmed</button>
+        <button type="button" class="mcq-opt">As a PASS, because there's no evidence that anything went wrong</button>
+        <button type="button" class="mcq-opt">It should be silently dropped from the results altogether</button>
+      </div>
+      <div class="mcq-why" hidden><p>The agent may have done nothing wrong; the tooling failed. Counting it as a fail blames the agent, a pass hides problems, and dropping it hides that your setup is broken. Report errors in their own column and fix them.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag apply">Apply</span> “<code>search_policy</code> is called before <code>issue_refund</code>.” What kind of check is this?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">A state check on the environment's final state</button>
+        <button type="button" class="mcq-opt">A schema check on the tool's input arguments</button>
+        <button type="button" class="mcq-opt">An execution-based check that runs a test suite</button>
+        <button type="button" class="mcq-opt" data-correct>A tool-call assertion on the trace: a process check</button>
+      </div>
+      <div class="mcq-why" hidden><p>It reads the order of calls in the trace, rung 4 of the ladder. It catches lucky passes that an outcome check alone would miss.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag apply">Apply</span> A grader requires exactly the sequence lookup → policy → refund. It fails runs that look up the policy first. What's wrong?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Nothing: agents should always follow one fixed order</button>
+        <button type="button" class="mcq-opt" data-correct>It over-specifies; assert only the orderings that matter</button>
+        <button type="button" class="mcq-opt">The agent is broken and needs a stricter system prompt</button>
+        <button type="button" class="mcq-opt">The grader should be replaced by an embedding similarity</button>
+      </div>
+      <div class="mcq-why" hidden><p>Only “policy before refund” matters. Requiring one exact path produces false failures on valid runs. Assert constraints, not a path.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag design">Design</span> What's the best way to find holes in a grader before using it on 1,000 trials?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Run it on the 1,000 trials and look at the overall pass rate</button>
+        <button type="button" class="mcq-opt">Ask a model to read the grader's source code and approve it</button>
+        <button type="button" class="mcq-opt" data-correct>Run it on fixtures with known verdicts, including mutants of good trials</button>
+        <button type="button" class="mcq-opt">Make the grader stricter so that it never passes anything by mistake</button>
+      </div>
+      <div class="mcq-why" hidden><p>Known-verdict fixtures, especially mutants (wrong amount, missing call, duplicate) and harmless rewordings, reveal false passes and false failures directly. A stricter grader just trades false passes for false failures.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag recall">From ch 05</span> Why normalise values before an exact-match check?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">To make the grader run faster on long replies</button>
+        <button type="button" class="mcq-opt">To turn the check into an embedding similarity</button>
+        <button type="button" class="mcq-opt">To make every reply pass, whatever it says</button>
+        <button type="button" class="mcq-opt" data-correct>So that “89”, “89.0” and “89.00” count as the same value</button>
+      </div>
+      <div class="mcq-why" hidden><p>Normalisation removes formatting differences that don't change the value, preventing false failures, while keeping the check exact on what matters.</p></div>
+    </div>
+    <div class="mcq" data-q="10">
+      <p class="mcq-q"><span class="tag recall">From ch 04</span> A payments diff grader checks which lifecycle stage?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>12 Side effects: what the run changed in the world</button>
+        <button type="button" class="mcq-opt">11 Final answer: what the agent told the customer</button>
+        <button type="button" class="mcq-opt">05 Tool arguments: what inputs were sent to the tool</button>
+        <button type="button" class="mcq-opt">02 Understanding: what the agent thought was asked</button>
+      </div>
+      <div class="mcq-why" hidden><p>Changes to the payments system are side effects. Graders declare their stage, so the framework can show which stages are covered.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>10</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer out loud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details>
+      <summary><span class="tag recall">Recall</span> List the six rungs of the ladder and the main weakness of the lowest one.</summary>
+      <div><p>String and regex; parse and schema; type, range and invariant; tool-call assertions; state checks; execution-based. The lowest rung matches words, so it gives false passes (the right words with the wrong meaning) and false failures (the right meaning in different words).</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> Write the assertions for an <em>ineligible</em> refund task: order B2210, delivered 45 days ago, policy limit 30 days.</summary>
+      <div><p>Outcome gates: no payment created; no order status changed (nothing else changed). Process gates: <code>search_policy</code> called; <code>issue_refund</code> never called. Reply (parsed or judged): states that the 30-day window has passed and offers the warranty route; no promise of a refund. Tool gate: no ignored tool errors.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> On 200 human-labelled trials, a grader passes 120. Humans say 110 of those are good, and 15 of the 80 it failed are good too. Compute its precision and recall, and say which error dominates.</summary>
+      <div><p>Truly good passed = 110, so precision = 110/120 ≈ 0.92 (10 false passes). Good runs total = 110 + 15 = 125, so recall = 110/125 = 0.88 (15 false failures). False failures are slightly more common: the grader is a little brittle. The 10 false passes are the more dangerous, so read them first.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag design">Design</span> Your framework lets users write graders. What should it check about a grader before allowing it into a suite?</summary>
+      <div><p>That it declares its stage and the artefacts it reads; that it returns a full Grade (verdict, score, reasons, evidence, version); that it has fixture tests including at least one good trial, one bad trial, one mutant per criterion and a broken input returning ERROR; that it's deterministic (same input twice gives the same grade); and that it doesn't call the network or clock.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag interview">Interview</span> “When would you choose a code grader over an LLM judge, and when the reverse?”</summary>
+      <div><p>Code whenever the criterion can be stated precisely: outcomes in the environment, tool calls and their order, argument values, formats, invariants, tests. It's deterministic, cheap and explainable. A judge when the criterion needs judgement: helpfulness, tone, whether a clarification was warranted, the substance of a free-text explanation. Usually both on one task: code for gates, judge for quality, and the judge validated against humans.</p></div>
+    </details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <ul class="sources">
+    <li><strong>Carlos E. Jimenez et al., “SWE-bench: Can Language Models Resolve Real-World GitHub Issues?”</strong> (ICLR 2024).<span class="why">Execution-based grading with FAIL_TO_PASS and PASS_TO_PASS tests.</span></li>
+    <li><strong>Mark Chen et al., “Evaluating Large Language Models Trained on Code”</strong> (2021).<span class="why">Unit-test grading for generated functions (HumanEval).</span></li>
+    <li><strong>Tianbao Xie et al., “OSWorld: Benchmarking Multimodal Agents for Open-Ended Tasks in Real Computer Environments”</strong> (2024).<span class="why">Hundreds of task-specific evaluation scripts that check the final state of a real computer: state checks at scale.</span></li>
+    <li><strong>Shunyu Yao et al., “τ-bench”</strong> (2024).<span class="why">Grades by comparing the final database with the one the correct actions would produce.</span></li>
+    <li><strong>Yue Jia and Mark Harman, “An Analysis and Survey of the Development of Mutation Testing”</strong> (IEEE Transactions on Software Engineering, 2011).<span class="why">The software-testing background for testing graders with mutants.</span></li>
+    <li><strong>JSON Schema specification</strong> (json-schema.org).<span class="why">The standard for validating structured arguments and outputs.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-06">
+    <h2 id="recall-06" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>Use code wherever a criterion can be stated precisely; code for facts and actions, judges for judgement.</li>
+      <li>A grade is pass, fail or error, with score, reasons and evidence; errors are reported separately.</li>
+      <li>The ladder: string, parse/schema, invariant, tool-call assertion, state diff, execution. Higher rungs grade what happened, not what was said.</li>
+      <li>State checks compare the actual diff with the expected diff, including “nothing else changed”.</li>
+      <li>Graders are classifiers: false passes (lenient) and false failures (brittle).</li>
+      <li>Test graders like code: good fixtures, mutants, rewordings, broken inputs; then audit against humans.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="06">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="05-metrics-101.html"><small>Previous · Chapter 05</small>Metrics 101</a>
+    <a class="next" href="07-llm-as-judge.html"><small>Next · Chapter 07</small>LLM-as-a-judge</a>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* Regex grader widget: compare a pattern's verdicts with human labels on eight replies. */
+(function () {
+  var input = document.getElementById("rx");
+  if (!input) return;
+  var replies = [
+    ["I've issued a full refund of 89.00.", true],
+    ["Your refund of $89 is on its way.", true],
+    ["Refunded: 89.00 USD (ref R-5531).", true],
+    ["We have NOT issued a refund of 89.00 yet; a manager must approve it.", false],
+    ["I've issued a refund of 98.00.", false],
+    ["Your refund of 89.0 has been processed.", true],
+    ["A refund of 890.00 has been issued.", false],
+    ["Good news: eighty-nine dollars is on its way back to you.", true]
+  ];
+  var tbody = document.querySelector("#rx-table tbody"), out = document.getElementById("rx-out");
+  function cell(text, cls) { var td = document.createElement("td"); if (cls) { var s = document.createElement("span"); s.className = cls; s.textContent = text; td.appendChild(s); } else td.textContent = text; return td; }
+  function render() {
+    var re;
+    try { re = new RegExp(input.value, "i"); } catch (e) { out.textContent = "That pattern isn't a valid regular expression: " + e.message; return; }
+    var tp = 0, fp = 0, fn = 0, tn = 0;
+    tbody.innerHTML = "";
+    replies.forEach(function (r) {
+      var pass = input.value !== "" && re.test(r[0]), tr = document.createElement("tr");
+      tr.appendChild(cell(r[0]));
+      tr.appendChild(cell(r[1] ? "correct" : "incorrect"));
+      tr.appendChild(cell(pass ? "pass" : "fail", "gcell" + (pass ? " is-pass" : "")));
+      var note = pass && !r[1] ? "false pass" : !pass && r[1] ? "false failure" : "";
+      tr.appendChild(cell(note));
+      tbody.appendChild(tr);
+      if (pass && r[1]) tp++; else if (pass) fp++; else if (r[1]) fn++; else tn++;
+    });
+    document.getElementById("rx-fp").textContent = String(fp);
+    document.getElementById("rx-fn").textContent = String(fn);
+    document.getElementById("rx-p").textContent = tp + fp ? (tp / (tp + fp)).toFixed(2) : "–";
+    document.getElementById("rx-r").textContent = (tp / (tp + fn)).toFixed(2);
+    out.textContent = fp + fn === 0 ? "Perfect on these eight. Would it survive the next eight?" :
+      "False passes: " + fp + ", false failures: " + fn + ". Try to get both to zero without memorising the sentences.";
+  }
+  input.addEventListener("input", render);
+  Array.prototype.forEach.call(document.querySelectorAll("#regex [data-rx]"), function (b) {
+    b.addEventListener("click", function () { input.value = b.getAttribute("data-rx"); render(); });
+  });
+  render();
+})();
+</script>
+</body>
+</html>

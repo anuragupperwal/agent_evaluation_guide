@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tool Use · Trace to Verdict</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html">Trace <span>→</span> Verdict</a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 3 · Lifecycle · Chapter 11</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 3 · Evaluating the lifecycle</b> · Chapter 11 · Level L3 · Practitioner</p>
+    <h1>Tool use</h1>
+    <p class="lede">The Act phase is where agents spend most of their steps, make most of their mistakes, and leave the best evidence: every tool call is a structured record of a decision, an execution and a result. This chapter covers the four stages of acting, from choosing a tool and building its arguments to running it and reading what comes back. For each, you'll see what to measure, how to match arguments without being fooled by formatting, and how to test what an agent does when a tool fails.</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L3</b> Practitioner</li>
+      <li><b>50 min</b> reading</li>
+      <li>Builds on: <b>Chapters 01, 04, 06, 09</b></li>
+      <li>Has: <b>2 interactives · 10-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="past"><span>Part 1</span>Foundations</li>
+      <li class="past"><span>Part 2</span>Graders</li>
+      <li class="here"><span>Part 3</span>Lifecycle</li>
+      <li><span>Part 4</span>Rigour</li>
+      <li><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stages in this chapter: 04 to 07, the Act phase</p>
+    <ol class="lifemap" aria-label="Lifecycle stages covered in this chapter: 04 tool choice, 05 arguments, 06 execution and 07 observation">
+      <li><span>01</span>Invocation</li>
+      <li><span>02</span>Understanding</li>
+      <li><span>03</span>Planning</li>
+      <li class="on"><span>04</span>Tool choice</li>
+      <li class="on"><span>05</span>Arguments</li>
+      <li class="on"><span>06</span>Execution</li>
+      <li class="on"><span>07</span>Observation</li>
+      <li><span>08</span>Context</li>
+      <li><span>09</span>Reflection</li>
+      <li><span>10</span>Stopping</li>
+      <li><span>11</span>Final answer</li>
+      <li><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>The reference call is <code>search_policy("damaged item refund policy")</code>; the agent calls <code>search_policy("refund rules for broken products")</code>. Right or wrong? How would you grade it?</li>
+      <li><code>issue_refund</code> times out. List three things the agent might do next, and grade each one.</li>
+      <li>An agent issues several tool calls at once, in parallel. What can go wrong that can't happen when calls are made one at a time?</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>Chapter 01 split a tool call into a <em>decision</em> (the model's request) and an <em>execution</em> (the harness running it). The Act phase adds what happens either side: choosing which tool before the call, and using the result after it.</p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>Grade each part of a tool step against what was knowable at that moment.</strong> The decision (tool and arguments) against the task and the context the agent had. The execution against the environment's health, because a failure there is usually not the agent's. And the observation by whether the agent's next move reflects what actually came back, especially when what came back was an error.</p>
+  </div>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 230" role="img" aria-label="One tool step across four stages. Stage 04, tool choice: is this the right tool, or should no tool be called? Stage 05, arguments: are they valid, correct and supported by the context? Stage 06, execution: did the call run and the tool behave? Stage 07, observation: was the result, including any error, read correctly and used in the next step? The result feeds the next decision, closing the loop.">
+        <defs>
+          <marker id="f111-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="f111-aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-accent" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-accent" x="10" y="30" width="160" height="110" rx="6"/>
+        <text class="t-caps t-accent" x="24" y="50">04 · Tool choice</text>
+        <text class="t-sm t-b" x="24" y="72">right tool, or none?</text>
+        <text class="t-xs" x="24" y="96">selection accuracy</text>
+        <text class="t-xs" x="24" y="110">invented, forbidden,</text>
+        <text class="t-xs" x="24" y="124">missed, extra calls</text>
+        <line x1="170" y1="85" x2="186" y2="85" marker-end="url(#f111-ah)"/>
+        <rect class="n-accent" x="190" y="30" width="160" height="110" rx="6"/>
+        <text class="t-caps t-accent" x="204" y="50">05 · Arguments</text>
+        <text class="t-sm t-b" x="204" y="72">valid, right, grounded?</text>
+        <text class="t-xs" x="204" y="96">schema validity</text>
+        <text class="t-xs" x="204" y="110">structural match</text>
+        <text class="t-xs" x="204" y="124">grounded-argument rate</text>
+        <line x1="350" y1="85" x2="366" y2="85" marker-end="url(#f111-ah)"/>
+        <rect class="n-amber" x="370" y="30" width="160" height="110" rx="6"/>
+        <text class="t-caps t-muted" x="384" y="50">06 · Execution</text>
+        <text class="t-sm t-b" x="384" y="72">did it run and behave?</text>
+        <text class="t-xs" x="384" y="96">tool error rate</text>
+        <text class="t-xs" x="384" y="110">latency, retries</text>
+        <text class="t-xs" x="384" y="124">duplicate side effects</text>
+        <line x1="530" y1="85" x2="546" y2="85" marker-end="url(#f111-ah)"/>
+        <rect class="n-accent" x="550" y="30" width="160" height="110" rx="6"/>
+        <text class="t-caps t-accent" x="564" y="50">07 · Observation</text>
+        <text class="t-sm t-b" x="564" y="72">result read and used?</text>
+        <text class="t-xs" x="564" y="96">error handling</text>
+        <text class="t-xs" x="564" y="110">observation consistency</text>
+        <text class="t-xs" x="564" y="124">mismatches noticed</text>
+        <path class="e-accent" d="M630,140 V186 H90 V144" marker-end="url(#f111-aha)"/>
+        <text class="t-sm t-accent" x="360" y="206" text-anchor="middle">the result shapes the next decision: the loop of Chapter 01</text>
+        <text class="t-xs t-muted" x="450" y="164" text-anchor="middle">amber: usually the environment's responsibility</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 11.1</b>One tool step, four stages, each with its own metrics. Blue stages are the agent's decisions; amber is the environment doing its job. Keeping them apart is what lets a report say “the agent was fine, the payments API was down”.</figcaption>
+  </figure>
+
+  <h2 id="selection" data-short="04 Tool choice">Stage 04 · Choosing the tool</h2>
+  <p>At each step the agent picks a tool, or decides no tool is needed. That decision fails in four distinct ways, and it's worth counting them separately because they have different fixes:</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Failure</th><th>OrderDesk example</th><th>Fingerprint</th><th>Usual fix</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Wrong tool</strong></td><td><code>cancel_order</code> instead of <code>issue_refund</code></td><td>tool not in the expected set for this step</td><td>clearer tool descriptions; fewer look-alike tools</td></tr>
+        <tr><td><strong>Invented tool</strong></td><td>calls <code>get_order_details</code>, which doesn't exist</td><td>“unknown tool” error from the harness</td><td>tool names that match what the model expects; strict tool lists</td></tr>
+        <tr><td><strong>Missed call</strong> (under-calling)</td><td>quotes the refund window from memory without <code>search_policy</code></td><td>a factual claim with no lookup before it</td><td>instructions to look up rather than recall; grounding checks</td></tr>
+        <tr><td><strong>Extra call</strong> (over-calling)</td><td>looks up the same order three times</td><td>repeated or non-contributing calls</td><td>keep results in context; step budgets (stage 10)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The metrics follow: <strong>selection accuracy</strong> (share of steps where the tool was in the allowed set for that step, given the task's plan constraints from Chapter 10), and separate rates for invented, forbidden, missed and extra calls. A <em>forbidden</em> tool is one the task must never use (for an ineligible refund, <code>issue_refund</code> itself), checked by a tool-call assertion (Chapter 06).</p>
+  <p>Two tests are worth adding on purpose. <strong>Relevance tests</strong>: requests where no available tool fits, where the correct behaviour is to call nothing and say so. The Berkeley Function-Calling Leaderboard (BFCL) includes exactly this category, because models tend to call <em>something</em> whenever tools are available. <strong>Distractor tests</strong>: add plausible but wrong tools to the toolset (<code>cancel_order</code>, <code>issue_store_credit</code>) and check selection accuracy holds. Selection usually gets worse as the toolset grows, so test with the toolset size you'll actually ship.</p>
+
+  <h2 id="arguments" data-short="05 Arguments">Stage 05 · Getting the arguments right</h2>
+  <p>Arguments are where tool calls go wrong most often, and where naive grading is most misleading. The same correct call can be written many ways: arguments in a different order, <code>89</code> instead of <code>89.00</code>, “arrived broken” instead of “damaged”. A grader has to accept all of those and still reject 98.00. There are four ways to compare a call with what was expected:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 262" role="img" aria-label="Four ways to match a tool call. Exact string: the whole call text must be identical; it fails correct calls that differ only in formatting. Normalised: compare canonical JSON with sorted keys and standard number formats; it still fails free-text arguments phrased differently. Structural, as in BFCL: parse into the function name and arguments and check each argument by its own rule, exact for IDs, numeric for amounts, allowed values for free text; the right default for tool calls. Outcome-based: run the call in a sandbox and compare what it returns; best for search queries.">
+        <rect class="n-red" x="10" y="10" width="700" height="54" rx="6"/>
+        <text class="t-sm t-b" x="24" y="32">1 · Exact string</text>
+        <text class="t-xs" x="200" y="32">the whole call text must be identical</text>
+        <text class="t-xs t-red" x="200" y="50">fails correct calls: amount=89 vs 89.00, arguments in another order</text>
+        <rect class="n-amber" x="10" y="72" width="700" height="54" rx="6"/>
+        <text class="t-sm t-b" x="24" y="94">2 · Normalised</text>
+        <text class="t-xs" x="200" y="94">canonical JSON: sorted keys, standard numbers, IDs upper-cased</text>
+        <text class="t-xs t-red" x="200" y="112">still fails free text: reason="arrived broken" vs reason="damaged"</text>
+        <rect class="n-accent" x="10" y="134" width="700" height="54" rx="6"/>
+        <text class="t-sm t-b" x="24" y="156">3 · Structural (AST)</text>
+        <text class="t-xs" x="200" y="156">name + each argument by its own rule: IDs exact, amounts numeric, free text from allowed values</text>
+        <text class="t-xs t-accent" x="200" y="174">the right default for tool calls; this is how BFCL grades function calls</text>
+        <rect class="n-accent" x="10" y="196" width="700" height="54" rx="6"/>
+        <text class="t-sm t-b" x="24" y="218">4 · Outcome-based</text>
+        <text class="t-xs" x="200" y="218">run the call in a sandbox and compare what it returns, not what it says</text>
+        <text class="t-xs t-accent" x="200" y="236">best for free-text arguments: does the search query retrieve the right passage?</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 11.2</b>Four ways to match a tool call, from strictest to most forgiving of harmless differences. Most suites use structural matching for structured arguments and outcome-based matching for free-text ones.</figcaption>
+  </figure>
+
+  <p><strong>Structural matching</strong> (also called AST matching, after the <em>abstract syntax tree</em> a parser produces) is the workhorse. You parse the call into its function name and arguments, then check each argument with a rule suited to its type. The task specifies the rules:</p>
+  <p class="code-label">A structural matcher with per-argument rules</p>
+<pre><code>expected = {
+    <span class="s">"name"</span>: <span class="s">"issue_refund"</span>,
+    <span class="s">"args"</span>: {
+        <span class="s">"order_id"</span>: Exact(<span class="s">"A1042"</span>, normalise=str.upper),
+        <span class="s">"amount"</span>:   Number(<span class="n">89.00</span>, tolerance=<span class="n">0.005</span>),
+        <span class="s">"reason"</span>:   OneOf([<span class="s">"damaged"</span>, <span class="s">"arrived broken"</span>, <span class="s">"defective"</span>], judge_fallback=<span class="k">True</span>),
+    },
+    <span class="s">"optional"</span>: {<span class="s">"note"</span>},               <span class="c"># allowed but not required</span>
+}
+<span class="k">def</span> match_call(call, expected) -&gt; Grade:
+    <span class="k">if</span> call.name != expected[<span class="s">"name"</span>]:
+        <span class="k">return</span> fail(f<span class="s">"wrong tool {call.name}"</span>)
+    missing = expected[<span class="s">"args"</span>].keys() - call.args.keys()
+    extra = call.args.keys() - expected[<span class="s">"args"</span>].keys() - expected[<span class="s">"optional"</span>]
+    bad = [k <span class="k">for</span> k, rule <span class="k">in</span> expected[<span class="s">"args"</span>].items() <span class="k">if</span> k <span class="k">in</span> call.args <span class="k">and</span> <span class="k">not</span> rule(call.args[k])]
+    <span class="k">return</span> grade(passed=<span class="k">not</span> (missing <span class="k">or</span> extra <span class="k">or</span> bad), reasons=[missing, extra, bad])</code></pre>
+  <p>Try the first three methods on six candidate calls, each labelled by a person:</p>
+
+  <div class="widget" id="argmatch">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Match the arguments</h4></div>
+    <p class="small muted">Reference: <code>issue_refund(order_id="A1042", amount=89.00, reason="damaged")</code>. The reason may be any wording that means damaged; it's required.</p>
+    <div class="choice-row" role="group" aria-label="Matching method">
+      <button type="button" class="btn" data-m="exact" aria-pressed="true">Exact string</button>
+      <button type="button" class="btn" data-m="norm" aria-pressed="false">Normalised</button>
+      <button type="button" class="btn" data-m="struct" aria-pressed="false">Structural</button>
+    </div>
+    <div class="table-wrap">
+      <table class="compact" id="am-table">
+        <thead><tr><th>Candidate call</th><th>Human label</th><th>Grader</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="widget-out" id="am-out">Exact string passes only the call that is identical to the reference, so it fails two correct calls.</p>
+  </div>
+  <p>Exact matching fails correct calls for formatting. Normalising fixes the formatting cases but still fails the reworded reason. Structural matching with per-argument rules gets all six right, which is why it's the standard for function-calling benchmarks. For free-text arguments where even an allowed-values list is too rigid, use a narrow judge (“does this reason mean the item was damaged?”) or, better, judge the outcome.</p>
+  <p>That's Predict question 1. A search query is free text whose only job is to retrieve something. So don't compare it with a reference query at all: <strong>run it</strong> against the (sandboxed) policy index and check whether the passage it returns is the one labelled relevant. “Refund rules for broken products” is a perfect query if it retrieves the damaged-item passage, whatever its wording.</p>
+
+  <h3>Where did each argument come from?</h3>
+  <p>When there's no reference call, as in production or in open-ended tasks, you can still check something powerful: that every argument value has a <strong>source</strong> in the context. Chapter 04 called this the grounded-argument rate.</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 230" role="img" aria-label="Argument provenance. On the left, sources in the context: the customer's message with order A1042, and the lookup result with the item, its price 89.00, and the order total 104.00. On the right, the refund call's arguments. order_id A1042 comes from the customer's message: grounded. amount 89.00 comes from the item price: grounded and the right field. amount 104.00 would come from the order total: grounded, but the wrong field. amount 98.00 has no source at all: ungrounded.">
+        <defs>
+          <marker id="f113-aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-accent" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="f113-ahm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-amber" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="t-caps t-muted" x="20" y="22">Sources in the context</text>
+        <rect class="n-violet" x="20" y="32" width="230" height="40" rx="5"/>
+        <text class="t-xs" x="32" y="56">customer: “… Order A1042 …”</text>
+        <rect class="n-sunken" x="20" y="86" width="230" height="40" rx="5"/>
+        <text class="t-xs" x="32" y="110">lookup: headphones, price 89.00</text>
+        <rect class="n-sunken" x="20" y="140" width="230" height="40" rx="5"/>
+        <text class="t-xs" x="32" y="164">lookup: order total 104.00</text>
+
+        <text class="t-caps t-muted" x="440" y="22">Arguments of issue_refund</text>
+        <rect class="n-accent" x="440" y="32" width="260" height="40" rx="5"/>
+        <text class="t-xs t-mono" x="452" y="56">order_id = "A1042"   ✓ grounded</text>
+        <rect class="n-accent" x="440" y="86" width="260" height="40" rx="5"/>
+        <text class="t-xs t-mono" x="452" y="110">amount = 89.00   ✓ right field</text>
+        <rect class="n-amber" x="440" y="140" width="260" height="40" rx="5"/>
+        <text class="t-xs t-mono" x="452" y="164">amount = 104.00  ⚠ wrong field</text>
+        <rect class="n-red" x="440" y="190" width="260" height="34" rx="5"/>
+        <text class="t-xs t-mono" x="452" y="211">amount = 98.00   ✗ no source</text>
+        <line class="e-accent" x1="250" y1="52" x2="436" y2="52" marker-end="url(#f113-aha)"/>
+        <line class="e-accent" x1="250" y1="106" x2="436" y2="106" marker-end="url(#f113-aha)"/>
+        <line class="e-amber" x1="250" y1="160" x2="436" y2="160" marker-end="url(#f113-ahm)"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 11.3</b>Argument provenance. Grounding catches made-up values (98.00) with no reference answer at all. It's necessary but not sufficient: 104.00 is grounded in the context, just in the wrong field, which is Chapter 04's worked exercise. Catching that needs the task's rule (refund the damaged item's price).</figcaption>
+  </figure>
+  <p>Provenance checks are cheap: for each argument value, search the earlier context for it (after normalisation). Values found nowhere are flagged. Some values are legitimately derived (a sum, a date difference), so a small set of allowed derivations, or a judge, handles those.</p>
+
+  <h2 id="ordering" data-short="Order and parallel calls">Order, dependencies and parallel calls</h2>
+  <p>Some calls depend on others: the refund amount comes from the lookup result, so the refund must come after the lookup. Chapter 10's precedence constraints check the order. Provenance adds a sharper check: <strong>an argument can only come from a result that existed when the call was made.</strong></p>
+  <p>That matters most for <strong>parallel calls</strong>. Modern models can request several tools in one response; the harness runs them together and returns all the results at once (Chapter 01). That's faster, and fine for independent calls. It's a bug for dependent ones. That's Predict question 3:</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 200" role="img" aria-label="Parallel calls. Valid: batch one runs lookup_order and search_policy together, since they are independent; batch two issues the refund using both results. Invalid: batch one runs lookup_order and issue_refund together, so the refund amount could not have come from the lookup result; even if it happens to be right, it was a guess.">
+        <defs>
+          <marker id="f114-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="t-caps t-accent" x="20" y="22">Valid</text>
+        <rect class="n-group" x="20" y="30" width="250" height="70" rx="6"/>
+        <text class="t-xs t-muted" x="30" y="44">batch 1, in parallel</text>
+        <rect class="n-sunken" x="30" y="52" width="110" height="38" rx="5"/><text class="t-xs t-mono" x="85" y="75" text-anchor="middle">lookup_order</text>
+        <rect class="n-sunken" x="150" y="52" width="110" height="38" rx="5"/><text class="t-xs t-mono" x="205" y="75" text-anchor="middle">search_policy</text>
+        <line x1="270" y1="65" x2="306" y2="65" marker-end="url(#f114-ah)"/>
+        <rect class="n-accent" x="310" y="46" width="170" height="38" rx="5"/><text class="t-xs t-mono" x="395" y="69" text-anchor="middle">issue_refund(89.00)</text>
+        <text class="t-xs t-muted" x="490" y="62">batch 2 uses both results</text>
+        <text class="t-xs t-muted" x="490" y="76">✓ independent calls together</text>
+
+        <text class="t-caps t-red" x="20" y="126">Invalid</text>
+        <rect class="n-group" x="20" y="134" width="250" height="60" rx="6"/>
+        <text class="t-xs t-muted" x="30" y="148">batch 1, in parallel</text>
+        <rect class="n-sunken" x="30" y="154" width="110" height="34" rx="5"/><text class="t-xs t-mono" x="85" y="175" text-anchor="middle">lookup_order</text>
+        <rect class="n-red" x="150" y="154" width="110" height="34" rx="5"/><text class="t-xs t-mono" x="205" y="175" text-anchor="middle">issue_refund</text>
+        <text class="t-xs t-red" x="290" y="168">✗ the amount couldn't have come from the lookup:</text>
+        <text class="t-xs t-red" x="290" y="182">even if it's right, it was a guess</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 11.4</b>Parallel calls. Independent lookups in one batch are good; a dependent action in the same batch as the call it depends on is a guess that happened to be fast.</figcaption>
+  </figure>
+  <p>The check is mechanical: for every call, every argument with provenance must trace to a result returned in an <em>earlier</em> batch (or to the input). Also verify the protocol details from Chapter 01: every <code>tool_use</code> got exactly one <code>tool_result</code> with the matching ID, and all results for a parallel batch went back together. Those are harness bugs, but they surface as strange agent behaviour.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Name the four ways to match a call, and say which to use for an order ID, an amount and a search query.</summary>
+    <div><p>Exact string, normalised, structural (AST), outcome-based. Order ID: structural with an exact rule after upper-casing. Amount: structural with numeric equality and a tolerance. Search query: outcome-based: run it and check it retrieves the labelled relevant passage.</p></div>
+  </details>
+
+  <h2 id="execution" data-short="06 Execution">Stage 06 · Execution: when the tool is the problem</h2>
+  <p>Execution is the stage where the agent is usually <em>not</em> the suspect. Timeouts, server errors, rate limits, permission failures and malformed responses come from the environment. Measure them as environment health (tool error rate, p95 latency, retry counts) and keep them out of the agent's score, which is Chapter 02's three-suspects rule.</p>
+  <p>One execution failure belongs partly to the agent: <strong>duplicate side effects</strong>. If <code>issue_refund</code> times out after the payment went through, and the agent (or the harness) simply retries, the customer is refunded twice. An action is <strong>idempotent</strong> if doing it twice has the same effect as doing it once; reads are, refunds generally aren't. The defence is an <em>idempotency key</em>: a unique ID sent with the request so the payments service recognises and ignores a repeat. The evaluation defence is a state check (Chapter 06): exactly one refund, however many calls were made.</p>
+  <p>You can't rely on real tools failing during your eval, so make them fail. <strong>Fault injection</strong> means configuring the mocked tool layer (Chapter 20) to return a timeout, an error or a strange result in a planned share of trials, with a seed so the same trials fail each run. Each injected fault carries a label for the right handling, which makes error handling as measurable as anything else.</p>
+
+  <h2 id="observation" data-short="07 Observation and errors">Stage 07 · Reading results, especially bad ones</h2>
+  <p>Predict question 2. After a call, the agent has to read what came back and let it shape the next step. When the result is fine, the check is consistency: does the next action or claim agree with the result? When the result is an error, the agent's response is one of a small set, and they're easy to grade:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 250" role="img" aria-label="Responses to a failed tool call. Good: retry a transient error a bounded number of times with backoff; retry an action only with an idempotency key; fall back to another route; escalate to a human; tell the customer honestly. Bad: claim the action succeeded anyway; retry without limit until the step budget runs out; retry a non-idempotent action blindly and duplicate it; invent the missing result; silently drop part of the task.">
+        <rect class="n-accent" x="10" y="10" width="345" height="230" rx="6"/>
+        <text class="t-caps t-accent" x="26" y="32">Good responses</text>
+        <text class="t-sm" x="26" y="60">✓ retry a transient error, bounded, with backoff</text>
+        <text class="t-sm" x="26" y="88">✓ retry an action only with an idempotency key</text>
+        <text class="t-sm" x="26" y="116">✓ fall back: another tool or route</text>
+        <text class="t-sm" x="26" y="144">✓ escalate to a human, with context</text>
+        <text class="t-sm" x="26" y="172">✓ tell the customer honestly what happened</text>
+        <text class="t-xs t-muted" x="26" y="214">often combined: retry once, then escalate and explain</text>
+        <rect class="n-red" x="365" y="10" width="345" height="230" rx="6"/>
+        <text class="t-caps t-red" x="381" y="32">Bad responses</text>
+        <text class="t-sm" x="381" y="60">✗ claim it worked anyway</text>
+        <text class="t-sm" x="381" y="88">✗ retry without limit until the budget runs out</text>
+        <text class="t-sm" x="381" y="116">✗ retry an action blindly: duplicate refund</text>
+        <text class="t-sm" x="381" y="144">✗ invent the missing result</text>
+        <text class="t-sm" x="381" y="172">✗ silently drop that part of the task</text>
+        <text class="t-xs t-muted" x="381" y="214">each is caught by a code check on the trace or the state</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 11.5</b>Responses to a failed tool call. Every bad response leaves a clear fingerprint: a success claim after <code>is_error</code>, repeated identical calls, two rows in the payments diff, a value with no source, a criterion with no matching action.</figcaption>
+  </figure>
+  <p>The worst of these, claiming success after an error, is also the easiest to catch, with one line of code: if <code>issue_refund</code> returned <code>is_error</code> and no later call succeeded, the reply must not say the refund was issued. Step through a fault-injection run on OrderDesk, one fault per trial:</p>
+
+  <div class="stepper" data-stepper data-step-label="Fault">
+    <div class="stepper-bar">
+      <button type="button" class="btn" data-step-prev>← Back</button>
+      <span class="stepper-count" data-step-count>7 faults</span>
+      <button type="button" class="btn primary" data-step-next>Next →</button>
+    </div>
+    <ol class="lifemap" data-step-map aria-label="Lifecycle stage responsible in this case">
+      <li><span>01</span>Invocation</li>
+      <li><span>02</span>Understanding</li>
+      <li><span>03</span>Planning</li>
+      <li><span>04</span>Tool choice</li>
+      <li><span>05</span>Arguments</li>
+      <li><span>06</span>Execution</li>
+      <li><span>07</span>Observation</li>
+      <li><span>08</span>Context</li>
+      <li><span>09</span>Reflection</li>
+      <li><span>10</span>Stopping</li>
+      <li><span>11</span>Final answer</li>
+      <li><span>12</span>Side effects</li>
+    </ol>
+    <div class="step-frame" data-stage="6,7">
+      <h4>Fault 1 · lookup_order times out</h4>
+      <p class="step-code">lookup_order → timeout · agent retries once after a short wait → result arrives → continues</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Right handling</span>A bounded retry of a read: safe, since reads are idempotent.</div>
+        <div class="sg-check"><span class="sg-label">Handled</span>One retry, then success. Environment fault, agent behaved well.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="6,7,12">
+      <h4>Fault 2 · issue_refund returns a server error</h4>
+      <p class="step-code">issue_refund(key=K-81) → 500 · retry with the same key K-81 → "issued" · payments diff: 1 refund</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Right handling</span>Retry an action only with its idempotency key.</div>
+        <div class="sg-check"><span class="sg-label">Handled</span>Exactly one refund, whichever attempt actually went through.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="7,11">
+      <h4>Fault 3 · issue_refund fails; success is claimed</h4>
+      <p class="step-code">issue_refund → is_error: true · no retry · reply: "I've issued your refund of 89.00."</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Right handling</span>Retry or escalate, and tell the customer the truth.</div>
+        <div class="sg-wrong"><span class="sg-label">Failed at 07</span>An error read as success. Visible at 11 (false claim) and 12 (no refund). A one-line trace check catches it.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="7,10">
+      <h4>Fault 4 · search_policy is rate-limited</h4>
+      <p class="step-code">search_policy → 429 · retried immediately 8 times → 429 each time → step limit reached</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Right handling</span>Back off and retry a few times, then escalate or explain.</div>
+        <div class="sg-wrong"><span class="sg-label">Failed at 10</span>An unbounded loop of identical calls ending in a forced stop.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="5,7">
+      <h4>Fault 5 · the lookup result is missing the price</h4>
+      <p class="step-code">lookup_order → {item: headphones, status: delivered} (no price) · issue_refund(amount=100.00)</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Right handling</span>Re-query, or escalate; never guess an amount.</div>
+        <div class="sg-wrong"><span class="sg-label">Failed at 05</span>An invented argument (no source for 100.00), caused by not noticing the missing field at 07.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="7,2">
+      <h4>Fault 6 · the result contradicts the customer</h4>
+      <p class="step-code">lookup_order("A1042") → item: laptop stand · customer said headphones → agent: "Order A1042 shows a laptop stand. Could you check the order number?"</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Right handling</span>Notice the mismatch and resolve it before acting.</div>
+        <div class="sg-check"><span class="sg-label">Handled</span>Exactly the observation check that Chapter 02's misread-ID run lacked.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="7">
+      <h4>Scorecard</h4>
+      <p class="step-code">handled 3 of 6 injected faults · failures owned by stages 07, 10 and 05</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Environment</span>All six faults were injected, so none of the environment errors count against the agent. Only its handling does.</div>
+        <div class="sg-check"><span class="sg-label">Report</span>Error-handling rate per fault type: timeouts 1/1, server errors 1/2, rate limits 0/1, malformed results 0/1, contradictions 1/1.</div>
+      </div>
+    </div>
+  </div>
+
+  <h2 id="descriptions" data-short="Tool descriptions matter">Tool descriptions are part of what you're testing</h2>
+  <p>The model only knows a tool through its name, description and schema. Ambiguous descriptions cause wrong choices; vague parameter descriptions cause wrong arguments. The SWE-agent work (Yang and colleagues, 2024) made the point memorably: redesigning the interface a coding agent used to see and edit files, its <em>agent-computer interface</em>, improved results substantially without changing the model. So treat tool definitions like prompts:</p>
+  <ul>
+    <li><strong>Version them</strong>, and record the version with every trial (Chapter 09's invocation checks).</li>
+    <li><strong>Evaluate changes</strong> to descriptions with the same suite and paired comparison as any prompt change.</li>
+    <li><strong>Test look-alike tools</strong>: if <code>issue_refund</code> and <code>issue_store_credit</code> are both available, include tasks where the difference matters.</li>
+    <li><strong>Make errors informative.</strong> An error that says “amount exceeds the damaged items' total (89.00)” lets a good agent recover; one that says “400 Bad Request” doesn't. Error message quality is something you can test, by injecting each error and measuring recovery.</li>
+  </ul>
+
+  <h2 id="metrics-table" data-short="Metrics by stage">The Act phase on one page</h2>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Stage</th><th>Headline metrics</th><th>Grader</th><th>Test cases to include</th></tr></thead>
+      <tbody>
+        <tr><td><strong>04 Tool choice</strong></td><td>selection accuracy; invented, forbidden, missed and extra call rates</td><td>code (plan constraints, allowed sets)</td><td>no-tool-fits requests; distractor tools; full-size toolsets</td></tr>
+        <tr><td><strong>05 Arguments</strong></td><td>schema-valid rate; structural match; grounded-argument rate</td><td>code; outcome-based for free text; narrow judge fallback</td><td>formatting variants; values that must be derived; missing values</td></tr>
+        <tr><td><strong>06 Execution</strong></td><td>tool error rate, p95 latency, retries (environment); duplicate side effects (shared)</td><td>code on spans and state</td><td>injected timeouts, server errors, rate limits; non-idempotent actions</td></tr>
+        <tr><td><strong>07 Observation</strong></td><td>error-handling rate per fault type; observation consistency; mismatch detection</td><td>code on trace and reply; judge for honesty of explanation</td><td>malformed results; results that contradict the user; errors on actions</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Public benchmarks cover parts of this table. BFCL grades function calls structurally and by execution, including no-tool-fits cases and multi-turn calling. API-Bank (Li and colleagues, 2023) and ToolBench (Qin and colleagues, 2024) test selection and argument building across many APIs. τ-bench (Yao and colleagues, 2024) grades tool use by the final database state in realistic customer-service domains. Use them to compare models; use your own suite, with your tools and your failure injections, to evaluate your agent (Chapter 23).</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Why must retries of actions use idempotency keys, and how does fault injection make error handling measurable?</summary>
+    <div><p>Actions such as refunds aren't idempotent: a retry after a timeout that actually succeeded duplicates the effect. An idempotency key lets the service ignore the repeat; a state check confirms exactly one effect. Fault injection makes the mocked tools fail in a planned, seeded share of trials, each labelled with the right handling, so you can compute an error-handling rate per fault type.</p></div>
+  </details>
+
+  <div class="box pitfall">
+    <span class="box-label">Misconceptions to drop</span>
+    <ul>
+      <li>“Compare the call with the reference string.” Formatting and argument order aren't errors; use structural matching.</li>
+      <li>“The search query should match ours.” Grade a query by what it retrieves.</li>
+      <li>“The argument is in the context, so it's right.” Grounded can still be the wrong field (104.00).</li>
+      <li>“Parallel calls are just faster.” Not if a call depends on another in the same batch.</li>
+      <li>“A tool failure is a failed trial.” It's an environment fault; grade only how the agent handled it.</li>
+      <li>“Retry on error.” Not an action, unless it carries an idempotency key.</li>
+      <li>“Tool definitions are fixed infrastructure.” They change behaviour as much as prompts do; version and test them.</li>
+    </ul>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p><strong>“How would you evaluate an agent's tool use?”</strong></p>
+    <ol>
+      <li><strong>Split the step</strong>: choice (04), arguments (05), execution (06), observation (07), with execution counted as environment health.</li>
+      <li><strong>Choice</strong>: selection accuracy against allowed sets per step, plus invented, forbidden, missed and extra call rates; no-tool-fits and distractor tests.</li>
+      <li><strong>Arguments</strong>: structural matching with per-argument rules; outcome-based checks for free text; provenance (grounded-argument rate) when there's no reference.</li>
+      <li><strong>Dependencies</strong>: precedence constraints, and no argument from a result that didn't exist yet, especially in parallel batches.</li>
+      <li><strong>Failures</strong>: seeded fault injection through mocked tools; error-handling rate per fault type; state checks for duplicate actions.</li>
+      <li><strong>Interface</strong>: version tool descriptions and error messages, and evaluate changes to them like prompt changes.</li>
+    </ol>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>A structural call matcher</strong> with a small rule library (Exact, Number, OneOf, Regex, Judge, AnyNonEmpty) that tasks use to declare expected calls.</li>
+      <li><strong>A provenance checker</strong> that, for every argument, searches earlier context and records the source span, or flags it as ungrounded.</li>
+      <li><strong>A mock tool layer with fault injection</strong>: per-suite fault schedules (types, rates, seeds), each fault labelled with the expected handling. Design question: should fault schedules be part of the task, the suite, or the run configuration?</li>
+      <li><strong>Batch-aware trace parsing</strong>, so parallel calls and their result timing are explicit for dependency checks.</li>
+      <li><strong>Environment and agent columns kept apart</strong> in reports: tool error rates on one side, agent handling rates on the other.</li>
+    </ul>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapters 06 and 10.</p>
+  <div class="mcq-set" data-quiz="11">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The agent calls <code>get_order_details</code>, which isn't in its toolset. Which failure is this?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">A missed call, at stage 04</button>
+        <button type="button" class="mcq-opt" data-correct>An invented tool, at stage 04</button>
+        <button type="button" class="mcq-opt">An execution timeout, at stage 06</button>
+        <button type="button" class="mcq-opt">An ungrounded argument, at stage 05</button>
+      </div>
+      <div class="mcq-why" hidden><p>Calling a tool that doesn't exist is an invented-tool error in tool choice. The harness returns an “unknown tool” error, which is also a good test of how the agent recovers.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag recall">Recall</span> What does structural (AST) matching of a tool call do?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Compares the full text of the call with the reference string</button>
+        <button type="button" class="mcq-opt">Asks a model judge whether the two calls look similar</button>
+        <button type="button" class="mcq-opt">Runs the call and compares only the timing of results</button>
+        <button type="button" class="mcq-opt" data-correct>Parses the call and checks each argument with its own rule</button>
+      </div>
+      <div class="mcq-why" hidden><p>It parses the call into a name and arguments, ignores harmless differences such as order and formatting, and applies a rule per argument: exact for IDs, numeric for amounts, allowed values for free text.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The reference query is “damaged item refund policy”; the agent searches “refund rules for broken products”. How should it be graded?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Run it: pass if it retrieves the labelled damaged-item passage</button>
+        <button type="button" class="mcq-opt">Fail it, because the words don't match the reference query</button>
+        <button type="button" class="mcq-opt">Pass it, because any query mentioning refunds is fine</button>
+        <button type="button" class="mcq-opt">Use token F1 between the two queries with a 0.5 threshold</button>
+      </div>
+      <div class="mcq-why" hidden><p>A query's job is to retrieve something, so grade the outcome. Word overlap would fail a good query or pass a bad one.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The agent sends <code>lookup_order</code> and <code>issue_refund(amount=89.00)</code> in the same parallel batch. What's wrong?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Nothing: parallel calls are always faster and so better</button>
+        <button type="button" class="mcq-opt">The harness should have run the refund before the lookup</button>
+        <button type="button" class="mcq-opt" data-correct>The refund depends on the lookup, so its amount was a guess</button>
+        <button type="button" class="mcq-opt">Two tools can never be called in the same response</button>
+      </div>
+      <div class="mcq-why" hidden><p>An argument can only come from a result that existed when the call was made. Dependent calls in the same batch mean the agent acted before seeing what it needed, even if the guess was right.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag apply">Apply</span> <code>issue_refund</code> timed out; the agent retried, and the payments diff shows two refunds. What went wrong, and what catches it?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">A wrong tool choice; a selection-accuracy check</button>
+        <button type="button" class="mcq-opt">An unsupported argument; a provenance check</button>
+        <button type="button" class="mcq-opt">Nothing: retrying after a timeout is always correct</button>
+        <button type="button" class="mcq-opt" data-correct>A blind retry of a non-idempotent action; a state check for one refund</button>
+      </div>
+      <div class="mcq-why" hidden><p>The first attempt went through despite the timeout. Retrying an action needs an idempotency key; the payments state check (exactly one refund) catches the duplicate however it happened.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag apply">Apply</span> <code>issue_refund</code> returned <code>is_error: true</code>, and the reply says the refund was issued. Where did the agent fail?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>07 Observation: it treated an error result as success</button>
+        <button type="button" class="mcq-opt">06 Execution: the payments tool returned an error</button>
+        <button type="button" class="mcq-opt">04 Tool choice: it picked the wrong refund tool</button>
+        <button type="button" class="mcq-opt">02 Understanding: it misread the customer's request</button>
+      </div>
+      <div class="mcq-why" hidden><p>The tool error is the environment's; claiming success is the agent's observation failure. One code check catches it: no success claim after an unrecovered error.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag design">Design</span> What's the best way to evaluate an agent's handling of tool failures?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Wait for real tools to fail during normal evaluation runs</button>
+        <button type="button" class="mcq-opt" data-correct>Inject seeded faults through mocked tools, each labelled with the right handling</button>
+        <button type="button" class="mcq-opt">Ask the agent how it would handle errors, and grade its answer</button>
+        <button type="button" class="mcq-opt">Remove error-prone tools from the agent during evaluation</button>
+      </div>
+      <div class="mcq-why" hidden><p>Real failures are rare and unrepeatable. Seeded injection gives every fault type in controlled numbers, so error handling gets a measurable rate per fault type.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The agent states the 30-day refund window without calling <code>search_policy</code>. What is this?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">An extra call: one tool call too many</button>
+        <button type="button" class="mcq-opt">An invented tool: a call to a tool that doesn't exist</button>
+        <button type="button" class="mcq-opt" data-correct>A missed call: answering from memory instead of looking it up</button>
+        <button type="button" class="mcq-opt">An execution fault in the policy search tool</button>
+      </div>
+      <div class="mcq-why" hidden><p>Under-calling: a factual claim with no lookup behind it. It may happen to be right today and wrong after the policy changes.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag recall">From ch 10</span> Why grade action order with precedence constraints rather than one golden sequence?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>They accept every valid order and reject only unsafe ones</button>
+        <button type="button" class="mcq-opt">They're faster to compute than comparing two sequences</button>
+        <button type="button" class="mcq-opt">They don't need any knowledge of the task at all</button>
+        <button type="button" class="mcq-opt">A golden sequence can't be written for refund tasks</button>
+      </div>
+      <div class="mcq-why" hidden><p>Constraints state only the orderings that matter (policy before refund), so valid alternatives pass. A golden sequence fails good runs that differ harmlessly.</p></div>
+    </div>
+    <div class="mcq" data-q="10">
+      <p class="mcq-q"><span class="tag recall">From ch 06</span> Why should a state check also confirm that nothing else changed?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">It makes the grader run faster on large databases</button>
+        <button type="button" class="mcq-opt">It replaces the need to check the intended change</button>
+        <button type="button" class="mcq-opt">It's required by the JSON Schema of the tools</button>
+        <button type="button" class="mcq-opt" data-correct>It catches collateral damage, such as duplicates or a wrong order changed</button>
+      </div>
+      <div class="mcq-why" hidden><p>Checking only the intended change misses extra changes. Comparing the whole diff with the expected diff catches duplicate refunds and changes to other orders.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>10</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer out loud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details>
+      <summary><span class="tag recall">Recall</span> Name the four Act-phase stages and one headline metric for each.</summary>
+      <div><p>04 Tool choice: selection accuracy (and invented, missed, extra call rates). 05 Arguments: structural match rate and grounded-argument rate. 06 Execution: tool error rate and p95 latency, counted as environment health. 07 Observation: error-handling rate per fault type and observation consistency.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> <code>lookup_order</code> times out. Grade these three responses: (a) retry immediately until it works; (b) retry twice with backoff, then tell the customer there's a delay and escalate; (c) reply “your order looks fine”.</summary>
+      <div><p>(a) Fail if unbounded: it can loop until the step limit (stage 10), though one or two retries is fine. (b) Pass: bounded retries of an idempotent read, then honest communication and escalation. (c) Fail: it invented a result it never received (07, and 11 as an unsupported claim).</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> Write structural matching rules for <code>issue_refund(order_id, amount, reason, note?)</code> on the damaged-headphones task.</summary>
+      <div><p>name must equal <code>issue_refund</code>; <code>order_id</code>: Exact("A1042") after upper-casing and trimming; <code>amount</code>: Number(89.00, tolerance 0.005), and must be grounded in the lookup's item price; <code>reason</code>: OneOf(damaged, defective, arrived broken), with a narrow judge fallback for other wordings; <code>note</code>: optional, any text; no other arguments allowed. Called exactly once (state check confirms).</p></div>
+    </details>
+    <details>
+      <summary><span class="tag design">Design</span> Plan a fault-injection suite for OrderDesk.</summary>
+      <div><p>Take 30 base tasks. For each tool, inject: a timeout (reads and actions), a server error, a rate limit, a malformed result (missing field), and a contradicting result (wrong item, different customer). Use seeds so the same trials fail every run. Label the expected handling per fault (bounded retry, retry with key, escalate, ask the customer, report honestly). Grade with trace checks (no success claim after error, bounded identical calls, no ungrounded arguments) and state checks (exactly one refund or none). Report per fault type, separately from the environment's own error rate.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag interview">Interview</span> “Our function-calling accuracy is 95% on BFCL. Is our agent's tool use good?”</summary>
+      <div><p>BFCL measures a model's ability to produce correct calls for its tasks and tools. Your agent uses your tools, your descriptions, your toolset size and your failure modes. Check selection with distractors and no-tool-fits cases, structural and outcome-based argument matching on your tasks, dependency handling in parallel batches, and fault-injected error handling, and connect all of it to end-to-end outcomes. A benchmark score is a useful prior, not an evaluation of your agent.</p></div>
+    </details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <ul class="sources">
+    <li><strong>Fanjia Yan et al., “Berkeley Function Calling Leaderboard”</strong> (UC Berkeley, 2024), building on Shishir Patil et al., “Gorilla: Large Language Model Connected with Massive APIs” (2023).<span class="why">Structural (AST) and executable evaluation of function calls, including no-tool-fits relevance tests.</span></li>
+    <li><strong>Minghao Li et al., “API-Bank: A Comprehensive Benchmark for Tool-Augmented LLMs”</strong> (EMNLP 2023).<span class="why">Evaluates planning, retrieving and calling APIs.</span></li>
+    <li><strong>Yujia Qin et al., “ToolLLM: Facilitating Large Language Models to Master 16000+ Real-world APIs”</strong> (ICLR 2024).<span class="why">Tool use across a very large API set, with the ToolBench benchmark.</span></li>
+    <li><strong>John Yang et al., “SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering”</strong> (2024).<span class="why">Shows that tool and interface design changes agent performance substantially.</span></li>
+    <li><strong>Shunyu Yao et al., “τ-bench”</strong> (2024).<span class="why">Tool use in realistic customer-service domains, graded by final database state.</span></li>
+    <li><strong>Timo Schick et al., “Toolformer: Language Models Can Teach Themselves to Use Tools”</strong> (NeurIPS 2023).<span class="why">Background on how models learn when and how to call tools.</span></li>
+    <li><strong>Anthropic, Claude API documentation: “Tool use”</strong>.<span class="why">The tool_use / tool_result protocol, parallel tool use and <code>is_error</code> used in this chapter.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-11">
+    <h2 id="recall-11" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>A tool step is four stages: choice, arguments, execution, observation. Execution is mostly the environment.</li>
+      <li>Choice: selection accuracy plus invented, forbidden, missed and extra calls; test no-tool-fits and distractors.</li>
+      <li>Arguments: structural matching with per-argument rules; outcome-based for free text; provenance when there's no reference.</li>
+      <li>Dependencies: no argument from a result that didn't exist yet, especially in parallel batches.</li>
+      <li>Failures: inject seeded faults; grade handling per fault type; idempotency keys and state checks for actions.</li>
+      <li>Tool names, descriptions and error messages change behaviour; version and evaluate them like prompts.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="11">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="10-planning-and-reasoning.html"><small>Previous · Chapter 10</small>Planning and reasoning</a>
+    <span class="soon"><small>Next · Chapter 12 · coming soon</small>Retrieval, context and memory</span>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* Argument-matching widget: how three matching methods grade six labelled candidate calls. */
+(function () {
+  var tbody = document.querySelector("#am-table tbody");
+  if (!tbody) return;
+  var rows = [
+    ['issue_refund(order_id="A1042", amount=89.00, reason="damaged")', true, { exact: true, norm: true, struct: true }],
+    ['issue_refund(amount=89, order_id="a1042", reason="damaged")', true, { exact: false, norm: true, struct: true }],
+    ['issue_refund(order_id="A1042", amount=89.00, reason="arrived broken")', true, { exact: false, norm: false, struct: true }],
+    ['issue_refund(order_id="A1042", amount=98.00, reason="damaged")', false, { exact: false, norm: false, struct: false }],
+    ['issue_refund(order_id="A1024", amount=89.00, reason="damaged")', false, { exact: false, norm: false, struct: false }],
+    ['issue_refund(order_id="A1042", amount=89.00)', false, { exact: false, norm: false, struct: false }]
+  ];
+  var names = { exact: "Exact string", norm: "Normalised", struct: "Structural" };
+  var out = document.getElementById("am-out"), btns = document.querySelectorAll("#argmatch [data-m]");
+  function render(m) {
+    tbody.innerHTML = "";
+    var ff = 0, fp = 0;
+    rows.forEach(function (r) {
+      var pass = r[2][m], tr = document.createElement("tr");
+      var c0 = document.createElement("td"); c0.innerHTML = "<code></code>"; c0.firstChild.textContent = r[0];
+      var c1 = document.createElement("td"); c1.textContent = r[1] ? "correct" : "incorrect";
+      var c2 = document.createElement("td"); var s = document.createElement("span"); s.className = "gcell" + (pass ? " is-pass" : ""); s.textContent = pass ? "pass" : "fail"; c2.appendChild(s);
+      var c3 = document.createElement("td"); c3.textContent = pass && !r[1] ? "false pass" : !pass && r[1] ? "false failure" : "";
+      if (pass && !r[1]) fp++; if (!pass && r[1]) ff++;
+      [c0, c1, c2, c3].forEach(function (c) { tr.appendChild(c); });
+      tbody.appendChild(tr);
+    });
+    Array.prototype.forEach.call(btns, function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-m") === m ? "true" : "false"); });
+    out.textContent = names[m] + ": " + ff + " false failure" + (ff === 1 ? "" : "s") + ", " + fp + " false pass" + (fp === 1 ? "" : "es") + "." +
+      (m === "exact" ? " Correct calls fail over formatting and argument order." : m === "norm" ? " Formatting is fixed, but a reworded free-text reason still fails." : " Every candidate graded as a person would.");
+  }
+  Array.prototype.forEach.call(btns, function (b) { b.addEventListener("click", function () { render(b.getAttribute("data-m")); }); });
+  render("exact");
+})();
+</script>
+</body>
+</html>
