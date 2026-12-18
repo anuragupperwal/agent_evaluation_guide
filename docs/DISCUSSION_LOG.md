@@ -180,3 +180,51 @@ A dated record of what was discussed and decided, so any later session can pick 
 - **A metrics table for the Act phase.**
 
 **Next:** Chapter 12, "Retrieval, context and memory" (stage 08). Prompt: "build the next chapter".
+
+## 2026-12-18: Session 12, Chapter 12
+
+**Request.** "summarise and compact the context window. then build the next chapter", then "continue" after the context was compacted.
+
+**Built.** Chapter 12, "Retrieval, context and memory" (L3, 70 min), covering stage 08. It covers:
+- **Three channels** for what the model sees: retrieved knowledge, working context and long-term memory, with one rule: ask whether the information arrived and whether it was used.
+- **RAG from scratch:** chunking, embeddings, top-k, keyword and hybrid search, reranking, metadata filters, search as an agent tool.
+- **Ranking metrics by hand:** precision@k, recall@k, hit rate, reciprocal rank and MRR, nDCG, plus a widget to toggle relevance and change k.
+- **RAG metrics:** context precision, context recall, faithfulness (claim by claim, counting tool results as context) and answer relevance; faithful is not correct; unanswerable questions and abstention.
+- **Attribution grid:** retriever versus generator failures.
+- **Working context:** truncation, lossy compaction (fact survival), lost in the middle (illustrative chart), distraction, length.
+- **Needle tests:** needle in a haystack, RULER, and task-shaped needles graded by action.
+- **Long-term memory:** write, read, update and forget policies; recall, staleness, contradiction, false memory, leakage (must be 0), poisoning and deletion metrics; a seven-step multi-session stepper.
+
+**Next:** Chapter 13, "Trajectories". Prompt: "build the next chapter".
+
+## 2026-12-18: Session 13, Chapter 13
+
+**Request.** "build the next chapter".
+
+**Built.** Chapter 13, "Trajectories" (L3, 65 min), covering stage 10 and the whole run. It covers:
+- **Four lenses besides the outcome:** path, process, efficiency and stopping.
+- **Trajectories as data:** tool name plus key arguments, with parallel batches.
+- **Five match modes** defined by three questions (does order matter, are extras allowed, may steps be missing), with a widget showing each mode's false passes and false failures on six labelled runs, and constraints getting all six right.
+- **Golden trajectories** and why one isn't enough; constraints as a partial order.
+- **Outcome × process:** lucky successes and honest failures; step labels; progress rate.
+- **Efficiency:** step ratio, redundant calls, loops and backtracking, on successful runs only.
+- **Stopping:** right, premature, over-run, forced (never a pass) and right give-up, with a stepper grading six runs.
+- **Trajectory judges,** comparing two agents, and the non-agent baseline on a cost-accuracy frontier.
+
+**Next:** Chapter 14, "The final answer". Prompt: "build the next chapter".
+
+## 2026-12-18: Session 14, Chapter 14
+
+**Request.** "build the next chapter".
+
+**Built.** Chapter 14, "The final answer" (L3, 55 min), covering stage 11. It covers:
+- **Claims and sources of truth:** a reply is a set of claims, each settled by the reference, the trace or the environment.
+- **Correctness by answer shape,** and key-fact checklists with run-conditional forbidden claims.
+- **Groundedness to the whole trace:** intrinsic and extrinsic errors, with a widget showing what graders with different evidence catch.
+- **Six failure types,** with a stepper tracing each to the stage where it started.
+- **Claim decomposition and verification** (FActScore, SAFE), and checking the decomposer.
+- **Citation recall and precision.**
+- **Answer-versus-action consistency** (fabricated and silent actions, promises).
+- **Completeness, helpfulness, tone and format** as gates or weighted dimensions.
+
+**Next:** Chapter 15, "Side effects and environment state". Prompt: "build the next chapter".

@@ -1,6 +1,6 @@
 # Plan: a visual study guide to agent evaluation
 
-Status: **confirmed and in progress** (2026-11-27). Sessions 1–11 are done: the design system, the home page, and Chapters 01–11 (Parts 1 and 2 complete; Part 3 in progress). The guide lives at the repository root; this `docs/` folder sits next to it.
+Status: **confirmed and in progress** (2026-11-27). Sessions 1–14 are done: the design system, the home page, and Chapters 01–14 (Parts 1 and 2 complete; Part 3 in progress). The guide lives at the repository root; this `docs/` folder sits next to it.
 
 The detailed, per-chapter contract (scope of every chapter, template rules, release steps, how to run the checks) is in **`PROGRESS.md`** at the repository root. This file is the high-level plan and the decisions behind it.
 
@@ -62,6 +62,9 @@ Header with level chip, reading time, part strip and lifecycle mini-map → **Pr
 - **Session 9 (done, 2026-12-07):** Chapter 09, Input, invocation and understanding. Part 3 begins.
 - **Session 10 (done, 2026-12-14):** Chapter 10, Planning and reasoning.
 - **Session 11 (done, 2026-12-14):** Chapter 11, Tool use.
-- **Sessions 12–28:** one chapter each, in order. To start one, say "build the next chapter".
+- **Session 12 (done, 2026-12-18):** Chapter 12, Retrieval, context and memory.
+- **Session 13 (done, 2026-12-18):** Chapter 13, Trajectories.
+- **Session 14 (done, 2026-12-18):** Chapter 14, The final answer.
+- **Sessions 15–28:** one chapter each, in order. To start one, say "build the next chapter".
 - **Sessions 29–30:** glossary and cheat sheet.
 - Each session: write the chapter, link it from the previous chapter and the home page, run the checks (`check.py`, `chain.py`, svglint, phone, jscheck, screenshots), update PROGRESS.md and `docs/DISCUSSION_LOG.md`.

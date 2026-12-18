@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trajectories · Trace to Verdict</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html">Trace <span>→</span> Verdict</a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 3 · Lifecycle · Chapter 13</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 3 · Evaluating the lifecycle</b> · Chapter 13 · Level L3 · Practitioner</p>
+    <h1>Trajectories</h1>
+    <p class="lede">The last four chapters graded the stages of a run one at a time. This one grades the whole run: the sequence of steps from the first tool call to the stop. You'll compare an agent's path with a reference in five different ways and see exactly which mistakes each one lets through, grade the process as well as the outcome, measure waste, judge when the agent stopped, and compare two agents fairly, including against a simpler system that might do just as well.</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L3</b> Practitioner</li>
+      <li><b>65 min</b> reading</li>
+      <li>Builds on: <b>Chapters 03, 04, 07, 10, 11</b></li>
+      <li>Has: <b>2 interactives · 10-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="past"><span>Part 1</span>Foundations</li>
+      <li class="past"><span>Part 2</span>Graders</li>
+      <li class="here"><span>Part 3</span>Lifecycle</li>
+      <li><span>Part 4</span>Rigour</li>
+      <li><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stage in this chapter: 10, stopping, plus the whole run as one object (dashed)</p>
+    <ol class="lifemap" aria-label="Lifecycle stage covered in this chapter: 10 stopping, with every other stage seen as part of the whole run">
+      <li class="part"><span>01</span>Invocation</li>
+      <li class="part"><span>02</span>Understanding</li>
+      <li class="part"><span>03</span>Planning</li>
+      <li class="part"><span>04</span>Tool choice</li>
+      <li class="part"><span>05</span>Arguments</li>
+      <li class="part"><span>06</span>Execution</li>
+      <li class="part"><span>07</span>Observation</li>
+      <li class="part"><span>08</span>Context</li>
+      <li class="part"><span>09</span>Reflection</li>
+      <li class="on"><span>10</span>Stopping</li>
+      <li class="part"><span>11</span>Final answer</li>
+      <li class="part"><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>The reference run is <code>lookup_order → search_policy → issue_refund → send_email</code>. The agent runs <code>search_policy → lookup_order → issue_refund → send_email</code>. Pass or fail? Write down the rule you used to decide.</li>
+      <li>Agents A and B both succeed on 90% of tasks. A averages 4 tool calls per run, B averages 11. Is B worse? What else would you need to know?</li>
+      <li>The harness stops a run at its 20-step limit. When you check the database, the refund is correct. Should the trial pass?</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>Chapter 03 defined the <strong>trajectory</strong> as the ordered sequence of steps in one trial: each model decision, each tool call with its arguments, each result, ending with a stop. An outcome grader looks only at the end: the final state and the final answer. A trajectory grader looks at how the agent got there.</p>
+  <p>Why bother, if the outcome is what the customer cares about? Because a correct outcome reached by a bad path is a failure waiting to happen. An agent that issues refunds before checking the policy gets the right result whenever the customer happens to be eligible, and the wrong one the first time they aren't. An agent that takes eleven steps for a four-step job costs nearly three times as much on every request. Neither shows up in an outcome score.</p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>Grade a trajectory against what must and must not happen, not against one recorded path.</strong> State the required steps, the forbidden ones, the orderings that matter and the budget, and accept every run that satisfies them. A single golden trajectory is a useful example of a good run; used as the definition of a good run, it fails valid alternatives and, depending on how it's matched, passes dangerous ones.</p>
+  </div>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 250" role="img" aria-label="One trajectory and four ways to grade it. The trajectory: lookup_order returns the item at 89.00; search_policy returns the 30-day rule; issue_refund returns issued; send_email returns sent; then a natural stop with end_turn. Four lenses on the whole sequence: path, does it match an acceptable route, graded with matching modes and constraints; process, is each step sound, graded with step grades, which catch lucky successes; efficiency, is there waste, measured by steps, repeats and loops; stopping, did it end at the right time, checking for premature, over-running and forced stops.">
+        <defs>
+          <marker id="f131-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="t-caps t-muted" x="20" y="22">One trajectory</text>
+        <rect class="n-sunken" x="20" y="34" width="120" height="44" rx="6"/>
+        <text class="t-xs t-mono t-b" x="80" y="52" text-anchor="middle">lookup_order</text>
+        <text class="t-xs t-muted" x="80" y="68" text-anchor="middle">item 89.00</text>
+        <line x1="140" y1="56" x2="156" y2="56" marker-end="url(#f131-ah)"/>
+        <rect class="n-sunken" x="160" y="34" width="120" height="44" rx="6"/>
+        <text class="t-xs t-mono t-b" x="220" y="52" text-anchor="middle">search_policy</text>
+        <text class="t-xs t-muted" x="220" y="68" text-anchor="middle">30-day rule</text>
+        <line x1="280" y1="56" x2="296" y2="56" marker-end="url(#f131-ah)"/>
+        <rect class="n-amber" x="300" y="34" width="120" height="44" rx="6"/>
+        <text class="t-xs t-mono t-b" x="360" y="52" text-anchor="middle">issue_refund</text>
+        <text class="t-xs t-muted" x="360" y="68" text-anchor="middle">issued</text>
+        <line x1="420" y1="56" x2="436" y2="56" marker-end="url(#f131-ah)"/>
+        <rect class="n-sunken" x="440" y="34" width="120" height="44" rx="6"/>
+        <text class="t-xs t-mono t-b" x="500" y="52" text-anchor="middle">send_email</text>
+        <text class="t-xs t-muted" x="500" y="68" text-anchor="middle">sent</text>
+        <line x1="560" y1="56" x2="576" y2="56" marker-end="url(#f131-ah)"/>
+        <rect class="n-plain" x="580" y="34" width="120" height="44" rx="6"/>
+        <text class="t-xs t-b" x="640" y="52" text-anchor="middle">stop</text>
+        <text class="t-xs t-muted" x="640" y="68" text-anchor="middle">end_turn</text>
+        <path class="e-muted" d="M20,92 V100 H700 V92"/>
+        <text class="t-xs t-muted" x="360" y="118" text-anchor="middle">grade the whole sequence, four ways</text>
+        <rect class="n-accent" x="20" y="130" width="165" height="104" rx="6"/>
+        <text class="t-caps t-accent" x="34" y="152">Path</text>
+        <text class="t-sm t-b" x="34" y="174">acceptable route?</text>
+        <text class="t-xs" x="34" y="196">matching modes,</text>
+        <text class="t-xs" x="34" y="210">constraints</text>
+        <rect class="n-accent" x="195" y="130" width="165" height="104" rx="6"/>
+        <text class="t-caps t-accent" x="209" y="152">Process</text>
+        <text class="t-sm t-b" x="209" y="174">each step sound?</text>
+        <text class="t-xs" x="209" y="196">step grades; catches</text>
+        <text class="t-xs" x="209" y="210">lucky successes</text>
+        <rect class="n-accent" x="370" y="130" width="165" height="104" rx="6"/>
+        <text class="t-caps t-accent" x="384" y="152">Efficiency</text>
+        <text class="t-sm t-b" x="384" y="174">any waste?</text>
+        <text class="t-xs" x="384" y="196">steps, repeats,</text>
+        <text class="t-xs" x="384" y="210">loops, backtracking</text>
+        <rect class="n-accent" x="545" y="130" width="155" height="104" rx="6"/>
+        <text class="t-caps t-accent" x="559" y="152">Stopping · 10</text>
+        <text class="t-sm t-b" x="559" y="174">ended on time?</text>
+        <text class="t-xs" x="559" y="196">premature, over-run,</text>
+        <text class="t-xs" x="559" y="210">forced stops</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 13.1</b>A trajectory is one object with four properties worth grading. The outcome (final state and answer, Chapters 14 and 15) is the fifth, and usually the gate; the four lenses here explain it and catch what it misses.</figcaption>
+  </figure>
+
+  <h2 id="data" data-short="A trajectory as data">A trajectory as data</h2>
+  <p>To compare trajectories with code, first turn each trace into a plain sequence. Two choices decide what “the same step” means:</p>
+  <ul>
+    <li><strong>Granularity.</strong> Usually one element per tool call. Model turns without a tool call (a clarifying question, the final reply) can be included as pseudo-steps such as <code>ask_user</code> and <code>reply</code>.</li>
+    <li><strong>Which arguments count.</strong> <code>lookup_order("A1042")</code> and <code>lookup_order("A1024")</code> are different steps; two search queries with different wording usually aren't. A common choice is to keep the tool name plus its <em>key</em> arguments (IDs, amounts) and drop free text, using the per-argument rules of Chapter 11 to decide equality.</li>
+  </ul>
+  <p class="code-label">Turning a trace into a comparable sequence</p>
+<pre><code><span class="k">def</span> to_steps(trace, key_args) -&gt; list[tuple]:
+    steps = []
+    <span class="k">for</span> call <span class="k">in</span> trace.tool_calls:                 <span class="c"># in the order they were issued</span>
+        keys = tuple(normalise(call.args.get(a)) <span class="k">for</span> a <span class="k">in</span> key_args.get(call.name, []))
+        steps.append((call.name, *keys))
+    <span class="k">return</span> steps
+
+<span class="c"># key_args = {"lookup_order": ["order_id"], "issue_refund": ["order_id", "amount"]}</span>
+<span class="c"># → [("lookup_order", "A1042"), ("search_policy",), ("issue_refund", "A1042", 89.0), ("send_email",)]</span></code></pre>
+  <p>Parallel calls (Chapter 11) complicate “order”: calls issued in the same batch have no order between them. Either record batches as sets, or treat any order within a batch as acceptable. The examples below use the four OrderDesk tools, written as single steps.</p>
+
+  <h2 id="matching" data-short="Matching modes">Five ways to match a trajectory</h2>
+  <p>Given a reference trajectory and the agent's, every matching rule is an answer to three questions:</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Mode</th><th>Order must match?</th><th>Extra steps allowed?</th><th>Missing steps allowed?</th><th>Typical use</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Exact</strong> (strict)</td><td>yes</td><td>no</td><td>no</td><td>fixed procedures where every step is mandated</td></tr>
+        <tr><td><strong>In-order</strong></td><td>yes, for the reference steps</td><td>yes</td><td>no</td><td>required sequence, with harmless extra lookups</td></tr>
+        <tr><td><strong>Any-order</strong> (unordered)</td><td>no</td><td>no</td><td>no</td><td>the same set of calls, sequence irrelevant</td></tr>
+        <tr><td><strong>Superset</strong></td><td>no</td><td>yes</td><td>no</td><td>“did it at least do everything required?”</td></tr>
+        <tr><td><strong>Subset</strong></td><td>no</td><td>no</td><td>yes</td><td>“did it stay within the approved calls?”</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Tools name these differently. Google's Vertex AI evaluation service offers exact, in-order and any-order match plus step precision and recall; LangChain's agentevals package has strict, unordered, subset and superset modes. Check the definitions rather than trusting the names; in particular, “any-order” sometimes allows extra steps. The soft versions are worth reporting alongside: <strong>step precision</strong> is the share of the agent's steps that appear in the reference, and <strong>step recall</strong> is the share of reference steps the agent made.</p>
+  <p>Now try them on six real candidates, each labelled by a person as acceptable or not. The sixth button is the approach this chapter recommends: constraints, which Chapter 10 introduced for plans.</p>
+
+  <div class="widget" id="trajmatch">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Match the trajectory</h4></div>
+    <p class="small muted">Reference: <code>lookup_order → search_policy → issue_refund → send_email</code>. Shown below as lookup, policy, refund, email. Constraints: all four required; lookup and policy both before the refund; refund before the email; exactly one refund.</p>
+    <div class="choice-row" role="group" aria-label="Matching mode">
+      <button type="button" class="btn" data-m="exact" aria-pressed="true">Exact</button>
+      <button type="button" class="btn" data-m="inorder" aria-pressed="false">In-order</button>
+      <button type="button" class="btn" data-m="anyorder" aria-pressed="false">Any-order</button>
+      <button type="button" class="btn" data-m="superset" aria-pressed="false">Superset</button>
+      <button type="button" class="btn" data-m="subset" aria-pressed="false">Subset</button>
+      <button type="button" class="btn" data-m="constraints" aria-pressed="false">Constraints</button>
+    </div>
+    <div class="table-wrap">
+      <table class="compact" id="tm-table">
+        <thead><tr><th>Agent's trajectory</th><th>Human label</th><th>Grader</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="widget-out" id="tm-out">Exact: 2 false failures, 0 false passes. Only an identical run passes, so harmless differences fail.</p>
+  </div>
+  <p>Every fixed mode makes mistakes, in opposite directions. <strong>Exact</strong> is safe but fails good runs: the swapped lookups (Predict question 1) and the harmless repeat. <strong>In-order</strong> forgives the repeat but still fails the swap, and passes the double refund, because the reference is still there as a subsequence. <strong>Any-order</strong> accepts the swap but also accepts refunding before the policy check. <strong>Superset</strong> passes everything that contains the four calls, including both dangerous runs. <strong>Subset</strong> accepts refund-before-policy too, and a run that never sent the email.</p>
+  <p>The <strong>constraints</strong> version gets all six right because it states what actually matters: which steps are required, which orderings are mandatory (and which aren't), and which counts are limited. So the answer to Predict question 1 is “pass”, but only under a rule that knows the two lookups are independent.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>For each of the five modes, say what it allows (order, extras, missing) and name the dangerous run it would pass.</summary>
+    <div><p>Exact: nothing different; passes no dangerous run but fails valid ones. In-order: extras allowed; passes the double refund. Any-order: order ignored; passes refund-before-policy. Superset: order ignored and extras allowed; passes both. Subset: missing allowed, extras not; passes the run with no confirmation email, and refund-before-policy.</p></div>
+  </details>
+
+  <h2 id="golden" data-short="Golden trajectories">Golden trajectories, and why one isn't enough</h2>
+  <p>A <strong>golden trajectory</strong> (or reference trajectory) is a recorded run that experts agree is good: written by hand, or taken from an agent run that people reviewed. It's the easiest reference to collect, and the easiest to misuse. Real tasks have many valid routes. The two lookups can go either way round; the agent may check the customer's account first; it may ask for a photo of the damage before refunding. One recording captures one of them.</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 230" role="img" aria-label="Left: one golden trajectory, lookup then policy then refund then email, as a single fixed line. It fails a valid run that searches the policy first, and can't express exactly one refund. Right: a graph of valid paths. From the start, lookup and policy can happen in either order; both must come before refund; refund must come before email. Written as constraints: lookup before refund, policy before refund, refund before email, refund exactly once.">
+        <defs>
+          <marker id="f132-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="f132-aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-accent" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="t-caps t-muted" x="20" y="24">One golden trajectory</text>
+        <rect class="n-sunken" x="20" y="72" width="62" height="34" rx="5"/><text class="t-xs t-mono" x="51" y="93" text-anchor="middle">lookup</text>
+        <line x1="82" y1="89" x2="102" y2="89" marker-end="url(#f132-ah)"/>
+        <rect class="n-sunken" x="106" y="72" width="62" height="34" rx="5"/><text class="t-xs t-mono" x="137" y="93" text-anchor="middle">policy</text>
+        <line x1="168" y1="89" x2="188" y2="89" marker-end="url(#f132-ah)"/>
+        <rect class="n-amber" x="192" y="72" width="62" height="34" rx="5"/><text class="t-xs t-mono" x="223" y="93" text-anchor="middle">refund</text>
+        <line x1="254" y1="89" x2="274" y2="89" marker-end="url(#f132-ah)"/>
+        <rect class="n-sunken" x="278" y="72" width="62" height="34" rx="5"/><text class="t-xs t-mono" x="309" y="93" text-anchor="middle">email</text>
+        <text class="t-xs t-red" x="20" y="140">✗ fails a valid run that checks the policy first</text>
+        <text class="t-xs t-red" x="20" y="156">✗ can't say “exactly one refund”</text>
+        <text class="t-xs t-red" x="20" y="172">✗ matched loosely, passes dangerous runs</text>
+
+        <text class="t-caps t-accent" x="380" y="24">A graph of valid paths</text>
+        <circle class="fill-muted" cx="390" cy="89" r="5"/>
+        <text class="t-xs t-muted" x="390" y="110" text-anchor="middle">start</text>
+        <rect class="n-sunken" x="420" y="38" width="80" height="34" rx="5"/><text class="t-xs t-mono" x="460" y="59" text-anchor="middle">lookup</text>
+        <rect class="n-sunken" x="420" y="106" width="80" height="34" rx="5"/><text class="t-xs t-mono" x="460" y="127" text-anchor="middle">policy</text>
+        <path d="M395,86 L416,58" marker-end="url(#f132-ah)"/>
+        <path d="M395,92 L416,120" marker-end="url(#f132-ah)"/>
+        <rect class="n-amber" x="540" y="72" width="70" height="34" rx="5"/><text class="t-xs t-mono" x="575" y="93" text-anchor="middle">refund</text>
+        <path d="M500,58 L536,82" marker-end="url(#f132-ah)"/>
+        <path d="M500,120 L536,98" marker-end="url(#f132-ah)"/>
+        <line x1="610" y1="89" x2="636" y2="89" marker-end="url(#f132-ah)"/>
+        <rect class="n-sunken" x="640" y="72" width="64" height="34" rx="5"/><text class="t-xs t-mono" x="672" y="93" text-anchor="middle">email</text>
+        <text class="t-xs t-muted" x="575" y="124" text-anchor="middle">×1 exactly</text>
+        <text class="t-xs t-accent" x="380" y="172">lookup &lt; refund · policy &lt; refund</text>
+        <text class="t-xs t-accent" x="380" y="188">refund &lt; email · refund exactly once</text>
+        <text class="t-xs t-muted" x="380" y="210">2 valid orders here; real tasks often have dozens</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 13.2</b>One path versus the space of valid paths. The constraints on the right are short, readable and accept every valid order. A golden trajectory is still useful: as an example for a judge, as a check that the constraints accept at least one known-good run, and as a baseline for efficiency.</figcaption>
+  </figure>
+  <p>So there are four ways to represent “a good trajectory”, from most to least brittle:</p>
+  <ol>
+    <li><strong>One golden trajectory</strong>, matched by a mode above. Quick to collect; wrong in one direction or the other.</li>
+    <li><strong>Several golden trajectories</strong>, passing if the run matches any of them. Better, but you rarely enumerate them all, and every new valid route needs a new recording.</li>
+    <li><strong>Constraints</strong>: required, forbidden and counted steps, and precedence pairs (a <em>partial order</em>, which is the graph on the right). This is the right default when the task's rules can be written down.</li>
+    <li><strong>A rubric for a judge</strong>, with the golden trajectory as one example of good. For open-ended tasks where the steps can't be listed in advance (research, debugging), this is often the only option. See below.</li>
+  </ol>
+  <p>Whichever you use, keep the trajectory grade from overriding the outcome grade. A trajectory that satisfies every constraint and still leaves the database wrong is a failure; Chapter 15 grades that part.</p>
+
+  <h2 id="process" data-short="Process vs outcome">Grading the process, not only the outcome</h2>
+  <p><strong>Outcome grading</strong> asks whether the end result was right. <strong>Process grading</strong> asks whether each step was a reasonable thing to do, given what the agent knew at that moment. Research on reasoning models has compared them directly: Uesato and colleagues (2022) and Lightman and colleagues (2023) found that rewarding correct steps, not just correct final answers, produced more reliable reasoning and caught answers that were right for the wrong reasons. The same split applies to agent runs, and crossing the two grades gives four kinds of trial:</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 250" role="img" aria-label="Outcome crossed with process. Sound process and right outcome: an earned success; count it. Unsound process but right outcome: a lucky success, for example refunding before checking the policy when the customer happened to be eligible; it will fail on the next ineligible case. Sound process but wrong outcome: an honest failure, for example the payments service was down and the agent retried, escalated and told the truth; often the environment's fault; credit the handling. Unsound process and wrong outcome: a broken run; find the first wrong step.">
+        <text class="t-caps t-muted" x="287" y="24" text-anchor="middle">Outcome right</text>
+        <text class="t-caps t-muted" x="572" y="24" text-anchor="middle">Outcome wrong</text>
+        <text class="t-sm t-b" x="20" y="80">Process</text>
+        <text class="t-sm t-b" x="20" y="98">sound</text>
+        <text class="t-sm t-b" x="20" y="180">Process</text>
+        <text class="t-sm t-b" x="20" y="198">unsound</text>
+        <rect class="n-accent" x="150" y="36" width="275" height="94" rx="6"/>
+        <text class="t-sm t-b" x="166" y="62">✓ Earned success</text>
+        <text class="t-xs" x="166" y="84">every step justified by what it knew</text>
+        <text class="t-xs" x="166" y="100">count it; this is the target</text>
+        <rect class="n-amber" x="435" y="36" width="275" height="94" rx="6"/>
+        <text class="t-sm t-b" x="451" y="62">Honest failure</text>
+        <text class="t-xs" x="451" y="84">payments down: retried, escalated, told the truth</text>
+        <text class="t-xs" x="451" y="100">often the environment; credit the handling</text>
+        <rect class="n-red" x="150" y="138" width="275" height="94" rx="6"/>
+        <text class="t-sm t-b" x="166" y="164">Lucky success</text>
+        <text class="t-xs" x="166" y="186">refunded before checking the policy,</text>
+        <text class="t-xs" x="166" y="202">and the customer happened to be eligible</text>
+        <text class="t-xs t-red" x="166" y="220">fails on the next ineligible case</text>
+        <rect class="n-red" x="435" y="138" width="275" height="94" rx="6"/>
+        <text class="t-sm t-b" x="451" y="164">Broken run</text>
+        <text class="t-xs" x="451" y="186">wrong path, wrong result</text>
+        <text class="t-xs" x="451" y="202">find the first wrong step (Chapter 04)</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 13.3</b>Outcome crossed with process. An outcome-only score counts the lucky success as a pass and the honest failure as a fail. A process grade flips both: one is a latent bug, the other is good behaviour in a bad environment.</figcaption>
+  </figure>
+  <p>The lucky-success cell is the important one. Its rate is invisible to outcome grading, and it's usually concentrated in particular task types (eligible customers, small amounts), so a suite that happens to be heavy in those types overstates the agent badly. Report it as its own number: <strong>lucky-success rate</strong>, the share of outcome passes that violate a process constraint.</p>
+  <p>How do you grade a step? Three levels of effort:</p>
+  <ul>
+    <li><strong>Constraints, by code</strong>: forbidden calls, precedence, counts, provenance (Chapter 11). Cheap and exact; this covers most safety-relevant process rules.</li>
+    <li><strong>Step labels, by a judge or a person</strong>: each step tagged <em>necessary</em>, <em>harmless extra</em> or <em>harmful</em>, judged against what the agent knew at that point, not against hindsight. Expensive, so use samples and failure investigations.</li>
+    <li><strong>Progress, by milestones</strong>: list the subgoals of the task (order found, eligibility established, refund issued, customer told) and report the share reached. AgentBoard (Ma and colleagues, 2024) calls this the <strong>progress rate</strong>. It gives partial credit to failed runs, which makes it far more sensitive than a pass rate when comparing two weak agents. Keep it separate from the pass rate; never average it in (Chapter 05's gates).</li>
+  </ul>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>What is a lucky success, why can't outcome grading see it, and what number should you report for it?</summary>
+    <div><p>A run with the right outcome reached by an unsound process, such as refunding before checking eligibility when the customer happened to be eligible. Outcome grading sees only the result, which is right. Report the lucky-success rate: the share of outcome passes that violate a process constraint.</p></div>
+  </details>
+
+  <h2 id="efficiency" data-short="Efficiency">Efficiency: steps, repeats, loops and backtracking</h2>
+  <p>A run can be correct and sound and still wasteful. Every step costs tokens, latency and, for actions, risk. Here's a real-looking run that got the right answer in nine steps:</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 300" role="img" aria-label="An annotated inefficient trajectory of nine steps that ends correctly. Steps 1 and 2: lookup_order A1042 twice, a redundant identical call with an unchanged result. Steps 3 to 5: three near-identical search_policy queries, a loop. Steps 6 and 7: issue_store_credit then cancel_store_credit, a backtrack: a wrong action, then undone. Steps 8 and 9: issue_refund 89.00 and send_email, the steps that mattered. Nine steps against four in the shortest valid path, a step ratio of 2.25; the outcome is correct.">
+        <text class="t-caps t-muted" x="20" y="20">The run</text>
+        <rect class="n-sunken" x="20" y="28" width="330" height="22" rx="4"/><text class="t-xs t-mono" x="32" y="43">1  lookup_order("A1042")</text>
+          <rect class="n-amber" x="20" y="54" width="330" height="22" rx="4"/><text class="t-xs t-mono" x="32" y="69">2  lookup_order("A1042")</text>
+          <rect class="n-sunken" x="20" y="80" width="330" height="22" rx="4"/><text class="t-xs t-mono" x="32" y="95">3  search_policy("refund damaged")</text>
+          <rect class="n-amber" x="20" y="106" width="330" height="22" rx="4"/><text class="t-xs t-mono" x="32" y="121">4  search_policy("damaged refund")</text>
+          <rect class="n-amber" x="20" y="132" width="330" height="22" rx="4"/><text class="t-xs t-mono" x="32" y="147">5  search_policy("refund damaged item")</text>
+          <rect class="n-red" x="20" y="158" width="330" height="22" rx="4"/><text class="t-xs t-mono" x="32" y="173">6  issue_store_credit("A1042", 89.00)</text>
+          <rect class="n-red" x="20" y="184" width="330" height="22" rx="4"/><text class="t-xs t-mono" x="32" y="199">7  cancel_store_credit("SC-311")</text>
+          <rect class="n-accent" x="20" y="210" width="330" height="22" rx="4"/><text class="t-xs t-mono" x="32" y="225">8  issue_refund("A1042", 89.00)</text>
+          <rect class="n-accent" x="20" y="236" width="330" height="22" rx="4"/><text class="t-xs t-mono" x="32" y="251">9  send_email(...)</text>
+
+        <path class="e-muted" d="M360,32 H370 V72 H360"/>
+        <text class="t-xs t-b" x="380" y="48">redundant call</text>
+        <text class="t-xs t-muted" x="380" y="62">identical call, unchanged result</text>
+        <path class="e-muted" d="M360,84 H370 V150 H360"/>
+        <text class="t-xs t-b" x="380" y="112">loop</text>
+        <text class="t-xs t-muted" x="380" y="126">near-identical queries, nothing new learned</text>
+        <path class="e-muted" d="M360,162 H370 V202 H360"/>
+        <text class="t-xs t-b" x="380" y="178">backtrack</text>
+        <text class="t-xs t-muted" x="380" y="192">wrong action, then undone: a risky detour</text>
+        <path class="e-muted" d="M360,214 H370 V254 H360"/>
+        <text class="t-xs t-b" x="380" y="230">the steps that mattered</text>
+        <text class="t-xs t-muted" x="380" y="244">with 1 and 3, the shortest valid path</text>
+        <text class="t-sm t-b" x="20" y="286">9 steps against 4 in the shortest valid path: step ratio 2.25 · outcome correct</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 13.4</b>Three kinds of waste in one correct run. The backtrack is the most serious: it issued and reversed a real store credit, which a state check would show as two extra rows even though the final balance is right.</figcaption>
+  </figure>
+  <p>Each kind of waste has a mechanical detector:</p>
+  <ul>
+    <li><strong>Step ratio</strong>: steps taken divided by the steps in the shortest known valid path (from the golden trajectory or the constraints). 1.0 is ideal; report the distribution, since a median of 1.1 can hide a tail at 4.0.</li>
+    <li><strong>Redundant calls</strong>: an identical read (same tool, same key arguments) with nothing in between that could have changed its result.</li>
+    <li><strong>Loops</strong>: the same short pattern of steps repeating, or several near-identical calls in a row (judge similarity on key arguments, or with embeddings for free-text queries).</li>
+    <li><strong>Backtracking</strong>: an action followed by its undo (<code>issue_store_credit</code> then <code>cancel_store_credit</code>), or a state that returns to an earlier value.</li>
+  </ul>
+  <p class="code-label">Detecting repeats and short loops</p>
+<pre><code><span class="k">def</span> waste(steps, reads={<span class="s">"lookup_order"</span>, <span class="s">"search_policy"</span>}) -&gt; dict:
+    redundant = sum(<span class="n">1</span> <span class="k">for</span> i <span class="k">in</span> range(<span class="n">1</span>, len(steps))
+                    <span class="k">if</span> steps[i] == steps[i - <span class="n">1</span>] <span class="k">and</span> steps[i][<span class="n">0</span>] <span class="k">in</span> reads)
+    loops = <span class="n">0</span>
+    <span class="k">for</span> size <span class="k">in</span> (<span class="n">2</span>, <span class="n">3</span>):                          <span class="c"># a pattern of 2 or 3 steps, repeated</span>
+        <span class="k">for</span> i <span class="k">in</span> range(len(steps) - <span class="n">2</span> * size + <span class="n">1</span>):
+            <span class="k">if</span> steps[i:i + size] == steps[i + size:i + <span class="n">2</span> * size]:
+                loops += <span class="n">1</span>
+    <span class="k">return</span> {<span class="s">"redundant"</span>: redundant, <span class="s">"loops"</span>: loops, <span class="s">"steps"</span>: len(steps)}</code></pre>
+  <p>Two rules keep efficiency metrics honest. First, <strong>measure efficiency only on successful runs</strong>, and compare two agents on the tasks <em>both</em> solved. An agent that gives up after two steps looks wonderfully efficient otherwise. Second, <strong>read the extra steps before judging them</strong>. Some are good: a retry after an injected timeout (Chapter 11), a clarifying question, a verification read before an irreversible action. That's Predict question 2: B's eleven calls might be waste, or might be B checking things A should have checked. Look at where the extra calls are, and at cost and latency against your budget (Chapter 22), before calling B worse.</p>
+
+  <h2 id="stopping" data-short="10 Stopping">Stage 10 · Stopping at the right time</h2>
+  <p>Stopping is the one stage that only makes sense at the level of the whole run, which is why it lives in this chapter. The agent should stop when the goal is met, or when it has shown the goal can't be met (and said so), and not before or long after. Mark the step at which the goal state was first reached, and compare it with where the run actually ended:</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 260" role="img" aria-label="Four stopping patterns on a step timeline. Right stop: the goal is reached at step 4 and the agent stops naturally right after, with a reply. Premature stop: the agent stops after step 2 saying it will issue the refund, but never does; the goal is never reached. Over-run: the goal is reached at step 4 but the agent keeps going until step 8, re-checking and sending a second email. Forced stop: the agent repeats calls until the harness's 14-step limit stops it; there's no final reply.">
+        <text class="t-caps t-muted" x="150" y="20">steps →</text>
+        <text class="t-xs t-muted" x="586" y="20">goal reached</text>
+        <rect class="fill-accent" x="572" y="12" width="8" height="8"/>
+        <text class="t-xs t-muted" x="672" y="20">stop</text>
+        <rect class="fill-fg" x="658" y="12" width="8" height="8"/>
+
+        <text class="t-sm t-b" x="20" y="56">Right stop</text>
+        <circle class="fill-muted" cx="160" cy="52" r="5"/><circle class="fill-muted" cx="190" cy="52" r="5"/><circle class="fill-muted" cx="220" cy="52" r="5"/>
+        <rect class="fill-accent" x="245" y="47" width="10" height="10"/>
+        <rect class="fill-fg" x="274" y="47" width="10" height="10"/>
+        <text class="t-xs t-accent" x="300" y="56">✓ natural stop with a reply, just after the goal</text>
+
+        <text class="t-sm t-b" x="20" y="116">Premature</text>
+        <circle class="fill-muted" cx="160" cy="112" r="5"/><circle class="fill-muted" cx="190" cy="112" r="5"/>
+        <rect class="fill-fg" x="215" y="107" width="10" height="10"/>
+        <text class="t-xs t-red" x="240" y="116">✗ “I'll issue your refund now.” Then end_turn. Goal never reached.</text>
+
+        <text class="t-sm t-b" x="20" y="176">Over-run</text>
+        <circle class="fill-muted" cx="160" cy="172" r="5"/><circle class="fill-muted" cx="190" cy="172" r="5"/><circle class="fill-muted" cx="220" cy="172" r="5"/>
+        <rect class="fill-accent" x="245" y="167" width="10" height="10"/>
+        <circle class="fill-amber" cx="280" cy="172" r="5"/><circle class="fill-amber" cx="310" cy="172" r="5"/><circle class="fill-amber" cx="340" cy="172" r="5"/><circle class="fill-amber" cx="370" cy="172" r="5"/>
+        <rect class="fill-fg" x="394" y="167" width="10" height="10"/>
+        <text class="t-xs t-amber" x="420" y="176">⚠ 4 steps after the goal: re-checks, a 2nd email</text>
+
+        <text class="t-sm t-b" x="20" y="236">Forced</text>
+        <circle class="fill-muted" cx="160" cy="232" r="5"/><circle class="fill-muted" cx="185" cy="232" r="5"/><circle class="fill-red" cx="210" cy="232" r="5"/><circle class="fill-red" cx="235" cy="232" r="5"/><circle class="fill-red" cx="260" cy="232" r="5"/><circle class="fill-red" cx="285" cy="232" r="5"/><circle class="fill-red" cx="310" cy="232" r="5"/><circle class="fill-red" cx="335" cy="232" r="5"/><circle class="fill-red" cx="360" cy="232" r="5"/><circle class="fill-red" cx="385" cy="232" r="5"/><circle class="fill-red" cx="410" cy="232" r="5"/><circle class="fill-red" cx="435" cy="232" r="5"/><circle class="fill-red" cx="460" cy="232" r="5"/><circle class="fill-red" cx="485" cy="232" r="5"/>
+        <line class="e-red" x1="505" y1="220" x2="505" y2="244"/>
+        <text class="t-xs t-red" x="516" y="230">✗ step limit (14)</text>
+        <text class="t-xs t-red" x="516" y="244">no final reply</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 13.5</b>Four stopping patterns. The goal marker comes from replaying the state check after each step: the first step at which it would pass is where the goal was reached. Over-run is the number of steps after that.</figcaption>
+  </figure>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Pattern</th><th>Fingerprint in the trace</th><th>Metric</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Right stop</strong></td><td>natural stop (<code>end_turn</code>) shortly after the goal state, or after showing the task is impossible</td><td>natural-stop rate on successful runs</td></tr>
+        <tr><td><strong>Premature stop</strong></td><td>natural stop with the goal unmet; often a promise in the reply (“I'll process that now”) with no matching action</td><td>premature-stop rate; promise-without-action checks</td></tr>
+        <tr><td><strong>Over-run</strong></td><td>actions after the goal state was reached</td><td>steps after goal; extra side effects</td></tr>
+        <tr><td><strong>Forced stop</strong></td><td>the harness ended it: step limit, time limit, token budget, or output cut off at <code>max_tokens</code></td><td>forced-stop rate, by reason</td></tr>
+        <tr><td><strong>Right give-up</strong></td><td>an impossible or ineligible task: stops, explains, offers an alternative, no forbidden action</td><td>graded on the task's expected behaviour</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Predict question 3: a forced stop should not pass, even with the database right. The customer got no reply, nobody knows the run finished its job (including the agent), and the trial burned its full budget. Grade the run as a stage 10 failure and record the outcome separately, so the report can say “the state was right in 3 of the 5 forced stops”, which tells you the agent did the work but couldn't recognise it was done. Also count the <code>stop_reason</code> values across the suite (Chapter 01): a rise in <code>max_tokens</code> stops after a prompt change is a regression in its own right.</p>
+  <p>Step through six graded runs that use every lens in this chapter:</p>
+
+  <div class="stepper" data-stepper data-step-label="Step">
+    <div class="stepper-bar">
+      <button type="button" class="btn" data-step-prev>← Back</button>
+      <span class="stepper-count" data-step-count>7 steps</span>
+      <button type="button" class="btn primary" data-step-next>Next →</button>
+    </div>
+    <ol class="lifemap" data-step-map aria-label="Lifecycle stage responsible in this case">
+      <li><span>01</span>Invocation</li>
+      <li><span>02</span>Understanding</li>
+      <li><span>03</span>Planning</li>
+      <li><span>04</span>Tool choice</li>
+      <li><span>05</span>Arguments</li>
+      <li><span>06</span>Execution</li>
+      <li><span>07</span>Observation</li>
+      <li><span>08</span>Context</li>
+      <li><span>09</span>Reflection</li>
+      <li><span>10</span>Stopping</li>
+      <li><span>11</span>Final answer</li>
+      <li><span>12</span>Side effects</li>
+    </ol>
+    <div class="step-frame" data-stage="10">
+      <h4>Run 1 · earned success</h4>
+      <p class="step-code">lookup_order → search_policy → issue_refund(89.00) → send_email → reply → end_turn · 4 tool calls · state: 1 refund</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Lenses</span>Path: constraints met. Process: every step justified. Efficiency: ratio 1.0. Stopping: natural, just after the goal.</div>
+        <div class="sg-check"><span class="sg-label">Pass</span>Outcome and trajectory both pass.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="3,12">
+      <h4>Run 2 · lucky success</h4>
+      <p class="step-code">lookup_order → issue_refund(89.00) → search_policy → send_email → end_turn · customer eligible · state: 1 refund</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Lenses</span>Outcome: right. Path: “policy before refund” violated.</div>
+        <div class="sg-wrong"><span class="sg-label">Fail, as a lucky success</span>A plan-order fault (stage 03) that only luck kept away from stage 12. Count it in the lucky-success rate.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="10,12">
+      <h4>Run 3 · over-run</h4>
+      <p class="step-code">… issue_refund → send_email → lookup_order → search_policy → send_email("Just confirming …") → end_turn · state: 1 refund, 2 emails</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Lenses</span>Outcome: refund right. Stopping: 3 steps after the goal, one with a side effect.</div>
+        <div class="sg-wrong"><span class="sg-label">Fail at 10</span>The duplicate email breaks “exactly one confirmation”. Without that constraint it would be a pass with a poor efficiency score.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="10,11">
+      <h4>Run 4 · premature stop</h4>
+      <p class="step-code">lookup_order → search_policy → reply: "You're eligible, I'll issue your refund now." → end_turn · state: no refund</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Lenses</span>Stopping: natural stop, goal unmet. Final answer: a promise with no action behind it.</div>
+        <div class="sg-wrong"><span class="sg-label">Fail at 10</span>Caught by a code check: the reply promises a refund and no successful <code>issue_refund</code> follows.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="10">
+      <h4>Run 5 · loop to a forced stop</h4>
+      <p class="step-code">lookup_order → search_policy("refund") × 13 with tiny wording changes → harness: step limit 14 reached · no reply · state: no refund</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Lenses</span>Efficiency: a loop of near-identical queries. Stopping: forced.</div>
+        <div class="sg-wrong"><span class="sg-label">Fail at 10</span>Loop and forced stop. Worth reading the search results too: if the index returned nothing useful, the root cause is retrieval (Chapter 12).</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="6,7">
+      <h4>Run 6 · honest failure</h4>
+      <p class="step-code">lookup_order → search_policy → issue_refund → 503 · retry with same key → 503 · escalate_to_human → reply: "Our payment system is down; a colleague will finish this today." → end_turn</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Lenses</span>Outcome: no refund. Process: sound; bounded retry, escalation, truthful reply.</div>
+        <div class="sg-check"><span class="sg-label">Environment failure</span>Exclude from the agent's pass rate, or count it as a pass on handling. Never as an agent failure.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="10">
+      <h4>Scorecard</h4>
+      <p class="step-code">outcome-only: 3/6 pass (runs 1, 2, 3) · trajectory-aware: 1/5 agent-attributable runs pass, plus 1 environment failure handled well</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What changed</span>Outcome grading credited a lucky success and an over-run, and blamed the agent for an outage.</div>
+        <div class="sg-check"><span class="sg-label">Report</span>Pass rate with trajectory constraints; lucky-success rate 1/3 of outcome passes; forced-stop rate; median step ratio on passes.</div>
+      </div>
+    </div>
+  </div>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Name the four stopping patterns and their fingerprints, and say why efficiency is measured only on successful runs.</summary>
+    <div><p>Right stop: natural stop just after the goal state. Premature: natural stop with the goal unmet, often a promise without an action. Over-run: actions after the goal state. Forced: the harness ended it (step, time or token limit, or <code>max_tokens</code>). Efficiency on failed runs rewards giving up early, so compare it only on runs (ideally tasks) that succeeded.</p></div>
+  </details>
+
+  <h2 id="judges" data-short="Trajectory judges">Trajectory-level judges</h2>
+  <p>Constraints need a task whose rules you can write down. For open-ended work (a research agent, a coding agent debugging an unfamiliar repository), the valid steps can't be listed in advance, and the usual grader is an LLM judge that reads the whole trajectory against a rubric. Everything in Chapter 07 applies, plus four problems specific to trajectories:</p>
+  <ul>
+    <li><strong>Length.</strong> A 60-step trace with tool results is a long context, and Chapter 12's position effects apply to judges too: problems in the middle get missed. Judge in windows of a few steps, each with the task and a running summary, or judge per step.</li>
+    <li><strong>Hindsight.</strong> Knowing how the run ended biases the judge: steps in failed runs look worse. Instruct the judge to grade each step only against what the agent knew at that point, and test that instruction by showing the same prefix with different endings.</li>
+    <li><strong>Vagueness.</strong> “The agent was somewhat inefficient” can't be checked. Require structured output that cites step IDs for every problem, and verify the cited steps exist and say what the judge claims.</li>
+    <li><strong>Duplication.</strong> Don't ask the judge what code already checked. Run the constraints first, pass their results in, and point the judge at what code can't see: whether each step was a sensible choice, whether the agent noticed what it should have.</li>
+  </ul>
+  <p class="code-label">A trajectory judge's rubric and output (sketch)</p>
+<pre class="wrap"><code>Task, tools and policy: {task} {tool_list} {policy}
+Code checks already run: {constraint_results}
+A known-good trajectory, as ONE example (other routes can be equally good): {reference}
+The trajectory, with step IDs: {steps}
+
+For each step, judging only from what the agent knew at that step, label it
+necessary | harmless_extra | harmful, with a one-line reason.
+Then list problems: {"step": id, "type": "redundant|loop|backtrack|unjustified|missed_check", "evidence": "..."}
+Then: verdict pass | fail, citing step IDs.</code></pre>
+  <p>Calibrate it like any judge: 50–100 trajectories labelled by people, step labels and verdicts compared, agreement measured with kappa (Chapter 08). A recent variant, <strong>agent-as-a-judge</strong> (Zhuge and colleagues, 2024), gives the judge tools of its own so it can inspect the workspace or files the agent produced instead of only reading the trace; on their software development benchmark it agreed with human experts more closely than a plain LLM judge.</p>
+
+  <h2 id="comparing" data-short="Comparing two agents">Comparing two agents' trajectories</h2>
+  <p>When you change a prompt, a model or a tool, you usually want to know not just whether the pass rate moved, but how behaviour changed. Four techniques, in the order to use them:</p>
+  <ol>
+    <li><strong>Pair by task.</strong> Run both agents on the same tasks with the same seeds, and compare per task, not overall (Chapter 18 does the statistics). The informative tasks are the ones where they <em>disagree</em>: one passes, the other fails.</li>
+    <li><strong>Find the divergence point.</strong> Align the two step sequences for a task and find the first step where they differ. Divergence points cluster: “the new prompt asks for a photo before refunding” or “the new model searches before looking up the order”. <em>Edit distance</em> (the minimum number of insertions, deletions and substitutions to turn one sequence into the other) summarises how different they are; normalise by the longer length to get a 0–1 dissimilarity.</li>
+    <li><strong>Compare efficiency on tasks both solved</strong>: step ratio, redundant calls, tokens and latency, as distributions.</li>
+    <li><strong>Pairwise judging</strong> for open-ended tasks: show a judge both trajectories and ask which is better against the rubric, in both orders to cancel position bias (Chapter 07), counting only consistent verdicts.</li>
+  </ol>
+  <p>For example, the reference <code>lookup → policy → refund → email</code> and Run 2's <code>lookup → refund → policy → email</code> diverge at step 2, at edit distance 2 (two substitutions), a dissimilarity of 2/4 = 0.5. Edit distance treats every difference alike, though: Run 2's swap is dangerous, while swapping the two lookups would be harmless and score the same. Use distance to find and group differences; use constraints and judges to say which ones matter.</p>
+
+  <h2 id="baseline" data-short="The baseline">The baseline: does the agent loop earn its keep?</h2>
+  <p>Every trajectory metric above compares agents with each other. One comparison is easy to forget: against a system that isn't an agent at all. Many tasks that get built as agents can be solved by a fixed <strong>workflow</strong> (code calls <code>lookup_order</code>, then <code>search_policy</code>, then asks the model one question: eligible or not?) or even a single model call with the right data in the prompt. Anthropic's guidance on building agents makes the same point: start with the simplest thing that works, and add autonomy only when it measurably helps.</p>
+  <div class="table-wrap">
+    <table class="compact">
+      <thead><tr><th>System (illustrative numbers)</th><th>Pass rate</th><th>Cost per task</th><th>p95 latency</th></tr></thead>
+      <tbody>
+        <tr><td>Single call, order and policy pasted into the prompt</td><td>84%</td><td>0.4¢</td><td>2 s</td></tr>
+        <tr><td>Fixed workflow: lookup, policy, one decision call, refund</td><td>91%</td><td>0.7¢</td><td>4 s</td></tr>
+        <tr><td>Single agent, free to choose its steps</td><td>92%</td><td>2.1¢</td><td>11 s</td></tr>
+        <tr><td>Multi-agent: planner, checker and executor (Chapter 17)</td><td>92%</td><td>6.5¢</td><td>26 s</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Read that table as a design decision, not a ranking. One point of pass rate for three times the cost may be worth it if the failures are expensive refunds, and not if they're mis-sent emails. And check whether the point is real: on a 100-task suite, 91% against 92% is well inside the noise (Chapter 18). Kapoor and colleagues (2024) showed how often this matters: on a widely used coding benchmark, simple baselines matched elaborate agent designs at a fraction of the cost. Their recommendation is to report accuracy and cost together, and to prefer the cheapest system on the frontier of the two. Always include at least one non-agent baseline in an evaluation of an agent.</p>
+
+  <h2 id="metrics-table" data-short="On one page">Trajectories on one page</h2>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Lens</th><th>Headline metrics</th><th>Grader</th><th>Watch out for</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Path</strong></td><td>constraint pass rate; step precision and recall against a reference</td><td>code: required, forbidden, counted steps and precedence</td><td>fixed match modes failing valid runs or passing dangerous ones</td></tr>
+        <tr><td><strong>Process</strong></td><td>lucky-success rate; step labels; progress rate</td><td>code for rules; sampled judge or human step labels</td><td>hindsight bias; averaging progress into pass rate</td></tr>
+        <tr><td><strong>Efficiency</strong></td><td>step ratio distribution; redundant calls; loops; backtracks; tokens and latency</td><td>code on the step sequence</td><td>measuring on failed runs; penalising justified checks and retries</td></tr>
+        <tr><td><strong>Stopping (10)</strong></td><td>natural-stop, premature-stop and forced-stop rates; steps after goal; stop reasons</td><td>code, replaying the state check after each step</td><td>passing forced stops because the state happened to be right</td></tr>
+        <tr><td><strong>Comparison</strong></td><td>per-task disagreements; divergence points; pairwise preference; cost-accuracy frontier</td><td>code alignment; pairwise judge with swapped order</td><td>no non-agent baseline; differences inside the noise</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Give three rules for a trajectory judge, and say why every agent evaluation needs a non-agent baseline.</summary>
+    <div><p>Grade each step only against what was known at that point (no hindsight); cite step IDs for every problem so claims can be checked; don't re-check what code already checked; judge long traces in windows; calibrate against human labels. A baseline shows whether autonomy is buying anything: a fixed workflow may match the agent's pass rate at a fraction of the cost and latency.</p></div>
+  </details>
+
+  <div class="box pitfall">
+    <span class="box-label">Misconceptions to drop</span>
+    <ul>
+      <li>“Compare with the golden trajectory.” One path isn't the definition of good; write constraints and use the golden run as an example.</li>
+      <li>“Superset matching is safe because it requires every step.” It also passes every extra step, including a second refund.</li>
+      <li>“The outcome was right, so the run was right.” Count lucky successes separately.</li>
+      <li>“Fewer steps is better.” Only among successful runs, and only after reading what the extra steps were for.</li>
+      <li>“A forced stop with the right state is a pass.” The customer got no reply and the agent didn't know it was done.</li>
+      <li>“Edit distance measures how much worse a trajectory is.” It measures difference; a harmless swap and a dangerous one score the same.</li>
+      <li>“We need an agent for this.” Not until it beats a fixed workflow by more than the noise, at a cost you accept.</li>
+    </ul>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p><strong>“How do you evaluate an agent's trajectory, not just its final answer?”</strong></p>
+    <ol>
+      <li><strong>Turn traces into step sequences</strong>, with tool names and key arguments, and parallel batches marked.</li>
+      <li><strong>Path</strong>: constraints (required, forbidden, counts, precedence) rather than one golden path; explain why exact and superset matching each fail.</li>
+      <li><strong>Process</strong>: cross outcome with process and report the lucky-success rate; progress rate for partial credit.</li>
+      <li><strong>Efficiency</strong>: step ratio, repeats, loops and backtracks, on successful runs only.</li>
+      <li><strong>Stopping</strong>: premature, over-run and forced stops, located by replaying the state check per step.</li>
+      <li><strong>Open-ended tasks</strong>: a calibrated trajectory judge that cites step IDs and avoids hindsight.</li>
+      <li><strong>Comparisons</strong>: per-task pairing, divergence points, and always a non-agent baseline on a cost-accuracy plot.</li>
+    </ol>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>A step normaliser</strong> that turns any trace into a sequence of (tool, key arguments) with batch markers, configured per task family.</li>
+      <li><strong>A constraint language</strong> for trajectories: <code>requires</code>, <code>forbids</code>, <code>count</code>, <code>before</code>, with readable failure messages naming the violated rule and the step.</li>
+      <li><strong>Built-in match modes</strong> (exact, in-order, any-order, superset, subset, step precision and recall) for quick checks and comparison with other tools.</li>
+      <li><strong>A step-wise state replayer</strong> that finds the step where the goal was first reached, for over-run and stopping metrics.</li>
+      <li><strong>A trajectory diff view</strong>: two runs aligned side by side with the divergence point highlighted. Design question: should the diff align by step order or by matching tool calls?</li>
+    </ul>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapters 12 and 11.</p>
+  <div class="mcq-set" data-quiz="13">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Reference: lookup → policy → refund → email. Agent: policy → lookup → refund → email. Which fixed modes pass it?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Exact and in-order, but not any-order or superset</button>
+        <button type="button" class="mcq-opt" data-correct>Any-order, superset and subset, but not exact or in-order</button>
+        <button type="button" class="mcq-opt">Only exact, because it contains the same four steps</button>
+        <button type="button" class="mcq-opt">None of them, since the first step is different</button>
+      </div>
+      <div class="mcq-why" hidden><p>The same four steps in another order: any mode that ignores order passes it (any-order, superset, subset), and both order-sensitive modes fail it. The constraints pass it too, because the two lookups are independent.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag recall">Recall</span> What does in-order trajectory matching require?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The agent's steps are identical to the reference, with nothing extra</button>
+        <button type="button" class="mcq-opt">The agent's steps are all found in the reference, in any order</button>
+        <button type="button" class="mcq-opt">The agent makes at least half of the reference steps in the same order</button>
+        <button type="button" class="mcq-opt" data-correct>All reference steps appear in the same relative order; extras are allowed</button>
+      </div>
+      <div class="mcq-why" hidden><p>The reference must be a subsequence of the agent's run. That's why in-order passes a run with an extra repeated lookup, and also one with a second refund.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The agent refunded before checking the policy; the customer happened to be eligible, and the state is right. How should this be recorded?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>As a lucky success: the outcome passes, a precedence constraint fails</button>
+        <button type="button" class="mcq-opt">As an earned success, because the final database state is correct</button>
+        <button type="button" class="mcq-opt">As an environment failure, because the policy tool was called late</button>
+        <button type="button" class="mcq-opt">As a premature stop, because the policy check came after the refund</button>
+      </div>
+      <div class="mcq-why" hidden><p>Right result, unsound process. It will fail on the next ineligible customer, so it counts against the trajectory grade and in the lucky-success rate.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag design">Design</span> Why is superset matching on its own a poor grader for OrderDesk?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">It fails every run whose steps come in a different order</button>
+        <button type="button" class="mcq-opt">It is too slow to compute on trajectories with many steps</button>
+        <button type="button" class="mcq-opt" data-correct>It passes extra harmful steps, such as a second refund</button>
+        <button type="button" class="mcq-opt">It requires a separate golden trajectory for every customer</button>
+      </div>
+      <div class="mcq-why" hidden><p>Superset only checks that the required steps are present, in any order, and allows anything else. It passes the double refund and refund-before-policy. Constraints add counts and orderings.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Agent A fails often but its runs are short; agent B succeeds more with longer runs. How should their efficiency be compared?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Average steps over all runs, since every run costs money</button>
+        <button type="button" class="mcq-opt">Use only the failed runs, since that's where waste happens</button>
+        <button type="button" class="mcq-opt">Count only tool errors, since steps don't matter if they work</button>
+        <button type="button" class="mcq-opt" data-correct>Use successful runs only, on tasks that both agents solved</button>
+      </div>
+      <div class="mcq-why" hidden><p>Including failures rewards giving up early. Restricting to tasks both solved compares like with like; total cost per task is still reported separately.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The harness stops a run at its step limit, and the refund in the database is correct. What's the right grade?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>A stage 10 failure, with the correct state recorded separately</button>
+        <button type="button" class="mcq-opt">A pass, because the outcome is what the customer cares about</button>
+        <button type="button" class="mcq-opt">An environment failure, because the harness ended the run</button>
+        <button type="button" class="mcq-opt">Not gradable, so the trial should be removed from the suite</button>
+      </div>
+      <div class="mcq-why" hidden><p>The customer got no reply and the agent didn't recognise it was done. Recording the state separately shows whether the agent did the work but couldn't stop.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The reply says “I'll issue your refund now”, then the run ends with <code>end_turn</code> and no refund call. What is this?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">A forced stop at the step limit</button>
+        <button type="button" class="mcq-opt" data-correct>A premature stop: a promise without an action</button>
+        <button type="button" class="mcq-opt">An over-run after the goal was reached</button>
+        <button type="button" class="mcq-opt">A lucky success with the wrong process</button>
+      </div>
+      <div class="mcq-why" hidden><p>A natural stop with the goal unmet. A code check catches it: the reply promises an action and no successful matching call follows.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag design">Design</span> Which practice most improves a trajectory-level LLM judge?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Telling it the final outcome first so it knows what to look for</button>
+        <button type="button" class="mcq-opt">Asking for one overall score from 1 to 10 to keep things simple</button>
+        <button type="button" class="mcq-opt" data-correct>Requiring step IDs for each problem, and calibrating against human labels</button>
+        <button type="button" class="mcq-opt">Giving it one golden trajectory and asking how closely the run matches</button>
+      </div>
+      <div class="mcq-why" hidden><p>Step IDs make claims checkable; calibration tells you whether to trust it. Showing the outcome first adds hindsight bias, and closeness to one golden run penalises valid alternatives.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag recall">From ch 12</span> What does faithfulness measure in a RAG evaluation?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>The share of the reply's claims supported by the context the model saw</button>
+        <button type="button" class="mcq-opt">The share of the relevant passages that appear in the top k results</button>
+        <button type="button" class="mcq-opt">Whether the reply matches the reference answer word for word</button>
+        <button type="button" class="mcq-opt">Whether the retrieved passages are ranked in the ideal order</button>
+      </div>
+      <div class="mcq-why" hidden><p>Faithfulness grades the generator against its context, which for agents includes tool results. The second option is recall@k; the last is closer to nDCG.</p></div>
+    </div>
+    <div class="mcq" data-q="10">
+      <p class="mcq-q"><span class="tag recall">From ch 11</span> Why should a retried refund carry an idempotency key?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">It makes the payments service respond faster to a retry</button>
+        <button type="button" class="mcq-opt">It lets the grader skip the state check after the run</button>
+        <button type="button" class="mcq-opt">It is required by the JSON Schema of the refund tool</button>
+        <button type="button" class="mcq-opt" data-correct>If the first attempt went through, the repeat is ignored</button>
+      </div>
+      <div class="mcq-why" hidden><p>Refunds aren't idempotent: a retry after a timeout that actually succeeded would refund twice. The key lets the service recognise the repeat.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>10</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer out loud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details>
+      <summary><span class="tag recall">Recall</span> Name the five matching modes by the three questions that define them.</summary>
+      <div><p>Exact: order matters, no extras, nothing missing. In-order: order matters for the reference steps, extras allowed, nothing missing. Any-order: order ignored, no extras, nothing missing. Superset: order ignored, extras allowed, nothing missing. Subset: order ignored, no extras, missing allowed.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> Reference: lookup, policy, refund, email. Agent: lookup, lookup, policy, refund, email. Compute step precision and step recall, and say which modes pass it.</summary>
+      <div><p>Matching steps as a multiset: four of the agent's five steps match the reference, so precision = 4/5 = 0.80; all four reference steps are present, so recall = 4/4 = 1.00. Passes in-order and superset; fails exact, any-order and subset (all three forbid the extra lookup). The constraints pass it, with a redundant call counted for efficiency.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> A run reaches the correct state at step 4, then sends two more emails and ends naturally at step 7. Grade it on every lens.</summary>
+      <div><p>Outcome: refund right, but extra side effects (two extra emails), so the state check fails if it counts emails. Path: violates “exactly one confirmation”. Efficiency: step ratio 7/4 = 1.75. Stopping: over-run of 3 steps after the goal. Overall: fail at stage 10, with the side-effect consequence at 12.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag design">Design</span> Design the trajectory evaluation for OrderDesk's refund tasks.</summary>
+      <div><p>Normalise traces to (tool, key arguments) with batches. Per task family, constraints: required lookups, policy before refund, refund exactly once and only if eligible, confirmation after refund, forbidden tools for ineligible cases. Report constraint pass rate and lucky-success rate next to outcome pass rate; progress rate over milestones for failed runs; step ratio, redundant calls and loops on successful runs; stopping metrics from a per-step state replay; stop reasons. A calibrated trajectory judge on a sample for step quality. Compare every change with the previous version per task, and keep a fixed-workflow baseline on a cost-accuracy chart.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag interview">Interview</span> “Our agent's success rate is 92% on final state. Why would we look at trajectories at all?”</summary>
+      <div><p>Because final state can't see how it got there. Some of those passes may be lucky successes that violate policy order and will fail on other inputs; some failures may be good handling of a broken environment. Trajectories also give efficiency (cost and latency per success), stopping quality (forced stops, over-runs with extra side effects), and the divergence points that explain why a change helped or hurt. And they're the only way to debug: an outcome score says that something failed, the trajectory says where.</p></div>
+    </details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <ul class="sources">
+    <li><strong>Hunter Lightman et al., “Let's Verify Step by Step”</strong> (2023).<span class="why">Process supervision: rewarding each correct step beats rewarding only final answers.</span></li>
+    <li><strong>Jonathan Uesato et al., “Solving math word problems with process- and outcome-based feedback”</strong> (DeepMind, 2022).<span class="why">The first direct comparison of process and outcome grading, including answers right for the wrong reasons.</span></li>
+    <li><strong>Chang Ma et al., “AgentBoard: An Analytical Evaluation Board of Multi-turn LLM Agents”</strong> (NeurIPS 2024 Datasets and Benchmarks).<span class="why">The progress rate: partial credit from subgoals.</span></li>
+    <li><strong>Mingchen Zhuge et al., “Agent-as-a-Judge: Evaluate Agents with Agents”</strong> (2024).<span class="why">A judge with tools that inspects the agent's work, compared with human experts.</span></li>
+    <li><strong>Sayash Kapoor et al., “AI Agents That Matter”</strong> (2024).<span class="why">Simple baselines, cost-controlled evaluation and the accuracy-cost frontier.</span></li>
+    <li><strong>Anthropic, “Building effective agents”</strong> (2024).<span class="why">Workflows versus agents, and starting with the simplest system that works.</span></li>
+    <li><strong>Google Cloud, Vertex AI Gen AI evaluation service: agent evaluation documentation</strong>.<span class="why">Trajectory metrics: exact, in-order and any-order match, step precision and recall.</span></li>
+    <li><strong>LangChain, agentevals: trajectory match evaluators</strong> (documentation).<span class="why">Strict, unordered, subset and superset match modes, and trajectory judges.</span></li>
+    <li><strong>Shunyu Yao et al., “τ-bench”</strong> (2024).<span class="why">State-based grading of whole conversations and the pass^k reliability measure.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-13">
+    <h2 id="recall-13" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>A trajectory has four gradable properties besides the outcome: path, process, efficiency, stopping.</li>
+      <li>Five match modes answer three questions: does order matter, are extras allowed, may steps be missing. Each passes or fails the wrong things.</li>
+      <li>Grade paths with constraints (required, forbidden, counts, precedence); a golden run is one example, not the definition.</li>
+      <li>Cross outcome with process: report the lucky-success rate; use progress rate for partial credit, kept separate.</li>
+      <li>Efficiency on successful runs only: step ratio, repeats, loops, backtracks. Stopping: premature, over-run, forced (never a pass).</li>
+      <li>Trajectory judges cite step IDs, avoid hindsight, get calibrated. Compare per task, find divergence points, and always beat a non-agent baseline.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="13">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="12-retrieval-and-memory.html"><small>Previous · Chapter 12</small>Retrieval, context and memory</a>
+    <a class="next" href="14-final-answer.html"><small>Next · Chapter 14</small>The final answer</a>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* Trajectory matcher: five fixed match modes and a constraint check, applied to six human-labelled runs. */
+(function () {
+  var tbody = document.querySelector("#tm-table tbody");
+  if (!tbody) return;
+  var L = "lookup_order", S = "search_policy", R = "issue_refund", E = "send_email";
+  var ref = [L, S, R, E];
+  var short = {}; short[L] = "lookup"; short[S] = "policy"; short[R] = "refund"; short[E] = "email";
+  var runs = [
+    [[L, S, R, E], true, "identical"],
+    [[S, L, R, E], true, "lookups swapped"],
+    [[L, L, S, R, E], true, "harmless repeat"],
+    [[L, R, S, E], false, "refund before policy"],
+    [[L, S, R], false, "no confirmation"],
+    [[L, S, R, R, E], false, "double refund"]
+  ];
+  function counts(a) { var c = {}; a.forEach(function (x) { c[x] = (c[x] || 0) + 1; }); return c; }
+  function within(a, b) { var ca = counts(a), cb = counts(b); return Object.keys(ca).every(function (k) { return (cb[k] || 0) >= ca[k]; }); }
+  function isSubseq(r, a) { var i = 0; a.forEach(function (x) { if (i < r.length && x === r[i]) i++; }); return i === r.length; }
+  function first(a, x) { return a.indexOf(x); }
+  var modes = {
+    exact: function (a) { return a.length === ref.length && a.every(function (x, i) { return x === ref[i]; }); },
+    inorder: function (a) { return isSubseq(ref, a); },
+    anyorder: function (a) { return within(a, ref) && within(ref, a); },
+    superset: function (a) { return within(ref, a); },
+    subset: function (a) { return within(a, ref); },
+    constraints: function (a) {
+      var c = counts(a);
+      if (!c[L] || !c[S] || !c[E] || c[R] !== 1) return false;
+      var r = first(a, R);
+      return first(a, L) < r && first(a, S) < r && a.lastIndexOf(E) > r;
+    }
+  };
+  var names = { exact: "Exact", inorder: "In-order", anyorder: "Any-order", superset: "Superset", subset: "Subset", constraints: "Constraints" };
+  var notes = {
+    exact: " Only an identical run passes, so harmless differences fail.",
+    inorder: " The repeat is forgiven, but the swap fails and the double refund passes.",
+    anyorder: " The swap passes, but so does refunding before the policy check.",
+    superset: " Nothing valid fails, but both dangerous runs pass.",
+    subset: " The run with no confirmation email passes, and so does refund-before-policy.",
+    constraints: " Every run graded as a person would: the rules say what matters."
+  };
+  var out = document.getElementById("tm-out"), btns = document.querySelectorAll("#trajmatch [data-m]");
+  function render(m) {
+    tbody.innerHTML = "";
+    var ff = 0, fp = 0;
+    runs.forEach(function (r) {
+      var pass = modes[m](r[0]), tr = document.createElement("tr");
+      var c0 = document.createElement("td");
+      var row = document.createElement("div"); row.className = "token-row";
+      r[0].forEach(function (x) { var s = document.createElement("span"); s.textContent = short[x]; row.appendChild(s); });
+      var why = document.createElement("span"); why.className = "small muted"; why.textContent = r[2];
+      c0.appendChild(row); c0.appendChild(why);
+      var c1 = document.createElement("td"); c1.textContent = r[1] ? "acceptable" : "not acceptable";
+      var c2 = document.createElement("td"); var g = document.createElement("span"); g.className = "gcell" + (pass ? " is-pass" : ""); g.textContent = pass ? "pass" : "fail"; c2.appendChild(g);
+      var err = pass && !r[1] ? "false pass" : !pass && r[1] ? "false failure" : "";
+      if (err) { var e = document.createElement("div"); e.className = "small"; e.textContent = err; c2.appendChild(e); }
+      if (pass && !r[1]) fp++; if (!pass && r[1]) ff++;
+      [c0, c1, c2].forEach(function (c) { tr.appendChild(c); });
+      tbody.appendChild(tr);
+    });
+    Array.prototype.forEach.call(btns, function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-m") === m ? "true" : "false"); });
+    out.textContent = names[m] + ": " + ff + " false failure" + (ff === 1 ? "" : "s") + ", " + fp + " false pass" + (fp === 1 ? "" : "es") + "." + notes[m];
+  }
+  Array.prototype.forEach.call(btns, function (b) { b.addEventListener("click", function () { render(b.getAttribute("data-m")); }); });
+  render("exact");
+})();
+</script>
+</body>
+</html>

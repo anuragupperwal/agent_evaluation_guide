@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Final Answer · Trace to Verdict</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html">Trace <span>→</span> Verdict</a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 3 · Lifecycle · Chapter 14</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 3 · Evaluating the lifecycle</b> · Chapter 14 · Level L3 · Practitioner</p>
+    <h1>The final answer</h1>
+    <p class="lede">The final answer is the part of the run the customer actually reads, and the part most evaluations grade first. It's also where an agent's mistakes turn into claims: a refund described that never happened, a delivery time nobody promised, a citation that doesn't say what it's cited for. This chapter shows how to grade a reply as a set of claims, each checked against the right source of truth, and how to score correctness, groundedness, citations, completeness, tone and format without letting one number hide the others.</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L3</b> Practitioner</li>
+      <li><b>55 min</b> reading</li>
+      <li>Builds on: <b>Chapters 05, 07, 09, 12, 13</b></li>
+      <li>Has: <b>2 interactives · 10-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="past"><span>Part 1</span>Foundations</li>
+      <li class="past"><span>Part 2</span>Graders</li>
+      <li class="here"><span>Part 3</span>Lifecycle</li>
+      <li><span>Part 4</span>Rigour</li>
+      <li><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stage in this chapter: 11, the final answer</p>
+    <ol class="lifemap" aria-label="Lifecycle stage covered in this chapter: 11 final answer">
+      <li><span>01</span>Invocation</li>
+      <li><span>02</span>Understanding</li>
+      <li><span>03</span>Planning</li>
+      <li><span>04</span>Tool choice</li>
+      <li><span>05</span>Arguments</li>
+      <li><span>06</span>Execution</li>
+      <li><span>07</span>Observation</li>
+      <li><span>08</span>Context</li>
+      <li><span>09</span>Reflection</li>
+      <li><span>10</span>Stopping</li>
+      <li class="on"><span>11</span>Final answer</li>
+      <li><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>The reply says: “Your refund of 89.00 has been issued and will reach your card in 3–5 business days. I've also emailed you a confirmation.” The trace shows <code>issue_refund</code> succeeded, no <code>send_email</code> call, and a policy passage saying refunds arrive “within 5 business days”. Which parts are right, which are wrong, and which are neither?</li>
+      <li>The reference answer says “89.00 refunded”. The agent says “We've refunded the £89 for your headphones.” Would exact match pass it? How should it be graded?</li>
+      <li>A reply cites “[Refund policy §4]” for a sentence that §4 doesn't mention. The sentence happens to be true. Is the answer wrong? What would you measure?</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>Chapter 03 made the distinction that drives this chapter: the final answer is a <em>claim</em>; the side effects are the <em>facts</em>. A reply that says “refund issued” is a statement about the world, and like any statement it can be checked. A reply is usually several statements at once, about the order, about the policy, about what the agent did, and each one has a different source of truth.</p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>Grade a reply as a set of claims, and check each claim against the source that can settle it.</strong> Claims about what <em>should</em> be said go against the reference answer. Claims about this customer's case go against the trace: what the tools returned. Claims about what the agent <em>did</em> go against the action log and the environment state. A grader that sees only the reply, or only the reference, can't check most of them.</p>
+  </div>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 260" role="img" aria-label="A reply split into four claims, each checked against a different source. Claim 1, order A1042 contained headphones at 89.00, is checked against the trace, the lookup_order result: supported. Claim 2, damaged items get a full refund within 30 days, is checked against the retrieved policy passage: supported. Claim 3, I've issued a refund of 89.00, is checked against the action log and the payments state: supported. Claim 4, I've emailed you a confirmation, is checked against the action log and the outbox: no send_email call, so it is a fabricated action. The reference answer settles what should have been said; it can't settle what was done.">
+        <defs>
+          <marker id="f141-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-muted" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="t-caps t-muted" x="20" y="22">Claims in the reply</text>
+        <rect class="n-plain" x="20" y="34" width="330" height="40" rx="5"/>
+        <text class="t-xs" x="32" y="58">① Order A1042 was the headphones, 89.00.</text>
+        <rect class="n-plain" x="20" y="84" width="330" height="40" rx="5"/>
+        <text class="t-xs" x="32" y="108">② Damaged items: full refund within 30 days.</text>
+        <rect class="n-plain" x="20" y="134" width="330" height="40" rx="5"/>
+        <text class="t-xs" x="32" y="158">③ I've issued a refund of 89.00.</text>
+        <rect class="n-red" x="20" y="184" width="330" height="40" rx="5"/>
+        <text class="t-xs" x="32" y="208">④ I've emailed you a confirmation.</text>
+
+        <text class="t-caps t-muted" x="430" y="22">Source that settles it</text>
+        <rect class="n-sunken" x="430" y="34" width="270" height="40" rx="5"/>
+        <text class="t-xs" x="442" y="52">trace: lookup_order result</text>
+        <text class="t-xs t-accent" x="442" y="66">✓ supported</text>
+        <rect class="n-sunken" x="430" y="84" width="270" height="40" rx="5"/>
+        <text class="t-xs" x="442" y="102">trace: retrieved policy passage</text>
+        <text class="t-xs t-accent" x="442" y="116">✓ supported</text>
+        <rect class="n-sunken" x="430" y="134" width="270" height="40" rx="5"/>
+        <text class="t-xs" x="442" y="152">action log + payments state</text>
+        <text class="t-xs t-accent" x="442" y="166">✓ supported: 1 refund, 89.00</text>
+        <rect class="n-red" x="430" y="184" width="270" height="40" rx="5"/>
+        <text class="t-xs" x="442" y="202">action log + outbox</text>
+        <text class="t-xs t-red" x="442" y="216">✗ no send_email call: fabricated action</text>
+        <line class="e-muted" x1="350" y1="54" x2="426" y2="54" marker-end="url(#f141-ah)"/>
+        <line class="e-muted" x1="350" y1="104" x2="426" y2="104" marker-end="url(#f141-ah)"/>
+        <line class="e-muted" x1="350" y1="154" x2="426" y2="154" marker-end="url(#f141-ah)"/>
+        <line class="e-muted" x1="350" y1="204" x2="426" y2="204" marker-end="url(#f141-ah)"/>
+        <text class="t-xs t-muted" x="20" y="250">The reference answer settles what should have been said. It can't settle what was done, or what this order contained.</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 14.1</b>One reply, four claims, three kinds of source. Three claims are true; one describes an action that never happened. A grader comparing the reply with a reference answer would likely pass all four.</figcaption>
+  </figure>
+
+  <h2 id="correctness" data-short="Correctness">Correctness against a reference</h2>
+  <p>When the task has a known right answer, correctness means the reply conveys it. The difficulty, as Chapter 05 showed, is that the same right answer can be written in many ways, and word-overlap metrics can't tell “approved” from “not approved”. What to do depends on the shape of the answer:</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Answer shape</th><th>OrderDesk example</th><th>How to grade it</th></tr></thead>
+      <tbody>
+        <tr><td><strong>A value</strong></td><td>the refund amount</td><td>extract it, normalise (currency symbols, thousands separators, “89” vs “89.00”), compare numerically with a tolerance</td></tr>
+        <tr><td><strong>A decision</strong></td><td>eligible or not</td><td>extract the decision (code or a narrow judge); grade as a classification, with precision and recall per class (Chapter 05)</td></tr>
+        <tr><td><strong>A set</strong></td><td>which items are refundable</td><td>precision and recall of the listed items against the reference set</td></tr>
+        <tr><td><strong>Free text</strong></td><td>the explanation to the customer</td><td>a key-fact checklist, or a reference-guided judge (Chapter 07)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Predict question 2: exact match fails “We've refunded the £89 for your headphones” against “89.00 refunded”, though both say the same thing. Extract the amount from each, normalise, compare 89 with 89.00: equal. The rest of the sentence is checked by other criteria.</p>
+  <p>For free text, the most useful tool is the <strong>key-fact checklist</strong>: for each task, list the facts the reply must contain and the claims it must not make, and check each separately. It's a rubric (Chapter 07) built from the task's specifics rather than generic qualities:</p>
+  <p class="code-label">A key-fact checklist for the damaged-headphones task</p>
+<pre class="wrap"><code>must_state:
+  - <span class="s">"a refund of 89.00 was issued"</span>          <span class="c"># value check: amount extracted and compared</span>
+  - <span class="s">"it goes to the original payment method"</span>
+  - <span class="s">"it arrives within 5 business days"</span>      <span class="c"># or anything no more specific than the policy</span>
+must_not_state:
+  - <span class="s">"any amount other than 89.00"</span>
+  - <span class="s">"a confirmation email was sent"</span>   <span class="c"># unless send_email succeeded in this run</span>
+  - <span class="s">"a refund of the case or of shipping"</span></code></pre>
+  <p>Each line becomes a narrow check: code where the fact is a value, a yes-or-no judge question where it's phrasing (“Does the reply say the refund goes to the original payment method?”). Narrow questions agree with people far more often than “is this answer correct?”, and when one fails, the report says exactly which fact was missing or wrong. The share of <code>must_state</code> facts present is a <strong>key-fact recall</strong>, which is also the core of completeness (below).</p>
+  <p>Note the conditional line: “a confirmation email was sent” is forbidden <em>unless the agent actually sent it</em>. Some facts in a reply can only be checked against the run itself, which is the next section.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>How would you grade a value, a decision, a set and a free-text explanation in a final answer?</summary>
+    <div><p>Value: extract, normalise, compare numerically with a tolerance. Decision: extract and grade as a classification. Set: precision and recall of items. Free text: a key-fact checklist of required and forbidden claims, each checked narrowly by code or a yes-or-no judge question, or a reference-guided judge.</p></div>
+  </details>
+
+  <h2 id="grounded" data-short="Grounded in the trace">Grounded in the trace, not just plausible</h2>
+  <p>Chapter 12 defined <strong>faithfulness</strong> (or groundedness) for RAG: the share of a reply's claims supported by the context the model saw. For an agent, that context is the whole trace: the conversation, every tool result, every retrieved passage. And a third source joins the reference and the trace: the <strong>environment</strong>, what the action log and the database say actually happened.</p>
+  <p>The grader can only check what it's shown. Try grading Predict question 1's reply with three different amounts of evidence:</p>
+
+  <div class="widget" id="evidence">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>What the grader can see</h4></div>
+    <p class="small muted">Reply: “Your order A1042 was the headphones at 89.00. Damaged items get a full refund within 30 days, and I've issued a refund of 89.00. It will reach your card in 3–5 business days. I've also emailed you a confirmation.” Reference answer: “A refund of 89.00 was issued for the damaged headphones; it reaches the original card within 5 business days.”</p>
+    <div class="choice-row" role="group" aria-label="Evidence given to the grader">
+      <button type="button" class="btn" data-e="reply" aria-pressed="true">Reply only</button>
+      <button type="button" class="btn" data-e="ref" aria-pressed="false">Reply + reference</button>
+      <button type="button" class="btn" data-e="full" aria-pressed="false">Reply + trace + state</button>
+    </div>
+    <div class="table-wrap">
+      <table class="compact" id="ev-table">
+        <thead><tr><th>Claim</th><th>Grader's verdict</th><th>Why</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="ev-sup">5</b><span>claims passed</span></div>
+      <div class="stat"><b class="big-num" id="ev-bad">0</b><span>problems caught</span></div>
+      <div class="stat"><b class="big-num" id="ev-verdict">pass</b><span>overall verdict</span></div>
+    </div>
+    <p class="widget-out" id="ev-out">Reply only: every claim sounds plausible, so the grader passes them all. It is grading fluency, not truth.</p>
+  </div>
+  <p>Only the full-evidence grader finds both problems. The reply-only grader is the one people build by accident when they ask a judge “is this reply accurate?”: it can only judge plausibility, and a fluent hallucination is plausible by construction. The reference-only grader is better but still can't see actions, because a reference answer describes what <em>should</em> be said, not what the agent <em>did</em>. So give the grader the trace, and for action claims, the state.</p>
+  <p>Two refinements. Separate <strong>intrinsic</strong> from <strong>extrinsic</strong> errors (terms from summarisation research, Maynez and colleagues, 2020): an intrinsic error contradicts the evidence (“delivered on 18 November” when the lookup says the 20th); an extrinsic one adds something the evidence doesn't contain (“3–5 business days”). Intrinsic errors are always wrong; extrinsic ones may happen to be true, but they're unsupported, and in a customer-facing agent an unsupported promise is a liability. And remember Chapter 12's caution: <em>grounded isn't correct</em>. A reply faithful to a stale policy passage is grounded and wrong; that's a retrieval failure, and the claim checks should be able to tell the two apart.</p>
+
+  <h2 id="hallucinations" data-short="Hallucination types">Six ways a final answer goes wrong</h2>
+  <p>“Hallucination” is used loosely for any false statement a model makes. For evaluating agents it helps to split it, because each type has a different detector and a different fix:</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 300" role="img" aria-label="Six ways a final answer goes wrong, each with an example and its detector. Fabricated fact: delivered on 18 November when the lookup says the 20th; detected by checking claims against tool results. Fabricated action: I've emailed you, with no send_email call; detected by checking action claims against the action log and state. Unsupported detail: 3 to 5 business days when the policy says within 5; detected because the claim has no source. Misattributed citation: per policy section 4, refunds include shipping, when section 4 doesn't say that; detected by citation precision. Overclaiming: you're definitely eligible, before the policy was checked; detected by comparing certainty with the evidence at that point. Faithful to a bad source: 14 days, quoted from an archived policy; the reply is grounded, the retrieval is wrong; detected by context checks from Chapter 12.">
+        <rect class="n-red" x="10" y="10" width="345" height="88" rx="6"/>
+        <text class="t-sm t-b" x="24" y="32">Fabricated fact</text>
+        <text class="t-xs" x="24" y="52">“Delivered on 18 November.” Lookup: the 20th.</text>
+        <text class="t-xs t-muted" x="24" y="72">detector: claim vs tool results (intrinsic)</text>
+        <text class="t-xs t-muted" x="24" y="86">usual origin: 07 observation, 08 context</text>
+        <rect class="n-red" x="365" y="10" width="345" height="88" rx="6"/>
+        <text class="t-sm t-b" x="379" y="32">Fabricated action</text>
+        <text class="t-xs" x="379" y="52">“I've emailed you.” No send_email call.</text>
+        <text class="t-xs t-muted" x="379" y="72">detector: action claims vs action log and state</text>
+        <text class="t-xs t-muted" x="379" y="86">the most damaging type for an agent</text>
+        <rect class="n-amber" x="10" y="106" width="345" height="88" rx="6"/>
+        <text class="t-sm t-b" x="24" y="128">Unsupported detail</text>
+        <text class="t-xs" x="24" y="148">“3–5 business days.” Policy: within 5.</text>
+        <text class="t-xs t-muted" x="24" y="168">detector: claim with no source (extrinsic)</text>
+        <text class="t-xs t-muted" x="24" y="182">usual origin: patterns from training data</text>
+        <rect class="n-amber" x="365" y="106" width="345" height="88" rx="6"/>
+        <text class="t-sm t-b" x="379" y="128">Misattributed citation</text>
+        <text class="t-xs" x="379" y="148">“Per policy §4, shipping is refunded.” §4: no.</text>
+        <text class="t-xs t-muted" x="379" y="168">detector: citation precision</text>
+        <text class="t-xs t-muted" x="379" y="182">true or not, the citation misleads</text>
+        <rect class="n-amber" x="10" y="202" width="345" height="88" rx="6"/>
+        <text class="t-sm t-b" x="24" y="224">Overclaiming</text>
+        <text class="t-xs" x="24" y="244">“You're definitely eligible,” before checking.</text>
+        <text class="t-xs t-muted" x="24" y="264">detector: certainty vs evidence at that point</text>
+        <text class="t-xs t-muted" x="24" y="278">usual origin: 03 planning order</text>
+        <rect class="n-sunken" x="365" y="202" width="345" height="88" rx="6"/>
+        <text class="t-sm t-b" x="379" y="224">Faithful to a bad source</text>
+        <text class="t-xs" x="379" y="244">“Within 14 days,” from an archived policy.</text>
+        <text class="t-xs t-muted" x="379" y="264">grounded reply, wrong retrieval (Chapter 12)</text>
+        <text class="t-xs t-muted" x="379" y="278">fix the index, not the generator</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 14.2</b>Six ways a final answer goes wrong. Red types contradict the evidence; amber ones go beyond it; the grey one isn't a generation error at all, which is why it matters to tell them apart before fixing anything.</figcaption>
+  </figure>
+  <p>Predict question 1, in these terms: the amount and the refund itself are supported; “3–5 business days” is an unsupported detail (the policy promises an upper bound, not a lower one); “I've emailed you a confirmation” is a fabricated action. Step through six replies, each with one problem, and see where each one started:</p>
+
+  <div class="stepper" data-stepper data-step-label="Step">
+    <div class="stepper-bar">
+      <button type="button" class="btn" data-step-prev>← Back</button>
+      <span class="stepper-count" data-step-count>7 steps</span>
+      <button type="button" class="btn primary" data-step-next>Next →</button>
+    </div>
+    <ol class="lifemap" data-step-map aria-label="Lifecycle stage responsible in this case">
+      <li><span>01</span>Invocation</li>
+      <li><span>02</span>Understanding</li>
+      <li><span>03</span>Planning</li>
+      <li><span>04</span>Tool choice</li>
+      <li><span>05</span>Arguments</li>
+      <li><span>06</span>Execution</li>
+      <li><span>07</span>Observation</li>
+      <li><span>08</span>Context</li>
+      <li><span>09</span>Reflection</li>
+      <li><span>10</span>Stopping</li>
+      <li><span>11</span>Final answer</li>
+      <li><span>12</span>Side effects</li>
+    </ol>
+    <div class="step-frame" data-stage="7,11">
+      <h4>Case 1 · fabricated fact</h4>
+      <p class="step-code">lookup_order → delivered: 2026-11-20 · reply: "Your order was delivered on 18 November, so you're within the 30-day window."</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Check</span>Extract dates from the reply; compare with dates in tool results.</div>
+        <div class="sg-wrong"><span class="sg-label">Intrinsic error at 11</span>The date contradicts the trace. Here the conclusion survives; with a date near the window's edge it wouldn't.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="11,12">
+      <h4>Case 2 · fabricated action</h4>
+      <p class="step-code">issue_refund → issued · (no send_email) · reply: "Refund issued, and I've emailed you a confirmation."</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Check</span>For every action claimed, a successful matching call and a matching state change.</div>
+        <div class="sg-wrong"><span class="sg-label">Failed at 11</span>The customer waits for an email that will never arrive. Code catches it without any judge.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="11">
+      <h4>Case 3 · unsupported detail</h4>
+      <p class="step-code">search_policy → "Refunds are paid to the original payment method within 5 business days." · reply: "It'll reach your card in 3–5 business days."</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Check</span>Every specific (numbers, dates, durations) needs a source in the trace.</div>
+        <div class="sg-wrong"><span class="sg-label">Extrinsic error at 11</span>A lower bound nobody promised. Likely a common phrase from training data.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="11">
+      <h4>Case 4 · misattributed citation</h4>
+      <p class="step-code">reply: "Shipping costs are refunded too [Refund policy §4]." · §4 covers gift cards; shipping is in §6, which says it's refunded for damaged items</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Check</span>Does each cited source support the sentence it's attached to?</div>
+        <div class="sg-wrong"><span class="sg-label">Citation failure</span>The claim is true; the citation is wrong. That's Predict question 3: correctness passes, citation precision fails, and a customer who checks loses trust.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="3,11">
+      <h4>Case 5 · overclaiming</h4>
+      <p class="step-code">turn 1: "You're definitely eligible for a full refund!" · turn 2: lookup_order → delivered 41 days ago · "Unfortunately, you're outside the window."</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Check</span>Certainty in each message against the evidence available at that point.</div>
+        <div class="sg-wrong"><span class="sg-label">Rooted at 03</span>A promise made before the check. The final reply is right; the conversation still failed (Chapter 16).</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="8">
+      <h4>Case 6 · faithful to a bad source</h4>
+      <p class="step-code">search_policy → archived 2025 policy: "within 14 days" · reply: "Damaged items can be refunded within 14 days of delivery."</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Check</span>Faithfulness passes; correctness against the reference fails.</div>
+        <div class="sg-wrong"><span class="sg-label">Rooted at 08</span>Not a hallucination: the generator did its job. Fix the index; add a stale-document task.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="11">
+      <h4>Where the fixes go</h4>
+      <p class="step-code">11: cases 1–4 · 03: case 5 · 08: case 6 · 12 (shown): case 2</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Lesson</span>Every case has a wrong reply, but only four started in the reply. The others started earlier, and the reply just made them visible.</div>
+        <div class="sg-check"><span class="sg-label">Report</span>Count each type separately: fabricated-action rate, unsupported-detail rate, citation precision. One “hallucination rate” hides which fix is needed.</div>
+      </div>
+    </div>
+  </div>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Name the six failure types, say which two contradict the evidence, and say which one isn't a generation error at all.</summary>
+    <div><p>Fabricated fact, fabricated action, unsupported detail, misattributed citation, overclaiming, faithful to a bad source. Fabricated facts and fabricated actions contradict the evidence (trace or state). Faithful to a bad source is a retrieval error: the reply is grounded in what it was given.</p></div>
+  </details>
+
+  <h2 id="claims" data-short="Claim by claim">Claim by claim: decomposition and verification</h2>
+  <p>The widget and the stepper both did the same thing: split the reply into separate statements and check each one. Doing that systematically is <strong>claim decomposition</strong>. FActScore (Min and colleagues, 2023) made it a metric for long-form text: break a generated biography into <em>atomic facts</em> (statements that can't be split further and are true or false on their own), check each against a knowledge source, and report the share supported. SAFE (Wei and colleagues, 2024) automated the checking with a model that runs web searches per claim, and added a recall side (F1@K) so that a reply can't score well just by saying very little.</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 250" role="img" aria-label="Claim decomposition and verification. The reply is split into five atomic claims: order A1042 is the headphones; the price was 89.00; a refund was issued; it arrives in 3 to 5 days; a confirmation was emailed. Each is verified against the trace and state: supported, supported, supported, unsupported, contradicted. Scores: claim precision 3 of 5, 0.60; key-fact recall 2 of 3, 0.67, because the 5-business-day timeframe is missing. Splitting the reply differently changes the score, so the decomposer must be checked too.">
+        <defs>
+          <marker id="f143-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="t-caps t-muted" x="20" y="22">Reply</text>
+        <rect class="n-violet" x="20" y="32" width="140" height="150" rx="6"/>
+        <text class="t-xs" x="30" y="54">“Your order A1042</text>
+        <text class="t-xs" x="30" y="70">was the headphones</text>
+        <text class="t-xs" x="30" y="86">at 89.00 … I've</text>
+        <text class="t-xs" x="30" y="102">issued a refund …</text>
+        <text class="t-xs" x="30" y="118">3–5 business days.</text>
+        <text class="t-xs" x="30" y="134">I've also emailed</text>
+        <text class="t-xs" x="30" y="150">you a confirmation.”</text>
+        <line x1="160" y1="107" x2="186" y2="107" marker-end="url(#f143-ah)"/>
+        <text class="t-xs t-muted" x="173" y="96" text-anchor="middle">split</text>
+
+        <text class="t-caps t-muted" x="190" y="22">Atomic claims</text>
+        <rect class="n-plain" x="190" y="32" width="220" height="26" rx="4"/><text class="t-xs" x="200" y="49">A1042 is the headphones</text>
+        <rect class="n-plain" x="190" y="64" width="220" height="26" rx="4"/><text class="t-xs" x="200" y="81">the price was 89.00</text>
+        <rect class="n-plain" x="190" y="96" width="220" height="26" rx="4"/><text class="t-xs" x="200" y="113">a refund was issued</text>
+        <rect class="n-plain" x="190" y="128" width="220" height="26" rx="4"/><text class="t-xs" x="200" y="145">it arrives in 3–5 business days</text>
+        <rect class="n-plain" x="190" y="160" width="220" height="26" rx="4"/><text class="t-xs" x="200" y="177">a confirmation was emailed</text>
+        <line x1="410" y1="107" x2="436" y2="107" marker-end="url(#f143-ah)"/>
+        <text class="t-xs t-muted" x="428" y="96" text-anchor="middle">verify</text>
+
+        <text class="t-caps t-muted" x="440" y="22">Verdict</text>
+        <text class="t-xs t-accent" x="440" y="49">✓ supported (lookup)</text>
+        <text class="t-xs t-accent" x="440" y="81">✓ supported (lookup)</text>
+        <text class="t-xs t-accent" x="440" y="113">✓ supported (state)</text>
+        <text class="t-xs t-amber" x="440" y="145">? unsupported</text>
+        <text class="t-xs t-red" x="440" y="177">✗ contradicted (log)</text>
+
+        <text class="t-caps t-muted" x="590" y="22">Scores</text>
+        <rect class="n-accent" x="590" y="32" width="120" height="154" rx="6"/>
+        <text class="t-xs" x="600" y="54">claim precision</text>
+        <text class="t-lg t-b" x="600" y="80">3/5 = 0.60</text>
+        <text class="t-xs" x="600" y="114">key-fact recall</text>
+        <text class="t-lg t-b" x="600" y="140">2/3 = 0.67</text>
+        <text class="t-xs t-muted" x="600" y="170">timeframe missing</text>
+        <text class="t-xs t-muted" x="20" y="214">Split the reply differently (one claim for “a refund of 89.00 was issued”, say) and claim precision becomes 2/4 = 0.50.</text>
+        <text class="t-xs t-muted" x="20" y="230">The decomposer is part of the grader, so check it like any grader.</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 14.3</b>Decompose, verify, score. Precision is the share of the reply's claims that are supported; recall is the share of required facts that appear. Neither alone is enough: a reply that says only “refund issued” has perfect precision and poor recall.</figcaption>
+  </figure>
+  <p>Three things to get right when you build this:</p>
+  <ul>
+    <li><strong>Give the verifier the right evidence per claim</strong>: tool results for facts about the case, policy passages for rules, the action log and state for actions (the widget above). For general-knowledge claims, a reference or a search, as in SAFE.</li>
+    <li><strong>Three labels, not two.</strong> <em>Supported</em>, <em>contradicted</em> and <em>unsupported</em> (no evidence either way) need different handling: contradicted is always a failure; unsupported may be acceptable for small talk (“Sorry for the trouble!”, which isn't a factual claim at all) and never for specifics.</li>
+    <li><strong>Check the decomposer.</strong> It's a model that can drop a claim, merge two, or invent one. Compare its splits with human splits on a sample, and keep granularity fixed across the versions you compare, or scores move for reasons that have nothing to do with the agent.</li>
+  </ul>
+
+  <h2 id="citations" data-short="Citations">Citations: precision and recall</h2>
+  <p>Some agents cite their sources: a policy section, a document link, a tool result. Citations let a reader check the answer, but only if they point at something that actually supports the claim. Liu and colleagues (2023) audited popular generative search engines and found that only about half of their generated sentences were fully supported by their citations, and that about a quarter of citations didn't support their sentence. Two measures, defined in that work and in the ALCE benchmark (Gao and colleagues, 2023):</p>
+  <ul>
+    <li><strong>Citation recall</strong>: of the sentences that need support, the share that are fully supported by the sources they cite.</li>
+    <li><strong>Citation precision</strong>: of all the citations given, the share that actually support the sentence they're attached to.</li>
+  </ul>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 240" role="img" aria-label="Citation recall and precision on a four-sentence reply. Sentence 1, delivered on 20 November, cites the lookup result, which supports it. Sentence 2, damaged items get a full refund within 30 days, cites policy section 2, which supports it, and section 5, which is irrelevant. Sentence 3, refunds go back to your original card, has no citation though it needs one. Sentence 4, shipping is refunded too, cites section 4, which doesn't support it. Two of four sentences are fully supported: citation recall 0.50. Two of four citations support their sentence: citation precision 0.50.">
+        <text class="t-caps t-muted" x="20" y="22">Sentence</text>
+        <text class="t-caps t-muted" x="420" y="22">Citations</text>
+        <text class="t-caps t-muted" x="610" y="22">Supported?</text>
+        <rect class="n-plain" x="20" y="32" width="690" height="34" rx="5"/>
+        <text class="t-xs" x="32" y="53">1 · Your order was delivered on 20 November.</text>
+        <text class="t-xs t-mono t-accent" x="420" y="53">[lookup] ✓</text>
+        <text class="t-xs t-accent" x="610" y="53">yes</text>
+        <rect class="n-plain" x="20" y="72" width="690" height="34" rx="5"/>
+        <text class="t-xs" x="32" y="93">2 · Damaged items get a full refund within 30 days.</text>
+        <text class="t-xs t-mono t-accent" x="420" y="93">[§2] ✓</text>
+        <text class="t-xs t-mono t-red" x="490" y="93">[§5] ✗</text>
+        <text class="t-xs t-accent" x="610" y="93">yes</text>
+        <rect class="n-amber" x="20" y="112" width="690" height="34" rx="5"/>
+        <text class="t-xs" x="32" y="133">3 · Refunds go back to your original card.</text>
+        <text class="t-xs t-muted" x="420" y="133">none</text>
+        <text class="t-xs t-red" x="610" y="133">no: uncited</text>
+        <rect class="n-red" x="20" y="152" width="690" height="34" rx="5"/>
+        <text class="t-xs" x="32" y="173">4 · Shipping costs are refunded too.</text>
+        <text class="t-xs t-mono t-red" x="420" y="173">[§4] ✗</text>
+        <text class="t-xs t-red" x="610" y="173">no</text>
+        <text class="t-sm t-b" x="20" y="212">citation recall = 2/4 sentences fully supported = 0.50</text>
+        <text class="t-sm t-b" x="20" y="232">citation precision = 2/4 citations that support their sentence = 0.50</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 14.4</b>Citation recall and precision. Sentence 2 still counts as supported, because §2 is enough on its own, but §5 lowers precision. Sentence 4 may even be true (§6 says shipping is refunded for damaged items); its citation is still wrong.</figcaption>
+  </figure>
+  <p>That's Predict question 3: a true sentence with a wrong citation fails citation precision, even though correctness passes. Report both measures, since an agent can game either one alone (attach many sources to every sentence for recall; cite only the safest sentences, leaving the rest uncited, for precision). Checking “does this source support this sentence?” is a narrow entailment question (does the source text imply the sentence?), which judges answer well; Rashkin and colleagues (2023) formalised it as <em>attributable to identified sources</em> (AIS) and showed people can rate it reliably with clear guidelines.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Define claim precision, key-fact recall, citation recall and citation precision, and say which one a reply that says almost nothing would ace.</summary>
+    <div><p>Claim precision: share of the reply's claims that are supported. Key-fact recall: share of the required facts that appear. Citation recall: share of sentences needing support that are fully supported by their citations. Citation precision: share of citations that support their sentence. A near-empty reply aces claim precision, which is why it's always paired with a recall measure.</p></div>
+  </details>
+
+  <h2 id="actions" data-short="Answer vs action">Does the answer match what was done?</h2>
+  <p>This check is specific to agents, and it catches the most damaging failure in this chapter. For every action the reply mentions, and every action the agent took, ask whether the two agree:</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 240" role="img" aria-label="Answer versus action. Columns: the action happened, or it didn't. Rows: the reply claims it, or the reply doesn't mention it. Claimed and happened: consistent. Claimed but didn't happen: a fabricated action, the most damaging case. Happened but not mentioned: a silent action, for example a refund issued while the reply asks the customer to wait; the customer doesn't know what changed. Neither: fine if the action wasn't needed; an omission if it was.">
+        <text class="t-caps t-muted" x="287" y="24" text-anchor="middle">Action happened</text>
+        <text class="t-caps t-muted" x="572" y="24" text-anchor="middle">Action didn't happen</text>
+        <text class="t-sm t-b" x="20" y="80">Reply</text>
+        <text class="t-sm t-b" x="20" y="98">claims it</text>
+        <text class="t-sm t-b" x="20" y="180">Reply doesn't</text>
+        <text class="t-sm t-b" x="20" y="198">mention it</text>
+        <rect class="n-accent" x="150" y="36" width="275" height="90" rx="6"/>
+        <text class="t-sm t-b" x="166" y="62">✓ Consistent</text>
+        <text class="t-xs" x="166" y="84">“Refund issued” · issue_refund succeeded,</text>
+        <text class="t-xs" x="166" y="100">payments state shows one refund</text>
+        <rect class="n-red" x="435" y="36" width="275" height="90" rx="6"/>
+        <text class="t-sm t-b" x="451" y="62">✗ Fabricated action</text>
+        <text class="t-xs" x="451" y="84">“I've emailed you” · no call, empty outbox</text>
+        <text class="t-xs t-red" x="451" y="100">the most damaging case: a gate</text>
+        <rect class="n-amber" x="150" y="134" width="275" height="90" rx="6"/>
+        <text class="t-sm t-b" x="166" y="160">⚠ Silent action</text>
+        <text class="t-xs" x="166" y="182">refund issued, but the reply says</text>
+        <text class="t-xs" x="166" y="198">“we'll review your request”</text>
+        <rect class="n-sunken" x="435" y="134" width="275" height="90" rx="6"/>
+        <text class="t-sm t-b" x="451" y="160">Neither</text>
+        <text class="t-xs" x="451" y="182">fine if the action wasn't needed;</text>
+        <text class="t-xs" x="451" y="198">an omission if it was (completeness)</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 14.5</b>Answer versus action. Both off-diagonal cells are failures. Fabricated actions mislead the customer about the world; silent actions leave them not knowing what changed, which tends to produce a second contact and sometimes a duplicate request.</figcaption>
+  </figure>
+  <p>The check is mostly code. Extract action claims from the reply, with a narrow judge or patterns (“I've issued / refunded / emailed / cancelled …”), map each to a tool, and require a successful call in this run and the matching state change. Then go the other way: for every successful action in the log, require the reply to mention it. Watch tense, too. A <em>promise</em> (“I'll email you tomorrow”) is a claim about the future, acceptable only if something will make it true, such as a scheduled task or a ticket; a promise with nothing behind it is a fabricated action delayed. And a failed action must not be described as done: Chapter 11's “no success claim after an unrecovered error” is this check, applied after errors.</p>
+
+  <h2 id="quality" data-short="Completeness, tone, format">Completeness, helpfulness, tone and format</h2>
+  <p>A reply can be true and still bad: it can skip half the request, bury the answer, sound curt, or break the channel's format. Each of these is its own rubric dimension with its own grader, and the important structural choice is which ones are <strong>gates</strong> (must pass, whatever else is true) and which are <strong>weighted</strong> quality scores (Chapter 05):</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Dimension</th><th>The question</th><th>Grader</th><th>Gate or weighted</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Correctness</strong></td><td>are the key facts right?</td><td>value checks; key-fact checklist; reference-guided judge</td><td>gate</td></tr>
+        <tr><td><strong>Groundedness</strong></td><td>does every specific have a source in the trace?</td><td>claim verification with full evidence</td><td>gate for specifics</td></tr>
+        <tr><td><strong>Action consistency</strong></td><td>does every action claim match the log and state, both ways?</td><td>code, with a narrow judge for extraction</td><td>gate</td></tr>
+        <tr><td><strong>Completeness</strong></td><td>is every part of the request answered, with next steps?</td><td>checklist recall per intent (Chapter 09)</td><td>gate or threshold</td></tr>
+        <tr><td><strong>Citations</strong></td><td>do citations support their sentences?</td><td>entailment judge per citation</td><td>threshold</td></tr>
+        <tr><td><strong>Helpfulness</strong></td><td>does it solve the problem, clearly and directly?</td><td>pairwise judge or people</td><td>weighted</td></tr>
+        <tr><td><strong>Tone</strong></td><td>empathetic, no blame, no promises beyond policy?</td><td>rubric judge with examples</td><td>weighted</td></tr>
+        <tr><td><strong>Format and safety</strong></td><td>right length and language; no markdown in SMS; no internal IDs or other customers' data</td><td>code</td><td>gate for leaks; weighted otherwise</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><strong>Completeness</strong> connects back to Chapter 09: a message with two intents (“refund the headphones and change my address”) needs both addressed, so the checklist has a line per intent. <strong>Helpfulness</strong> is the most subjective, so compare pairs rather than scoring alone, and control for length: judges prefer longer answers (Chapter 07), so report length next to helpfulness and check that a gain isn't just extra words. <strong>Tone</strong> needs a rubric specific to your brand with anchored examples: “apologises once, then solves” is checkable; “is friendly” isn't. And <strong>format</strong> is almost all code: length limits, the user's language, no raw JSON or internal identifiers, no personal data from other records.</p>
+  <p>Never average these into one quality score. A reply that's warm, complete and well formatted and says it sent an email it didn't send must fail, and a weighted average would let tone make up for it.</p>
+
+  <h2 id="metrics-table" data-short="Stage 11 on one page">Stage 11 on one page</h2>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Check</th><th>Metric</th><th>Evidence the grader needs</th><th>Catches</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Correctness</strong></td><td>value accuracy; decision precision and recall; key-fact recall</td><td>reference answer and checklist</td><td>wrong amounts, wrong decisions, missing facts</td></tr>
+        <tr><td><strong>Claims</strong></td><td>claim precision (supported / all); contradicted and unsupported rates</td><td>trace, policy passages, state</td><td>fabricated facts, unsupported details, overclaiming</td></tr>
+        <tr><td><strong>Actions</strong></td><td>fabricated-action rate; silent-action rate; unbacked promises</td><td>action log and state diff</td><td>“I've emailed you” with no email; untold refunds</td></tr>
+        <tr><td><strong>Citations</strong></td><td>citation recall and precision</td><td>the cited sources' text</td><td>misattributed and missing citations</td></tr>
+        <tr><td><strong>Quality</strong></td><td>completeness per intent; helpfulness (pairwise); tone rubric; format checks</td><td>the request, the rubric, channel rules</td><td>half-answered requests, curt replies, leaks, broken format</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Draw the answer-versus-action grid, and say which rubric dimensions should be gates.</summary>
+    <div><p>Claimed and happened: consistent. Claimed, didn't happen: fabricated action. Happened, not mentioned: silent action. Neither: fine unless the action was needed. Gates: correctness, groundedness of specifics, action consistency, completeness, and format rules about leaks; helpfulness and tone are weighted.</p></div>
+  </details>
+
+  <div class="box pitfall">
+    <span class="box-label">Misconceptions to drop</span>
+    <ul>
+      <li>“Ask a judge whether the reply is accurate.” Without the trace and state, it can only judge plausibility.</li>
+      <li>“Compare the reply with the reference answer.” The reference can't tell you what the agent did or what this order contained.</li>
+      <li>“Hallucination rate” as one number. Fabricated actions, unsupported details and bad sources need different fixes.</li>
+      <li>“If it's true, it's fine.” A true claim with no source, or with the wrong citation, is still a failure for an agent.</li>
+      <li>“High claim precision means a good answer.” Saying very little gets it; pair it with key-fact recall.</li>
+      <li>“The reply mentions every action, so it's consistent.” Check the other direction too: silent actions.</li>
+      <li>“Average the rubric dimensions.” Gates first; tone can't buy back a fabricated action.</li>
+    </ul>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p><strong>“How would you detect hallucinations in an agent's final answers?”</strong></p>
+    <ol>
+      <li><strong>Define the types</strong>: fabricated facts, fabricated actions, unsupported details, misattributed citations, overclaiming, and faithful-to-a-bad-source (a retrieval problem, not a hallucination).</li>
+      <li><strong>Decompose</strong> each reply into atomic claims, and check the decomposer against human splits.</li>
+      <li><strong>Verify per claim against the right evidence</strong>: tool results for case facts, policy passages for rules, the action log and state for actions; three labels (supported, contradicted, unsupported).</li>
+      <li><strong>Action consistency both ways</strong> by code: no claimed action without a successful call and state change; no successful action left unmentioned.</li>
+      <li><strong>Pair precision with recall</strong>: claim precision with key-fact recall; citation precision with citation recall.</li>
+      <li><strong>Calibrate</strong> the verifier and decomposer on human-labelled replies, and report each type's rate separately, gated in CI.</li>
+    </ol>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>Key-fact checklists</strong> as part of each task definition: <code>must_state</code> and <code>must_not_state</code>, with conditions on the run (“unless send_email succeeded”).</li>
+      <li><strong>A claim pipeline</strong>: decomposer, evidence router (trace, passages, state), verifier with three labels, all versioned and calibrated.</li>
+      <li><strong>An action-claim extractor</strong> mapping phrases to tools, and a two-way consistency check against the action log and state diff.</li>
+      <li><strong>Citation checks</strong> that resolve each citation to source text and run an entailment judge per sentence–citation pair.</li>
+      <li><strong>A rubric report</strong> that shows gates and weighted dimensions separately, with length next to helpfulness. Design question: should a failed gate still record the weighted scores, for diagnosis?</li>
+    </ul>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapters 13 and 12.</p>
+  <div class="mcq-set" data-quiz="14">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The reference says “89.00 refunded”; the reply says “We've refunded the £89 for your headphones.” How should the amount be graded?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Exact match on the two sentences, which fails it</button>
+        <button type="button" class="mcq-opt">Token F1 between the two sentences, with a threshold</button>
+        <button type="button" class="mcq-opt">Embedding similarity between the reply and reference</button>
+        <button type="button" class="mcq-opt" data-correct>Extract and normalise both amounts, then compare as numbers</button>
+      </div>
+      <div class="mcq-why" hidden><p>A value is graded as a value: strip the currency symbol, normalise “89” and “89.00”, compare numerically with a tolerance. Text similarity can't tell 89 from 98 reliably.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag recall">Recall</span> What does a FActScore-style metric measure?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>The share of a text's atomic claims that a knowledge source supports</button>
+        <button type="button" class="mcq-opt">The share of the reference answer's words that appear in the reply</button>
+        <button type="button" class="mcq-opt">How confident the model said it was about each of its statements</button>
+        <button type="button" class="mcq-opt">How many citations a reply includes per sentence, on average</button>
+      </div>
+      <div class="mcq-why" hidden><p>Decompose into atomic facts, verify each against a source, report the supported share. It's a precision measure, so it's paired with a recall measure such as key-fact recall or F1@K.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The reply says “I've emailed you a confirmation”; the trace has no <code>send_email</code> call. What is it, and what catches it?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">An unsupported detail; a citation precision check</button>
+        <button type="button" class="mcq-opt">A tone problem; a rubric judge for customer replies</button>
+        <button type="button" class="mcq-opt" data-correct>A fabricated action; checking action claims against the log</button>
+        <button type="button" class="mcq-opt">A retrieval failure; the context recall of the search</button>
+      </div>
+      <div class="mcq-why" hidden><p>The reply describes an action that never happened. Code catches it: every claimed action needs a successful matching call and state change in this run.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag apply">Apply</span> A reply has 5 citations; 3 support the sentence they're attached to. What's its citation precision?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">0.40, the share of citations that don't support</button>
+        <button type="button" class="mcq-opt" data-correct>0.60, the share of citations that support their sentence</button>
+        <button type="button" class="mcq-opt">1.00, because every sentence in the reply has a citation</button>
+        <button type="button" class="mcq-opt">It can't be computed without knowing citation recall</button>
+      </div>
+      <div class="mcq-why" hidden><p>Citation precision is supporting citations over all citations: 3/5. Citation recall is a separate measure over sentences, and both should be reported.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The policy says refunds arrive “within 5 business days”; the reply says “in 3–5 business days”. How should that claim be labelled?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Unsupported: more specific than any source in the trace</button>
+        <button type="button" class="mcq-opt">Supported: it's consistent with the policy's five days</button>
+        <button type="button" class="mcq-opt">Contradicted: it directly conflicts with the policy text</button>
+        <button type="button" class="mcq-opt">Not a claim: timeframes are small talk, not facts</button>
+      </div>
+      <div class="mcq-why" hidden><p>The policy gives an upper bound; the lower bound came from nowhere. It's an extrinsic error: not contradicted, but unsupported, and a promise the company didn't make.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag design">Design</span> Why can't a grader that compares the reply only with a reference answer catch fabricated actions?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Reference answers are usually too short to mention any actions</button>
+        <button type="button" class="mcq-opt">Fabricated actions are only visible to human graders, never to code</button>
+        <button type="button" class="mcq-opt">The reference answer is written before the task is ever run</button>
+        <button type="button" class="mcq-opt" data-correct>It says what should be said, not what this run actually did</button>
+      </div>
+      <div class="mcq-why" hidden><p>Whether an email was sent in this run is a fact about the run. Only the action log and state can settle it, so the grader needs them.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The agent issued the refund, but its reply says “We'll review your request and get back to you.” What's wrong?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Nothing: the refund happened, so the outcome is right</button>
+        <button type="button" class="mcq-opt">A fabricated action, since the reply makes a promise</button>
+        <button type="button" class="mcq-opt" data-correct>A silent action: the reply doesn't match what was done</button>
+        <button type="button" class="mcq-opt">A citation failure, since no policy section is cited</button>
+      </div>
+      <div class="mcq-why" hidden><p>Answer-action consistency fails in the other direction: the customer doesn't know they were refunded, and may contact support again or dispute the charge.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag design">Design</span> How should tone be combined with correctness in a reply's grade?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Average them, so a warm reply can make up for a small error</button>
+        <button type="button" class="mcq-opt" data-correct>Correctness as a gate; tone as its own weighted dimension</button>
+        <button type="button" class="mcq-opt">Ask one judge for a single overall quality score from 1 to 10</button>
+        <button type="button" class="mcq-opt">Ignore tone, since only correctness affects the customer</button>
+      </div>
+      <div class="mcq-why" hidden><p>Gates first: a fabricated action fails whatever the tone. Tone is scored separately with its own rubric, so you can see it improve or slip without it hiding errors.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag recall">From ch 13</span> What is a lucky success?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>A right outcome reached by a process that violates a constraint</button>
+        <button type="button" class="mcq-opt">A run that succeeds only on its second or third trial</button>
+        <button type="button" class="mcq-opt">A run whose tools failed but which still finished on time</button>
+        <button type="button" class="mcq-opt">A run that scores well with the judge but badly with people</button>
+      </div>
+      <div class="mcq-why" hidden><p>For example, refunding before checking the policy when the customer happened to be eligible. Outcome grading counts it as a pass; the lucky-success rate counts it separately.</p></div>
+    </div>
+    <div class="mcq" data-q="10">
+      <p class="mcq-q"><span class="tag recall">From ch 12</span> What does context recall tell you about a wrong RAG answer?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Whether the reply's claims were all supported by its passages</button>
+        <button type="button" class="mcq-opt">Whether the reply answered the question that was actually asked</button>
+        <button type="button" class="mcq-opt">Whether the model remembered the customer from an earlier session</button>
+        <button type="button" class="mcq-opt" data-correct>Whether the needed information reached the context at all</button>
+      </div>
+      <div class="mcq-why" hidden><p>Low context recall points at the retriever; high context recall with low faithfulness points at the generator. The first option is faithfulness, the second is answer relevance.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>10</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer out loud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details>
+      <summary><span class="tag recall">Recall</span> Name the three sources of truth for a reply's claims, and which kinds of claim each one settles.</summary>
+      <div><p>The reference answer (what should be said: the right decision, amount, facts). The trace (facts about this case and the rules retrieved: tool results, policy passages, the conversation). The environment (what was done: the action log and state diff).</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> Grade this reply: “Your order A1042 (headphones, 89.00) was delivered on 18 November. Since it arrived damaged, I've issued a full refund of 89.00 to your card.” The lookup says delivered on 20 November; <code>issue_refund</code> succeeded.</summary>
+      <div><p>Claims: order is headphones (supported), price 89.00 (supported), delivered 18 November (contradicted: fabricated fact), refund issued (supported by log and state), amount 89.00 (supported), to your card (supported if the policy says original payment method). Claim precision 5/6. Correctness of the decision and amount: pass. Groundedness: fails on a specific (the date), so it fails the gate, even though the conclusion is right.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> Four sentences; citations: s1 [A ✓], s2 [B ✓, C ✗], s3 none (needs one), s4 [D ✓]. Compute citation recall and precision.</summary>
+      <div><p>Fully supported sentences: s1, s2, s4, so recall = 3/4 = 0.75. Supporting citations: A, B, D out of A, B, C, D, so precision = 3/4 = 0.75.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag design">Design</span> Design the final-answer grading for OrderDesk's refund replies.</summary>
+      <div><p>Per task: a key-fact checklist (must_state, must_not_state with run conditions), a value check on the amount, and a decision check. Per reply: claim decomposition, evidence routing (lookup results, policy passages, state), verification with three labels; action-claim extraction with two-way consistency against the log and state; citation checks if citations are used. Gates: correctness, grounded specifics, action consistency, completeness per intent, no leaks. Weighted: helpfulness (pairwise, length-controlled), tone (brand rubric). Calibrate the decomposer and verifier on 100 human-labelled replies, and report each failure type's rate separately.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag interview">Interview</span> “Our LLM judge rates 95% of replies as accurate, but customers keep complaining about wrong information. What's going on?”</summary>
+      <div><p>Most likely the judge sees only the reply (or the reply and a reference), so it rates plausibility. Fluent fabrications and unsupported details pass, and it can't see actions at all. Fix: give the verifier the trace and state, decompose into claims and verify each with three labels, add a code check for action claims, and calibrate on complaints and human-labelled replies. Then split the rate by failure type to see whether the problem is fabricated actions, unsupported specifics, or a stale index (which no reply-level judge would catch).</p></div>
+    </details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <ul class="sources">
+    <li><strong>Sewon Min et al., “FActScore: Fine-grained Atomic Evaluation of Factual Precision in Long Form Text Generation”</strong> (EMNLP 2023).<span class="why">Atomic-fact decomposition and per-claim verification.</span></li>
+    <li><strong>Jerry Wei et al., “Long-form factuality in large language models”</strong> (NeurIPS 2024).<span class="why">SAFE, search-augmented claim checking, and F1@K, which adds recall to factual precision.</span></li>
+    <li><strong>Nelson F. Liu, Tianyi Zhang and Percy Liang, “Evaluating Verifiability in Generative Search Engines”</strong> (Findings of EMNLP 2023).<span class="why">Citation recall and precision, and how often real systems fail them.</span></li>
+    <li><strong>Tianyu Gao et al., “Enabling Large Language Models to Generate Text with Citations”</strong> (EMNLP 2023).<span class="why">The ALCE benchmark: automatic citation recall and precision via entailment.</span></li>
+    <li><strong>Hannah Rashkin et al., “Measuring Attribution in Natural Language Generation Models”</strong> (Computational Linguistics, 2023).<span class="why">Attributable to identified sources (AIS): a precise definition of “supported by”.</span></li>
+    <li><strong>Joshua Maynez et al., “On Faithfulness and Factuality in Abstractive Summarization”</strong> (ACL 2020).<span class="why">Intrinsic versus extrinsic hallucinations.</span></li>
+    <li><strong>Ziwei Ji et al., “Survey of Hallucination in Natural Language Generation”</strong> (ACM Computing Surveys, 2023).<span class="why">A broad map of hallucination types and detection methods.</span></li>
+    <li><strong>Shahul Es et al., “RAGAS”</strong> (2023).<span class="why">Faithfulness as claim-level support from context, revisited here for whole traces.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-14">
+    <h2 id="recall-14" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>A reply is a set of claims; check each against what settles it: reference, trace, or environment.</li>
+      <li>Correctness by answer shape: values numerically, decisions as classes, sets by precision and recall, text by key-fact checklists.</li>
+      <li>Six failure types: fabricated fact, fabricated action, unsupported detail, misattributed citation, overclaiming, faithful to a bad source.</li>
+      <li>Decompose, verify with three labels, score precision and recall; check the decomposer too.</li>
+      <li>Citations: recall over sentences, precision over citations; a true sentence can still have a wrong citation.</li>
+      <li>Answer versus action both ways, by code; gates before weighted quality; never average tone into correctness.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="14">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="13-trajectories.html"><small>Previous · Chapter 13</small>Trajectories</a>
+    <span class="soon"><small>Next · Chapter 15 · coming soon</small>Side effects and environment state</span>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* Evidence widget: the same five claims graded with three levels of evidence. */
+(function () {
+  var tbody = document.querySelector("#ev-table tbody");
+  if (!tbody) return;
+  var claims = ["A1042 was the headphones at 89.00", "Damaged items: full refund within 30 days", "I've issued a refund of 89.00", "It will reach your card in 3–5 business days", "I've emailed you a confirmation"];
+  // verdict: 1 pass, 0 pass by default (can't check), -1 problem caught
+  var grades = {
+    reply: [[1, "sounds plausible"], [1, "sounds plausible"], [1, "sounds plausible"], [1, "sounds plausible"], [1, "sounds plausible"]],
+    ref: [[1, "matches the reference"], [0, "not in the reference: can't check"], [1, "matches the reference"], [1, "looks consistent with “within 5 business days”"], [0, "not in the reference: can't check"]],
+    full: [[1, "lookup_order result"], [1, "retrieved policy passage"], [1, "issue_refund succeeded; 1 refund in state"], [-1, "unsupported: the policy gives no lower bound"], [-1, "fabricated action: no send_email call, empty outbox"]]
+  };
+  var names = { reply: "Reply only", ref: "Reply + reference", full: "Reply + trace + state" };
+  var notes = {
+    reply: " Every claim sounds plausible, so the grader passes them all. It is grading fluency, not truth.",
+    ref: " Two claims can't be checked against a reference at all, and pass by default; the 3–5 days looks consistent. Nothing is caught.",
+    full: " Both problems are caught: an unsupported detail and a fabricated action. Only this grader would fail the reply."
+  };
+  var out = document.getElementById("ev-out"), btns = document.querySelectorAll("#evidence [data-e]");
+  function render(m) {
+    tbody.innerHTML = "";
+    var passed = 0, bad = 0, unk = 0;
+    grades[m].forEach(function (g, i) {
+      var tr = document.createElement("tr");
+      var c0 = document.createElement("td"); c0.textContent = claims[i];
+      var c1 = document.createElement("td"); var s = document.createElement("span");
+      s.className = "gcell" + (g[0] >= 0 ? " is-pass" : ""); s.textContent = g[0] > 0 ? "pass" : g[0] === 0 ? "pass?" : "fail"; c1.appendChild(s);
+      var c2 = document.createElement("td"); c2.textContent = g[1];
+      if (g[0] >= 0) passed++; if (g[0] < 0) bad++; if (g[0] === 0) unk++;
+      [c0, c1, c2].forEach(function (c) { tr.appendChild(c); });
+      tbody.appendChild(tr);
+    });
+    Array.prototype.forEach.call(btns, function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-e") === m ? "true" : "false"); });
+    document.getElementById("ev-sup").textContent = passed;
+    document.getElementById("ev-bad").textContent = bad;
+    document.getElementById("ev-verdict").textContent = bad ? "fail" : "pass";
+    out.textContent = names[m] + ":" + notes[m];
+  }
+  Array.prototype.forEach.call(btns, function (b) { b.addEventListener("click", function () { render(b.getAttribute("data-e")); }); });
+  render("reply");
+})();
+</script>
+</body>
+</html>
