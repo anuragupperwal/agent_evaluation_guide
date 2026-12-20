@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Evalcraft mark: a run's trace (zig-zag) that ends in a tick (the verdict). Same shape as .brand-mark in style.css. -->
+  <style>
+    .tile { fill: #1D5FA8; }
+    path { fill: none; stroke: #FFFFFF; stroke-linecap: round; stroke-linejoin: round; }
+    @media (prefers-color-scheme: dark) { .tile { fill: #7DB3F0; } path { stroke: #0E1318; } }
+  </style>
+  <rect class="tile" x="1" y="1" width="30" height="30" rx="8"/>
+  <path d="M5.5 15.5 L9 11 L12.5 16 L15.5 12.5" stroke-width="2.2" opacity="0.8"/>
+  <path d="M15.5 12.5 L19.5 21.5 L26.5 9.5" stroke-width="3.2"/>
+</svg>

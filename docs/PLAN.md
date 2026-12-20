@@ -1,4 +1,4 @@
-# Plan: a visual study guide to agent evaluation
+# Plan: Evalcraft, a visual study guide to agent evaluation
 
 Status: **confirmed and in progress** (2026-11-27). Sessions 1–17 are done: the design system, the home page, and Chapters 01–17 (Parts 1–3 complete; Part 4 next). The guide lives at the repository root; this `docs/` folder sits next to it.
 
@@ -16,7 +16,7 @@ It is a static website (plain HTML, CSS and JS, no build step), built chapter by
 
 | Question | Decision |
 |---|---|
-| Look | Reuse the Loop to Swarm design system, with a **blue accent** so the two guides are clearly siblings. Name: **Trace → Verdict**. |
+| Look | Reuse the Loop to Swarm design system, with a **blue accent** so the two guides are clearly siblings. Name: **Trace → Verdict**, renamed **Evalcraft** on 2026-12-20 ("A craft to evaluate AI agents"; "Trace → Verdict" kept as the motto). |
 | Pace | **One chapter per session**, in order, never in parallel. Difficulty strictly progressive: each chapter assumes only the ones before it. |
 | Code | **Mostly concepts**: evaluation concepts, design and orchestration first. Small code sketches (≤ 25 lines) only to show the shape of a function or data model. |
 | Supporting concepts | **Teach everything needed, assume nothing** beyond basic programming. Tokens, sampling, JSON Schema, embeddings, precision/recall, kappa, statistics, RAG and so on are taught where first needed, in dashed "Supporting concept" boxes. |

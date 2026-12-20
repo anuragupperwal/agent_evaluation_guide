@@ -1,6 +1,6 @@
 # Study guide playbook
 
-How to build a complete, visual, interactive study guide on any topic, from newbie to expert, the way *Trace → Verdict* (this repository) was built. It is written for Claude (or any builder) to follow with nothing else but a topic. Everything learned while building Trace → Verdict is in here: the planning method, the curriculum design, the page template, the design system, the figure and widget rules, content-quality rules, the checking tools, the session workflow, and every improvement the user asked for along the way.
+How to build a complete, visual, interactive study guide on any topic, from newbie to expert, the way *Evalcraft* (this repository; first called *Trace → Verdict*) was built. It is written for Claude (or any builder) to follow with nothing else but a topic. Everything learned while building Evalcraft is in here: the planning method, the curriculum design, the page template, the design system, the figure and widget rules, content-quality rules, the checking tools, the session workflow, and every improvement the user asked for along the way.
 
 **To use it on a new topic:** put this file in the new project (as `CLAUDE.md`, or next to it and referenced from it), then say: *"Read the playbook and build a study guide on ⟨topic⟩."* Claude runs the intake in §2, proposes a plan, and after confirmation builds session 1. Later sessions are started with *"build the next chapter"*.
 
@@ -36,7 +36,7 @@ Contents:
 - **A static website.** Plain HTML, CSS and JS; no build step, no framework, no external scripts. Works opened from disk (`file://`), on phones (375 px wide) and in light and dark themes. The only external resource is Google Fonts.
 - **Built one chapter per session**, in order, never in parallel, with a progress file that lets any later session resume.
 
-Trace → Verdict's shape, for reference: 28 chapters in 5 parts + glossary + cheat sheet; 45–70 minutes per chapter (about 4,500–7,000 words each); one running example (OrderDesk, a customer-support agent) in every chapter; one organising diagram (a 12-stage lifecycle map of an agent run) that every chapter hangs off.
+Evalcraft's shape, for reference: 28 chapters in 5 parts + glossary + cheat sheet; 45–70 minutes per chapter (about 4,500–7,000 words each); one running example (OrderDesk, a customer-support agent) in every chapter; one organising diagram (a 12-stage lifecycle map of an agent run) that every chapter hangs off.
 
 ---
 
@@ -45,7 +45,7 @@ Trace → Verdict's shape, for reference: 28 chapters in 5 parts + glossary + ch
 Do not build anything before the plan is confirmed. Session 0 is a conversation.
 
 ### 2.1 Find context first
-- Look for an existing sibling guide (Trace → Verdict itself, or the earlier *Loop to Swarm* guide at `../agent_swarm/agents_visual_guide` relative to this repo). If one exists, reuse its design system and tools; the user confirmed "the swarm look works" for this one.
+- Look for an existing sibling guide (Evalcraft itself, or the earlier *Loop to Swarm* guide at `../agent_swarm/agents_visual_guide` relative to this repo). If one exists, reuse its design system and tools; the user confirmed "the swarm look works" for this one.
 - Look for the user's own material on the topic (notes, outlines) and read it. Never modify the user's own folders (here: `notes/`).
 
 ### 2.2 Ask the four intake questions (one message, short options)
@@ -54,12 +54,19 @@ Do not build anything before the plan is confirmed. Session 0 is a conversation.
 3. **Code:** mostly concepts with small sketches (recommended), or code-heavy?
 4. **Scope:** should Claude decide the scope (recommended, aiming at "nothing else needed"), or does the user have a list?
 
-Trace → Verdict's answers: same look; Claude decides pace but it must be progressive; mostly concepts with a little code, and teach every supporting concept; Claude decides scope, complete enough that nothing else is needed.
+Evalcraft's answers: same look; Claude decides pace but it must be progressive; mostly concepts with a little code, and teach every supporting concept; Claude decides scope, complete enough that nothing else is needed.
 
 ### 2.3 Propose the plan
-Write `docs/PLAN.md` (goal, decisions table, organising idea, curriculum by part, what every chapter contains, build schedule) and `docs/DISCUSSION_LOG.md` (dated entries: request, context found, proposal, decisions, open questions). Present a summary and get confirmation. Expect to adjust: Trace → Verdict grew from 26 to 28 chapters during planning (a from-zero primer was added as chapter 01, and a chapter on evaluation environments).
+Write `docs/PLAN.md` (goal, decisions table, organising idea, curriculum by part, what every chapter contains, build schedule) and `docs/DISCUSSION_LOG.md` (dated entries: request, context found, proposal, decisions, open questions). Present a summary and get confirmation. Expect to adjust: Evalcraft grew from 26 to 28 chapters during planning (a from-zero primer was added as chapter 01, and a chapter on evaluation environments).
 
-### 2.4 Session 1 builds the foundation
+### 2.4 Name, tagline and mark
+Propose 4–6 names with a one-line rationale each, plus a tagline, and 3–4 ideas for the top-left mark, in text only; build nothing until the user picks. Check names against existing products before settling. What was chosen here, and why it works:
+- **Name:** *Evalcraft*, a short coined word that says the subject (evaluation) and the promise (a skill you build). The working title *Trace → Verdict* was kept as the **motto**, shown as a small mono line on the home page and in the home top bar, not as the heading.
+- **Tagline:** "A craft to evaluate AI agents", the subheading under the name on the home page and in the page title of the home page.
+- **Mark:** a rounded tile in the accent colour with the subject's core idea drawn in two strokes: a thin zig-zag (a run's trace) ending in a bold tick (the verdict). It is inline SVG in every top bar (so it follows the theme toggle), the favicon (`assets/icon.svg` with its own `prefers-color-scheme` colours, **plus PNG copies at 16, 32 and 180 px**: Safari ignores SVG favicons and some browsers skip them on `file://` pages; render the SVG to PNG with headless Chrome `--default-background-color=00000000` and resize with `sips -z`) and a large version in the home hero. Wordmark: "Eval" in the text colour, "craft" in the accent.
+- A rename later is cheap if storage keys don't depend on the name: keep the old prefix so readers' progress survives.
+
+### 2.5 Session 1 builds the foundation
 Design system (`assets/style.css`, `assets/guide.js`), home page (`index.html`), Chapter 01 as the template for all later chapters, `PROGRESS.md` (the contract), and the checking tools (`tools/`). Then every later session builds exactly one chapter.
 
 ---
@@ -88,7 +95,7 @@ Rules:
 - **Strict prerequisites.** Write each chapter's "Builds on" list; a chapter may only build on earlier ones. If a later concept is needed early, teach a light version in a supporting-concept box and point forward ("Chapter 18 covers this properly").
 - **20–30 chapters**, each 45–70 minutes. Split anything longer.
 - Start with a **from-zero primer** chapter so nothing is assumed, and end with a **review and interview bank** chapter.
-- Include a **"design your own"** chapter near the end (for Trace → Verdict: designing an evaluation framework), written as requirements, architecture and open design questions with options; the guide informs decisions rather than making them.
+- Include a **"design your own"** chapter near the end (for Evalcraft: designing an evaluation framework), written as requirements, architecture and open design questions with options; the guide informs decisions rather than making them.
 - Include a **frontier and research** chapter.
 - On the home page, offer **three reading paths** through the chapters for different goals (for example: build a framework; prepare for interviews; research).
 
@@ -130,7 +137,7 @@ Writing a chapter, in order: re-read its scope paragraph → list 8–10 section
 
 ## 5. Page template (HTML skeleton)
 
-Copy the latest finished chapter rather than this skeleton when one exists; this is the minimal complete shape, with every part `tools/check.py` requires. `NN` is the two-digit chapter number. Replace "Trace to Verdict" and the `t2v-` storage prefix for a new guide.
+Copy the latest finished chapter rather than this skeleton when one exists; this is the minimal complete shape, with every part `tools/check.py` requires. `NN` is the two-digit chapter number. Replace "Evalcraft", the brand mark, the favicon and the `t2v-` storage prefix for a new guide.
 
 ```html
 <!doctype html>
@@ -138,7 +145,11 @@ Copy the latest finished chapter rather than this skeleton when one exists; this
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Chapter Name · Trace to Verdict</title>
+<title>Chapter Name · Evalcraft</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/icon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../assets/icon-16.png">
+<link rel="icon" type="image/svg+xml" href="../assets/icon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="../assets/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
@@ -147,7 +158,7 @@ Copy the latest finished chapter rather than this skeleton when one exists; this
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
-  <a class="brand" href="../index.html">Trace <span>→</span> Verdict</a>
+  <a class="brand" href="../index.html" aria-label="Evalcraft, home"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">…tile + trace + tick…</svg><span class="brand-name">Eval<b>craft</b></span></a>
   <div class="crumbs"><a href="../index.html">Guide</a> · Part 3 · Lifecycle · Chapter NN</div>
   <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
 </div></header>
@@ -254,7 +265,7 @@ The **home page** (`index.html`) has: hero with the guide's promise and a progre
 
 ## 6. The design system
 
-All of it lives in `assets/style.css` (~1,000 lines) and `assets/guide.js` (~340 lines). Copy both from this repository; change the accent colour and the brand so sibling guides look related but distinct (Loop to Swarm → Trace → Verdict switched to a blue accent and a more purple violet).
+All of it lives in `assets/style.css` (~1,000 lines) and `assets/guide.js` (~340 lines). Copy both from this repository; change the accent colour and the brand so sibling guides look related but distinct (Loop to Swarm → Evalcraft switched to a blue accent and a more purple violet).
 
 ### 6.1 Tokens (light; dark versions are chosen, not inverted)
 ```
@@ -564,9 +575,9 @@ Quizzes and content:
 
 ## 16. Bootstrapping a new guide: step by step
 
-1. **New project folder.** Copy from this repository (`Trace → Verdict`): `assets/style.css`, `assets/guide.js`, `tools/` (all six files), the latest finished chapter (as the markup template), `index.html` (as the home-page template) and this playbook.
+1. **New project folder.** Copy from this repository (Evalcraft): `assets/style.css`, `assets/guide.js`, `tools/` (all six files), the latest finished chapter (as the markup template), `index.html` (as the home-page template) and this playbook.
 2. **Rebrand:**
-   - Name and brand mark in the top bar and `<title>` suffix (`· Trace to Verdict`).
+   - Name, tagline and brand mark: the top-bar link on every page, the `<title>` suffix (`· Evalcraft`), the favicon `assets/icon.svg`, the home hero.
    - Storage prefix `t2v-` → a new prefix in `guide.js` (`t2v-theme`, `t2v-done`, `t2v-quiz`, `t2v-know`) and in `tools/jscheck.html` (`t2v-quiz`, `t2v-done`, `t2v-know`), so two guides opened from disk don't share progress.
    - Accent colour (light and dark; and `--s1` if the chart blue should follow). Validate any new chart colours.
    - Comment headers in the CSS and JS.

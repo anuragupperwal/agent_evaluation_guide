@@ -1,4 +1,4 @@
-"""Static checks for the Trace to Verdict guide.
+"""Static checks for the Evalcraft guide (first called Trace to Verdict).
 
 Usage: python3 -I check.py <guide_dir> [file ...]
 Checks per HTML file: tag balance, duplicate ids, local links and #anchors,
@@ -72,7 +72,8 @@ class Parser(HTMLParser):
                 self.urlrefs.append(v[1:])
         if tag == "svg":
             self.svgs += 1
-            if d.get("role") != "img" or not d.get("aria-label"):
+            # decorative svgs (the brand mark) are hidden from assistive tech instead
+            if d.get("aria-hidden") != "true" and (d.get("role") != "img" or not d.get("aria-label")):
                 self.svg_no_label += 1
         if tag == "figure":
             self.figures += 1

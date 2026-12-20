@@ -1,4 +1,4 @@
-/* Trace to Verdict: theme toggle, auto table of contents with scroll-spy, "Is this chapter
+/* Evalcraft: theme toggle, auto table of contents with scroll-spy, "Is this chapter
    for you?" self-check, "I can explain this" progress, multiple-choice quizzes with saved
    scores, and steppers.
    Loaded in <head> without defer so the saved theme applies before first paint.

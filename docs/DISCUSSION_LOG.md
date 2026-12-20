@@ -307,3 +307,38 @@ A dated record of what was discussed and decided, so any later session can pick 
 
 **Next:** Chapter 18, "Statistics for evals" (opens Part 4). Prompt: "build the next chapter".
 
+## 2026-12-20: Headings, a new name and a mark
+
+**Headings.** The user asked for better section headings, starting with Chapter 03 samples. Two styles were proposed:
+1. Term first, then a phrase saying what the section gives you (for example "Trials: one run, four records worth keeping").
+2. A short numbered heading with a one-line grey subtitle (for example "3.2 Trials", then "One run of one task, and the four records it leaves behind.").
+
+The user chose to leave the headings as they are for now and revisit them later. Both proposals are recorded here for that discussion.
+
+**Name.** Options offered:
+- Agent Eval Atlas
+- Twelve Stages
+- Evalcraft
+- First Wrong Step
+- Graded
+- "X to Y" names: Run to Verdict, Prompt to Proof, Zero to Verdict
+
+The user chose **Evalcraft**. Their tagline is "A craft to evaluate AI agents", shown as a subheading. "Trace → Verdict" is kept, but not as the heading.
+
+**Mark.** Options offered:
+- A: a map strip
+- B: a trace that ends in a tick
+- C: a monogram tile
+- D: a progress ring
+
+The user chose **B**.
+
+**Done.**
+- The top bar of every page now shows the mark (a blue tile with a zig-zag trace ending in a tick) and "Eval**craft**". The mark follows the light/dark theme.
+- The same mark is the favicon, `assets/icon.svg`.
+- Page titles end "· Evalcraft".
+- The home hero shows the large mark, "Evalcraft", the tagline, and "Trace → Verdict" as a motto line. The home top bar reads "A craft to evaluate AI agents · from trace to verdict".
+- Saved progress is kept: the storage keys still use the old `t2v-` prefix.
+- The docs, the playbook and the memory note now use the new name.
+
+**Follow-up (same day).** The user reported that the tab icon wasn't showing. PNG versions (16, 32 and a 180 px Apple touch icon) were added next to the SVG on every page, because Safari doesn't use SVG favicons and some browsers skip them on pages opened from disk.
