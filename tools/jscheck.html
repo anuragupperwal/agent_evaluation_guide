@@ -92,11 +92,44 @@ f.onload = function () {
     var grid = d.getElementById("cp-grid");
     if (grid) ok(grid.querySelectorAll(".run-row").length === 20, "compounding widget: 20 simulated runs drawn");
 
+    // "Is this chapter for you?": tick one topic, then all; the advice and the contents must follow.
+    var skim = d.querySelector(".skim[data-skim]");
+    if (skim) {
+      var cbs = skim.querySelectorAll("input[data-sec]"), sout = skim.querySelector("[data-skim-out]");
+      var s0 = sout.textContent;
+      cbs[0].click();
+      ok(sout.textContent !== s0 && /of \d+/.test(sout.textContent), "skim: one tick gives a partial path");
+      ok(d.querySelectorAll('.toc-rail a.is-known[href="#' + cbs[0].getAttribute("data-sec") + '"]').length === 1, "skim: ticked topic marked in the contents");
+      cbs.forEach(function (cb, i) { if (i) cb.click(); });
+      ok(/ticked all/.test(sout.textContent), "skim: all ticked suggests the quiz");
+      cbs.forEach(function (cb) { cb.click(); });
+      ok(/Nothing ticked/.test(sout.textContent), "skim: none ticked suggests reading in order");
+      var ks = JSON.parse(w.localStorage.getItem("t2v-know") || "{}");
+      ok(Array.isArray(ks[skim.getAttribute("data-skim")]), "skim: saved to storage");
+    } else if (d.querySelector("main.chapter")) ok(false, "skim: no 'Is this chapter for you?' box");
+
     var toggle = d.getElementById("done-toggle");
     if (toggle) { toggle.click(); ok(JSON.parse(w.localStorage.getItem("t2v-done") || "[]").length > 0, "done toggle saves"); toggle.click(); }
 
-    out.push(bad ? bad + " failure(s)" : "all interactive checks passed");
-    document.getElementById("out").textContent = out.join("\n");
+    // Scroll-spy: bring two headings to the top in turn; each one's contents entry must light up.
+    var hs = Array.prototype.slice.call(d.querySelectorAll("main.chapter h2[id]"));
+    var probes = hs.length > 3 ? [hs[2], hs[hs.length - 4]] : [];
+    function finish() {
+      out.push(bad ? bad + " failure(s)" : "all interactive checks passed");
+      document.getElementById("out").textContent = out.join("\n");
+    }
+    (function probe(i) {
+      if (i >= probes.length) { finish(); return; }
+      var h = probes[i];
+      w.scrollTo(0, h.getBoundingClientRect().top + w.scrollY - 70);
+      w.dispatchEvent(new w.Event("scroll"));
+      setTimeout(function () {
+        var cur = d.querySelectorAll('.toc-rail a.is-current');
+        ok(cur.length === 1 && cur[0].getAttribute("href") === "#" + h.id && cur[0].getAttribute("aria-current") === "location",
+           "scroll-spy: #" + h.id + " highlighted (got " + (cur[0] ? cur[0].getAttribute("href") : "none") + ")");
+        probe(i + 1);
+      }, 250);
+    })(0);
   }, 600);
 };
 </script>

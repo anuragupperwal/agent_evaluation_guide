@@ -3,7 +3,7 @@
 Usage: python3 -I check.py <guide_dir> [file ...]
 Checks per HTML file: tag balance, duplicate ids, local links and #anchors,
 url(#id) marker refs, classes not defined in assets/style.css, required
-template parts.
+template parts, "Is this chapter for you?" topics pointing at real sections.
 """
 import os
 import re
@@ -25,6 +25,7 @@ REQUIRED = [
 CHAPTER_REQUIRED = [
     ("ch-head", r'class="ch-head"'),
     ("where strip", r'class="where"'),
+    ("is-this-for-you box", r'class="box skim" data-skim="\d\d"'),
     ("predict box", r'box predict'),
     ("project box", r'box project'),
     ("lifecycle mini-map", r'class="lifemap"'),
@@ -151,6 +152,18 @@ def check(guide, path, defined):
     for name, pat in req:
         if not re.search(pat, src):
             out.append(f"missing template part: {name}")
+    # every "Is this chapter for you?" topic must point at a real section heading
+    h2ids = set(re.findall(r'<h2 id="([^"]+)"', src))
+    for sec in re.findall(r'data-sec="([^"]+)"', src):
+        if sec not in h2ids:
+            out.append(f"skim topic data-sec={sec} has no matching h2 id")
+    if "/chapters/" in path:
+        m = re.search(r'data-skim="(\d\d)"', src)
+        if m and not os.path.basename(path).startswith(m.group(1)):
+            out.append(f"data-skim={m.group(1)} does not match the file number")
+        n = len(re.findall(r'data-sec="', src))
+        if n and not 5 <= n <= 8:
+            out.append(f"skim box has {n} topics (use 5-8)")
     if p.svg_no_label:
         out.append(f"{p.svg_no_label} svg(s) without role=img + aria-label")
     # every multiple-choice question needs exactly one correct option and an explanation

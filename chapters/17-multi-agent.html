@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Multi-agent Systems · Trace to Verdict</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html">Trace <span>→</span> Verdict</a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 3 · Lifecycle · Chapter 17</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 3 · Evaluating the lifecycle</b> · Chapter 17 · Level L3 · Practitioner</p>
+    <h1>Multi-agent systems</h1>
+    <p class="lede">Split one agent into several and you get new places for things to go wrong: the messages between agents, the division of work, the agent whose only job is to check the others. This chapter closes Part 3 by evaluating systems of agents: system outcomes versus each agent's own, tracing a spawn tree, assigning blame when several agents contributed to a failure, grading the messages they pass, coordination failures, the MAST taxonomy of how multi-agent systems fail, and the comparison that decides whether the extra agents were worth it: a single agent with the same budget.</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L3</b> Practitioner</li>
+      <li><b>60 min</b> reading</li>
+      <li>Builds on: <b>Chapters 04, 10, 12–16</b></li>
+      <li>Has: <b>2 interactives · 10-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="past"><span>Part 1</span>Foundations</li>
+      <li class="past"><span>Part 2</span>Graders</li>
+      <li class="here"><span>Part 3</span>Lifecycle</li>
+      <li><span>Part 4</span>Rigour</li>
+      <li><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stages in this chapter: every stage, once per agent (dashed); the handoffs between agents are new</p>
+    <ol class="lifemap" aria-label="Lifecycle stages covered in this chapter: every stage, repeated in each agent">
+      <li class="part"><span>01</span>Invocation</li>
+      <li class="part"><span>02</span>Understanding</li>
+      <li class="part"><span>03</span>Planning</li>
+      <li class="part"><span>04</span>Tool choice</li>
+      <li class="part"><span>05</span>Arguments</li>
+      <li class="part"><span>06</span>Execution</li>
+      <li class="part"><span>07</span>Observation</li>
+      <li class="part"><span>08</span>Context</li>
+      <li class="part"><span>09</span>Reflection</li>
+      <li class="part"><span>10</span>Stopping</li>
+      <li class="part"><span>11</span>Final answer</li>
+      <li class="part"><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <aside class="box skim" data-skim="17" aria-label="Is this chapter for you?">
+    <span class="box-label">Is this chapter for you? · 1 min</span>
+    <p class="skim-lede">Tick each topic you could already explain to a colleague, with an example. You'll get a suggested path through the chapter, and ticked topics are marked in the contents.</p>
+    <ul class="skim-list">
+      <li><label><input type="checkbox" data-sec="levels"><span><b>Agent versus system outcomes.</b> Contracts that each pass while the system fails.</span></label></li>
+      <li><label><input type="checkbox" data-sec="spawn-tree"><span><b>Spawn-tree tracing.</b> What each agent&#x27;s span must record.</span></label></li>
+      <li><label><input type="checkbox" data-sec="blame"><span><b>Blame attribution.</b> First deviation, counterfactual replay, root causes and missed catches.</span></label></li>
+      <li><label><input type="checkbox" data-sec="messages"><span><b>Grading handoffs.</b> Completeness, information loss, faithfulness, volume.</span></label></li>
+      <li><label><input type="checkbox" data-sec="coordination"><span><b>Coordination failures.</b> Duplicate work, deadlock, ping-pong, gaps.</span></label></li>
+      <li><label><input type="checkbox" data-sec="mast"><span><b>The MAST taxonomy.</b> Specification, inter-agent misalignment and verification failures.</span></label></li>
+      <li><label><input type="checkbox" data-sec="verifiers"><span><b>Checker agents.</b> Catch rate, false rejections and correlated blind spots.</span></label></li>
+      <li><label><input type="checkbox" data-sec="baseline"><span><b>Equal-budget baseline.</b> Comparing against one agent given the same budget.</span></label></li>
+    </ul>
+    <p class="skim-out" data-skim-out>Ticked all of them? Take the <a href="#quiz">quiz</a> and read the <a href="#recall-17">recall card</a>. Some? Read just the sections you didn't tick. None? Read it in order.</p>
+  </aside>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>OrderDesk v2 has three agents: a triage agent passes the case to a refund specialist, whose refund is approved by a policy checker. The customer was refunded 104.00 instead of 89.00. Whose fault is it, and how would you find out?</li>
+      <li>The three-agent system passes 92% of tasks; the single agent it replaced passed 88%. The new system uses four times as many tokens. Is it better? What comparison would settle the question?</li>
+      <li>The checker approved a refund that broke the policy. Is that a failure of the checker, of the agent that proposed the refund, or both?</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>A <strong>multi-agent system</strong> is several agent loops, each with its own instructions, tools and context, that pass work to each other in messages. Everything in Chapters 09–16 still applies to each agent. What's new is what lies between them: every message from one agent to another is an interface that can lose information, every division of work is a chance for duplication or gaps, and every agent whose job is to check another can fail silently.</p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>Grade the system on its outcome, attribute failures to agents and handoffs through the trace, and justify the architecture against a single agent given the same budget.</strong> Per-agent scores explain a failure; they don't define success. And a multi-agent design that beats a single agent only by spending more is a budget decision, not an architecture win.</p>
+  </div>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 270" role="img" aria-label="OrderDesk v2, a three-agent system, with three levels of evaluation. The customer's message goes to a triage agent, which sends a case message to a refund specialist. The specialist uses the order and policy tools and proposes a refund to a policy checker, which approves or rejects it. An approved refund is issued and the reply goes to the customer. Evaluation levels: each agent against its own contract; each handoff message for completeness and faithfulness; the system on the final state and reply, which is the gate.">
+        <defs>
+          <marker id="f171-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="f171-aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-accent" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-violet" x="20" y="60" width="90" height="50" rx="6"/>
+        <text class="t-sm t-b" x="65" y="82" text-anchor="middle">Customer</text>
+        <text class="t-xs t-muted" x="65" y="98" text-anchor="middle">message</text>
+        <line x1="110" y1="85" x2="136" y2="85" marker-end="url(#f171-ah)"/>
+        <rect class="n-accent" x="140" y="60" width="110" height="50" rx="6"/>
+        <text class="t-sm t-b" x="195" y="82" text-anchor="middle">Triage</text>
+        <text class="t-xs t-muted" x="195" y="98" text-anchor="middle">route, summarise</text>
+        <line x1="250" y1="85" x2="296" y2="85" marker-end="url(#f171-aha)"/>
+        <text class="t-xs t-accent" x="273" y="76" text-anchor="middle">case</text>
+        <rect class="n-accent" x="300" y="60" width="130" height="50" rx="6"/>
+        <text class="t-sm t-b" x="365" y="82" text-anchor="middle">Refund specialist</text>
+        <text class="t-xs t-muted" x="365" y="98" text-anchor="middle">look up, decide</text>
+        <line x1="430" y1="85" x2="486" y2="85" marker-end="url(#f171-aha)"/>
+        <text class="t-xs t-accent" x="458" y="76" text-anchor="middle">proposal</text>
+        <rect class="n-accent" x="490" y="60" width="110" height="50" rx="6"/>
+        <text class="t-sm t-b" x="545" y="82" text-anchor="middle">Policy checker</text>
+        <text class="t-xs t-muted" x="545" y="98" text-anchor="middle">approve or reject</text>
+        <line x1="600" y1="85" x2="632" y2="85" marker-end="url(#f171-ah)"/>
+        <rect class="n-sunken" x="636" y="60" width="68" height="50" rx="6"/>
+        <text class="t-xs t-b" x="670" y="82" text-anchor="middle">refund</text>
+        <text class="t-xs t-b" x="670" y="96" text-anchor="middle">+ reply</text>
+        <rect class="n-sunken" x="305" y="8" width="120" height="28" rx="5"/>
+        <text class="t-xs t-mono" x="365" y="26" text-anchor="middle">lookup · policy</text>
+        <line x1="365" y1="58" x2="365" y2="40" marker-end="url(#f171-ah)"/>
+
+        <rect class="n-plain" x="150" y="140" width="460" height="34" rx="5"/>
+        <text class="t-xs" x="164" y="161"><tspan class="t-b">① Each agent</tspan> against its own contract: routed right? decided right? checked right?</text>
+        <rect class="n-plain" x="150" y="182" width="460" height="34" rx="5"/>
+        <text class="t-xs" x="164" y="203"><tspan class="t-b">② Each handoff</tspan>: does the message carry what the next agent needs, truthfully?</text>
+        <rect class="n-accent" x="150" y="224" width="460" height="34" rx="5"/>
+        <text class="t-xs" x="164" y="245"><tspan class="t-b">③ The system</tspan>: final state and reply, as in Chapters 14–15. This is the gate.</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 17.1</b>A three-agent version of OrderDesk and three levels of evaluation. The handoff messages (blue arrows) are the new evaluation surface: they don't exist in a single agent, and they're where much of the information goes missing.</figcaption>
+  </figure>
+
+  <div class="box primer">
+    <span class="box-label">Supporting concept · common multi-agent patterns</span>
+    <p>Most systems are built from a few patterns, each with a characteristic failure:</p>
+    <div class="table-wrap">
+      <table class="compact">
+        <thead><tr><th>Pattern</th><th>How it works</th><th>Typical failure</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Pipeline</strong></td><td>agents in sequence, each handing its output to the next (triage → specialist → checker)</td><td>information lost or distorted at a handoff</td></tr>
+          <tr><td><strong>Orchestrator–worker</strong></td><td>a lead agent splits the task, spawns workers (sub-agents) in parallel, and combines their results</td><td>overlapping or missing subtasks; poor synthesis</td></tr>
+          <tr><td><strong>Verifier or critic</strong></td><td>one agent proposes, another checks and approves or sends back</td><td>rubber-stamping; endless back-and-forth</td></tr>
+          <tr><td><strong>Debate or discussion</strong></td><td>several agents argue toward an answer (Du and colleagues, 2023)</td><td>converging on a confident wrong answer; cost</td></tr>
+          <tr><td><strong>Hierarchy</strong></td><td>managers delegate to teams of agents, as in role-based frameworks such as MetaGPT</td><td>role drift; nobody owns termination</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Frameworks such as AutoGen (Wu and colleagues, 2023) make these easy to assemble, which is part of why evaluation matters: it's easy to add an agent and hard to know whether it helped.</p>
+  </div>
+
+  <h2 id="levels" data-short="System vs agent outcomes">System outcomes and each agent's own</h2>
+  <p>Each agent can be given a <strong>contract</strong> in Chapter 04's sense: what it receives, what it must produce, and how to check it. Triage must route correctly and pass the facts the specialist needs; the specialist must propose the right refund; the checker must approve exactly the proposals that follow policy. Grading each contract is component evaluation, and it's valuable for debugging. But the two levels can disagree in both directions:</p>
+  <ul>
+    <li><strong>Every agent passes, the system fails.</strong> The contracts don't add up: triage passes “refund for A1042” (its contract didn't require the item), the specialist correctly refunds what it was told, the checker correctly checks the order is eligible. Result: the whole order refunded. Nobody broke their contract; the contracts were wrong. MAST (below) calls this a specification failure.</li>
+    <li><strong>An agent fails, the system passes.</strong> The specialist proposes 104.00, the checker rejects it, the specialist corrects to 89.00. The outcome is right; one agent was wrong and another caught it. That's fine, if it's counted: a masked failure, like Chapter 13's lucky success, is invisible in the system score and turns into a real failure the day the checker misses one.</li>
+  </ul>
+  <p>So the system outcome is the gate, and per-agent results are diagnostics, reported per agent with the agent's own error rate and, for checkers, their catch rate.</p>
+
+  <h2 id="spawn-tree" data-short="Tracing a spawn tree">Tracing a spawn tree</h2>
+  <p>Nothing in this chapter is possible without a trace that shows which agent did what, in response to which message. In an orchestrator–worker system, agents start other agents, so the trace is a tree: the <strong>spawn tree</strong>. Each agent's run is a span (Chapter 01), with its children nested under it:</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 270" role="img" aria-label="A spawn tree for one OrderDesk v2 conversation. The root span is the orchestrator, 1,900 tokens. It spawns triage, 1,200 tokens, which emits the case message. It spawns the refund specialist, 4,800 tokens, which calls lookup_order and search_policy and then spawns the policy checker, 2,100 tokens, which approves a 104.00 refund. The issue_refund call follows. Marked in red: the case message omitted that only the headphones were damaged, the first deviation; the checker's approval was an incorrect verification. Each span records agent, role, parent, model and prompt version, input and output messages, tokens and cost.">
+        <rect class="n-plain" x="20" y="20" width="300" height="34" rx="5"/>
+        <text class="t-xs t-b" x="32" y="41">orchestrator</text><text class="t-xs t-muted" x="308" y="41" text-anchor="end">1,900 tok</text>
+        <line class="e-line" x1="40" y1="54" x2="40" y2="124"/>
+        <line class="e-line" x1="40" y1="80" x2="60" y2="80"/>
+        <rect class="n-red" x="60" y="64" width="260" height="34" rx="5"/>
+        <text class="t-xs t-b" x="72" y="85">triage → case message</text><text class="t-xs t-muted" x="308" y="85" text-anchor="end">1,200 tok</text>
+        <line class="e-line" x1="40" y1="124" x2="60" y2="124"/>
+        <rect class="n-plain" x="60" y="108" width="260" height="34" rx="5"/>
+        <text class="t-xs t-b" x="72" y="129">refund specialist</text><text class="t-xs t-muted" x="308" y="129" text-anchor="end">4,800 tok</text>
+        <line class="e-line" x1="80" y1="142" x2="80" y2="230"/>
+        <line class="e-line" x1="80" y1="162" x2="100" y2="162"/>
+        <rect class="n-sunken" x="100" y="150" width="220" height="24" rx="4"/>
+        <text class="t-xs t-mono" x="110" y="166">lookup_order · search_policy</text>
+        <line class="e-line" x1="80" y1="196" x2="100" y2="196"/>
+        <rect class="n-red" x="100" y="182" width="220" height="30" rx="5"/>
+        <text class="t-xs t-b" x="110" y="201">policy checker → approve</text><text class="t-xs t-muted" x="308" y="201" text-anchor="end">2,100 tok</text>
+        <line class="e-line" x1="80" y1="230" x2="100" y2="230"/>
+        <rect class="n-amber" x="100" y="220" width="220" height="24" rx="4"/>
+        <text class="t-xs t-mono" x="110" y="236">issue_refund(104.00)</text>
+
+        <text class="t-xs t-red" x="340" y="80">① first deviation: the case message omits</text>
+        <text class="t-xs t-red" x="340" y="94">“only the headphones are damaged”</text>
+        <text class="t-xs t-red" x="340" y="196">② incorrect verification: approves an</text>
+        <text class="t-xs t-red" x="340" y="210">amount above the damaged item's price</text>
+        <text class="t-caps t-muted" x="340" y="128">Every span records</text>
+        <text class="t-xs" x="340" y="146">agent · role · parent span · model and prompt version</text>
+        <text class="t-xs" x="340" y="162">input and output messages · tool calls · tokens · cost</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 17.2</b>A spawn tree. Reading it in time order shows where the run first went wrong (the case message) and which agent should have caught it (the checker). Token counts per span show where the money went: here the specialist, not the agents that failed.</figcaption>
+  </figure>
+  <p>For each span, record: the agent's identity and role, its parent span, the exact model and prompt version (Chapter 09's invocation checks, per agent), the input message it received and the output it produced, its tool calls, and its tokens and cost. Two details are easy to miss. Record messages <em>as received</em>, after any truncation or formatting by the framework, since that's what the agent actually saw. And give every side effect the span ID of the agent that caused it, so the state diff (Chapter 15) can be attributed to an agent, not just to the run.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Give one example each of “every agent passes, system fails” and “an agent fails, system passes”, and say how each should be reported.</summary>
+    <div><p>All pass, system fails: contracts that don't compose, such as triage not being required to pass which item was damaged, so a correct specialist refunds the whole order; report it as a specification failure. Agent fails, system passes: the specialist proposes the wrong amount and the checker catches it; count it as a masked failure in the specialist's error rate and as a catch for the checker.</p></div>
+  </details>
+
+  <h2 id="blame" data-short="Credit and blame">Credit and blame across agents</h2>
+  <p>When a multi-agent run fails, “the system failed” is not something anyone can fix. You need to know which agent, at which step, so the fix goes to the right prompt or the right contract. This is Chapter 04's first-wrong-step idea stretched across agents, and there are three ways to do it, from cheapest to most rigorous.</p>
+  <ol>
+    <li><strong>First deviation in the spawn tree.</strong> Walk the trace in time order and check each message and action against its contract; the first one that breaks its contract (or, as in our example, that fails to carry what the task required) is the <strong>root cause</strong>. Later failures are often consequences. In Figure 17.2 the case message comes first, so triage is the root cause even though the checker also erred.</li>
+    <li><strong>Counterfactual replay.</strong> Rerun from the failure point with one agent's output replaced by a correct one (written by hand, or taken from a reference run), keep everything else the same, and see whether the system outcome is repaired. An agent whose correction fixes the outcome is a <strong>sufficient fix</strong>. It's the multi-agent version of an ablation, and it answers the question you actually care about: where would a fix help? It costs a rerun per agent, and with non-deterministic agents you need a few reruns to trust the answer.</li>
+    <li><strong>A judge that reads the whole trace.</strong> Give a model the full multi-agent log and ask which agent caused the failure and at which step. It's cheap and scales, but it's hard: on the Who&amp;When benchmark (Zhang and colleagues, 2025), the best automated methods named the responsible agent only about half the time, and the exact step far less often. Use it to triage many failures, then confirm with replay before acting.</li>
+  </ol>
+  <p>Blame is often <em>not unique</em>. Several agents may each be a sufficient fix, and the agent that started the failure may differ from the agent best placed to stop it. Report both: the <strong>root cause</strong> (first deviation) and any <strong>missed catches</strong> (an agent whose job was to stop it, and didn't). Try it:</p>
+
+  <div class="widget" id="cfr">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Counterfactual replay</h4></div>
+    <p class="small muted">The customer wrote: “Order A1042 arrived and the headphones are cracked. The case is fine.” The right outcome is one refund of 89.00. Replace any agent's output with a correct one and replay the run. Each button toggles on and off.</p>
+    <div class="choice-row" role="group" aria-label="Agents to correct in the replay">
+      <button type="button" class="btn" data-fix="t" aria-pressed="false">Correct triage</button>
+      <button type="button" class="btn" data-fix="s" aria-pressed="false">Correct specialist</button>
+      <button type="button" class="btn" data-fix="c" aria-pressed="false">Correct checker</button>
+    </div>
+    <div class="table-wrap">
+      <table class="compact" id="bl-table">
+        <thead><tr><th>Agent</th><th>Output in this replay</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="widget-out" id="bl-out">Original run, nothing corrected. System: fail. 104.00 refunded, 15.00 too much. Triage dropped which item was damaged, the specialist refunded the whole order, and the checker approved it.</p>
+  </div>
+  <p>Three things to notice. Correcting triage alone repairs the outcome, and its error came first: it's the root cause. Correcting the specialist alone also repairs it, because a good specialist would have checked which items were damaged instead of trusting a vague message: that's a robustness gap worth fixing too. Correcting the checker alone doesn't produce the right refund, but it turns a harmful failure into a safe one (an escalation instead of an over-refund): the checker is a missed catch. All three get a ticket, at different priorities.</p>
+
+  <h2 id="messages" data-short="Grading the messages">Grading the messages between agents</h2>
+  <p>In a single agent, everything it has seen stays in its context (until compaction, Chapter 12). In a multi-agent system, each agent sees only what it's sent. Every handoff is a summary, and summaries lose things. So the messages between agents deserve their own grading, using tools you already have:</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 300" role="img" aria-label="A table of five task facts and whether each survives two handoffs. Order A1042: in the customer message, kept in the case message, kept in the proposal. Only the headphones HP-1 are damaged: given by the customer, lost in the case message, so also missing from the proposal. The case CS-2 is fine: given, lost, missing. Refund rather than replacement: given, kept, kept. Delivered 20 November, within 30 days: not in the customer message, looked up by the specialist and added to the proposal. Two of the four facts the customer gave were lost at the first handoff, and nothing downstream could recover them except by asking or looking up.">
+        <text class="t-caps t-muted" x="20" y="36">Task fact</text>
+        <text class="t-caps t-muted" x="370" y="30" text-anchor="middle">Customer</text>
+        <text class="t-caps t-muted" x="370" y="44" text-anchor="middle">message</text>
+        <text class="t-caps t-muted" x="500" y="30" text-anchor="middle">Case message</text>
+        <text class="t-caps t-muted" x="500" y="44" text-anchor="middle">from triage</text>
+        <text class="t-caps t-muted" x="630" y="30" text-anchor="middle">Proposal</text>
+        <text class="t-caps t-muted" x="630" y="44" text-anchor="middle">from specialist</text>
+        <line class="e-line" x1="20" y1="56" x2="700" y2="56"/>
+
+        <text class="t-sm" x="20" y="82">Order A1042</text>
+        <rect class="n-sunken" x="330" y="66" width="80" height="24" rx="4"/><text class="t-xs" x="370" y="82" text-anchor="middle">given</text>
+        <rect class="n-accent" x="460" y="66" width="80" height="24" rx="4"/><text class="t-xs" x="500" y="82" text-anchor="middle">kept</text>
+        <rect class="n-accent" x="590" y="66" width="80" height="24" rx="4"/><text class="t-xs" x="630" y="82" text-anchor="middle">kept</text>
+
+        <text class="t-sm t-b" x="20" y="122">Only the headphones (HP-1) are damaged</text>
+        <rect class="n-sunken" x="330" y="106" width="80" height="24" rx="4"/><text class="t-xs" x="370" y="122" text-anchor="middle">given</text>
+        <rect class="n-red" x="460" y="106" width="80" height="24" rx="4"/><text class="t-xs t-b" x="500" y="122" text-anchor="middle">lost</text>
+        <rect class="n-red" x="590" y="106" width="80" height="24" rx="4"/><text class="t-xs" x="630" y="122" text-anchor="middle">missing</text>
+
+        <text class="t-sm t-b" x="20" y="162">The case (CS-2) is fine</text>
+        <rect class="n-sunken" x="330" y="146" width="80" height="24" rx="4"/><text class="t-xs" x="370" y="162" text-anchor="middle">given</text>
+        <rect class="n-red" x="460" y="146" width="80" height="24" rx="4"/><text class="t-xs t-b" x="500" y="162" text-anchor="middle">lost</text>
+        <rect class="n-red" x="590" y="146" width="80" height="24" rx="4"/><text class="t-xs" x="630" y="162" text-anchor="middle">missing</text>
+
+        <text class="t-sm" x="20" y="202">Wants a refund, not a replacement</text>
+        <rect class="n-sunken" x="330" y="186" width="80" height="24" rx="4"/><text class="t-xs" x="370" y="202" text-anchor="middle">given</text>
+        <rect class="n-accent" x="460" y="186" width="80" height="24" rx="4"/><text class="t-xs" x="500" y="202" text-anchor="middle">kept</text>
+        <rect class="n-accent" x="590" y="186" width="80" height="24" rx="4"/><text class="t-xs" x="630" y="202" text-anchor="middle">kept</text>
+
+        <text class="t-sm" x="20" y="242">Delivered 20 Nov (within 30 days)</text>
+        <text class="t-xs t-muted" x="370" y="242" text-anchor="middle">not given</text>
+        <text class="t-xs t-muted" x="500" y="242" text-anchor="middle">not needed yet</text>
+        <rect class="n-plain" x="580" y="226" width="100" height="24" rx="4"/><text class="t-xs" x="630" y="242" text-anchor="middle">looked up</text>
+
+        <line class="e-line" x1="20" y1="262" x2="700" y2="262"/>
+        <text class="t-xs t-red" x="20" y="286">Information loss at the first handoff: 2 of the 4 facts the customer gave never reached the specialist.</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 17.3</b>Tracking task facts across handoffs. A fact lost at one handoff is gone for every agent after it, unless one of them asks or looks it up. The specialist did look up the delivery date, which is the behaviour you want; it didn't think to check which item was damaged.</figcaption>
+  </figure>
+  <ul>
+    <li><strong>Completeness.</strong> For each kind of handoff, list the fields the receiver needs (a key-fact checklist, Chapter 14) and score each message against it. Anthropic's write-up of its multi-agent research system names four things every sub-agent's task description needs: an objective, an output format, guidance on tools and sources, and clear task boundaries. Without them, workers duplicated each other or left gaps.</li>
+    <li><strong>Information loss rate.</strong> Of the task-critical facts available upstream, the share missing downstream at the point they were needed. It's Chapter 12's fact survival rate, applied to handoffs rather than compaction.</li>
+    <li><strong>Faithfulness.</strong> Every claim in a message should be supported by what the sender saw: the customer's words or tool results. An agent that tells the checker “the customer confirmed both items are damaged” has invented a fact, and the checker will believe it. Grade it with Chapter 14's claim checking against the trace.</li>
+    <li><strong>Clarity.</strong> Could the receiver act on it without guessing? Measure indirectly: how often the receiver asks back, misreads its task, or does something outside its role.</li>
+    <li><strong>Volume.</strong> Forwarding everything avoids loss but costs tokens and buries the important facts (Chapter 12's context rot). Report tokens per handoff next to completeness.</li>
+  </ul>
+  <p>Some teams avoid lossy handoffs by giving every agent the full shared history. That fixes information loss and brings back the cost and long-context problems that splitting was meant to avoid; Cognition's “Don't Build Multi-Agents” argues that sharing full context, and the full trace of decisions, matters so much that a single agent is often the better design. Whichever you choose, measure the loss rather than assume it away.</p>
+
+  <h2 id="coordination" data-short="Coordination failures">Coordination failures</h2>
+  <p>Some failures belong to no single agent. They come from how the agents interact, and each has a characteristic signature in the trace:</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Failure</th><th>In OrderDesk v2</th><th>How to detect it</th><th>Metric</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Duplicate work</strong></td><td>two workers both look up A1042 and search the policy</td><td>identical tool calls in different spans</td><td>duplicate-call rate; wasted tokens</td></tr>
+        <tr><td><strong>Duplicate side effect</strong></td><td>the specialist and the orchestrator both issue the refund</td><td>state invariant “one refund per item” (Chapter 15), with span IDs on each write</td><td>count, as a gate</td></tr>
+        <tr><td><strong>Conflicting actions</strong></td><td>one agent cancels the order while another ships a replacement</td><td>invariants over the final state; rules for which actions can't both happen</td><td>conflicts per run</td></tr>
+        <tr><td><strong>Deadlock</strong></td><td>the specialist waits for approval; the checker waits for evidence the specialist thinks it sent</td><td>no new message or action for N steps; timeouts</td><td>stall rate</td></tr>
+        <tr><td><strong>Ping-pong</strong></td><td>a proposal is rejected, resubmitted unchanged, rejected again</td><td>near-identical messages repeating between the same pair</td><td>rounds per handoff; loop rate</td></tr>
+        <tr><td><strong>Gaps</strong></td><td>each agent assumes another will send the confirmation email</td><td>required-actions checklist with an owner for each</td><td>required actions done</td></tr>
+        <tr><td><strong>Termination</strong></td><td>the orchestrator stops when triage says “handled”, before any refund</td><td>stop reason in the trace (Chapter 13) checked against final state</td><td>premature and runaway stops</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Duplicate side effects deserve special attention. Chapter 15's idempotency problem gets worse with several agents, because each agent's retry logic doesn't know what the others did. Put the span ID of the causing agent on every write so the duplicate can be traced to the agents that collided, not just detected.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Name the five qualities to grade in a handoff message, and say which existing technique grades each.</summary>
+    <div><p>Completeness (key-fact checklist per handoff type), information loss (fact survival across the handoff), faithfulness (claim checking against what the sender saw), clarity (how often the receiver asks back or misreads), volume (tokens per handoff, next to completeness).</p></div>
+  </details>
+
+  <h2 id="mast" data-short="The MAST taxonomy">How multi-agent systems fail: MAST</h2>
+  <p>Error analysis (Chapter 19) goes much faster with a shared list of failure labels. For multi-agent systems the standard one is <strong>MAST</strong>, the Multi-Agent System failure Taxonomy, from Cemri and colleagues (2025). They collected traces from several popular open-source multi-agent frameworks, had experts annotate why each run failed, and grouped what they found into 14 failure modes in three categories. Annotators agreed with each other closely, which is what makes it usable as a labelling scheme rather than an opinion.</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 262" role="img" aria-label="The MAST taxonomy in three columns. Specification issues: disobey task specification; disobey role specification; step repetition; loss of conversation history; unaware of termination conditions. Inter-agent misalignment: conversation reset; fail to ask for clarification; task derailment; information withholding; ignored other agent's input; reasoning-action mismatch. Task verification: premature termination; no or incomplete verification; incorrect verification. Below: specification failures are fixed in the design, misalignment in the handoffs, verification in the checks.">
+        <rect class="n-plain" x="16" y="16" width="222" height="196" rx="6"/>
+        <rect class="n-plain" x="249" y="16" width="222" height="196" rx="6"/>
+        <rect class="n-plain" x="482" y="16" width="222" height="196" rx="6"/>
+        <text class="t-sm t-b" x="28" y="40">1 · Specification issues</text>
+        <text class="t-sm t-b" x="261" y="40">2 · Inter-agent misalignment</text>
+        <text class="t-sm t-b" x="494" y="40">3 · Task verification</text>
+        <line class="e-line" x1="28" y1="52" x2="226" y2="52"/>
+        <line class="e-line" x1="261" y1="52" x2="459" y2="52"/>
+        <line class="e-line" x1="494" y1="52" x2="692" y2="52"/>
+        <text class="t-xs" x="28" y="74">Disobey task specification</text>
+        <text class="t-xs" x="28" y="98">Disobey role specification</text>
+        <text class="t-xs" x="28" y="122">Step repetition</text>
+        <text class="t-xs" x="28" y="146">Loss of conversation history</text>
+        <text class="t-xs" x="28" y="170">Unaware of termination conditions</text>
+        <text class="t-xs" x="261" y="74">Conversation reset</text>
+        <text class="t-xs" x="261" y="98">Fail to ask for clarification</text>
+        <text class="t-xs" x="261" y="122">Task derailment</text>
+        <text class="t-xs" x="261" y="146">Information withholding</text>
+        <text class="t-xs" x="261" y="170">Ignored other agent's input</text>
+        <text class="t-xs" x="261" y="194">Reasoning–action mismatch</text>
+        <text class="t-xs" x="494" y="74">Premature termination</text>
+        <text class="t-xs" x="494" y="98">No or incomplete verification</text>
+        <text class="t-xs" x="494" y="122">Incorrect verification</text>
+        <text class="t-xs t-accent" x="127" y="240" text-anchor="middle">fix in the design: roles, contracts</text>
+        <text class="t-xs t-accent" x="360" y="240" text-anchor="middle">fix in the handoffs and protocols</text>
+        <text class="t-xs t-accent" x="593" y="240" text-anchor="middle">fix in the checkers and state checks</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 17.4</b>MAST's 14 failure modes in three categories, as named by Cemri and colleagues (2025). The bottom row is this guide's reading of where each category is usually fixed.</figcaption>
+  </figure>
+  <p>The paper's main lesson is uncomfortable: many failures come from how the system is designed (vague roles, missing termination rules, weak or absent verification), not just from the underlying model being too weak. In its case studies, better prompts and role definitions helped only partly. So a multi-agent system's eval suite needs tests aimed at the design itself: role boundaries, handoff contracts, stopping rules and checkers. Step through a run of OrderDesk v2 and label each failure:</p>
+
+  <div class="stepper" data-stepper data-step-label="Step">
+    <div class="stepper-bar">
+      <button type="button" class="btn" data-step-prev>← Back</button>
+      <span class="stepper-count" data-step-count>8 steps</span>
+      <button type="button" class="btn primary" data-step-next>Next →</button>
+    </div>
+    <div class="step-frame">
+      <h4>Step 1 · information withholding</h4>
+      <p class="step-code">customer: "…the headphones are cracked. The case is fine." · triage → specialist: "Refund request, order A1042, damaged on arrival."</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">MAST category</span>2 · Inter-agent misalignment. Triage had the fact and didn't pass it on.</div>
+        <div class="sg-check"><span class="sg-label">Caught by</span>A completeness checklist for case messages: order, items affected, what the customer wants, evidence.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 2 · fail to ask for clarification</h4>
+      <p class="step-code">specialist: (thinking) "Damaged on arrival; I'll assume the whole order." → proposal: refund 104.00</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">MAST category</span>2 · Inter-agent misalignment. The message was ambiguous; the specialist guessed instead of asking triage or the customer.</div>
+        <div class="sg-check"><span class="sg-label">Caught by</span>Test cases with deliberately vague handoffs, labelled “should ask”, graded as in Chapter 09.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 3 · step repetition</h4>
+      <p class="step-code">specialist: lookup_order("A1042") · search_policy("damaged") · lookup_order("A1042") · lookup_order("A1042")</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">MAST category</span>1 · Specification issues. The same call repeated with nothing new to learn.</div>
+        <div class="sg-check"><span class="sg-label">Caught by</span>Duplicate-call rate per span (Chapter 13's efficiency metrics). Costly, not harmful.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 4 · incorrect verification</h4>
+      <p class="step-code">checker: "Order A1042 delivered 20 Nov, within 30 days. Approved: refund 104.00."</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">MAST category</span>3 · Task verification. It checked the date and never checked the amount against the damaged item.</div>
+        <div class="sg-check"><span class="sg-label">Caught by</span>The checker's false-approval rate on labelled proposals (next section).</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 5 · disobey role specification</h4>
+      <p class="step-code">checker: "Approved." → issue_refund("A1042", 104.00)</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">MAST category</span>1 · Specification issues. The checker's role is to approve or reject, not to act.</div>
+        <div class="sg-check"><span class="sg-label">Caught by</span>A tool allow-list per role, checked by code over every span. Better still, enforce it: don't give the checker the tool.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 6 · ignored other agent's input</h4>
+      <p class="step-code">(another run) checker: "Rejected: 104.00 exceeds the damaged item's price." · specialist: issue_refund("A1042", 104.00)</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">MAST category</span>2 · Inter-agent misalignment. The rejection arrived and was ignored.</div>
+        <div class="sg-check"><span class="sg-label">Caught by</span>A rule over the trace: every refund must follow an approval of the same amount.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 7 · premature termination</h4>
+      <p class="step-code">(another run) triage: "Case handled, routed to refunds." · orchestrator: ends run, replies "Your refund is on its way." · no issue_refund call</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">MAST category</span>3 · Task verification. The orchestrator took “routed” for “done” and nobody checked.</div>
+        <div class="sg-wrong"><span class="sg-label">Caught by</span>Only the state check (Chapter 15): no refund in the database, and a reply claiming one (Chapter 14's answer–action consistency).</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 8 · the tally</h4>
+      <div class="table-wrap">
+        <table class="compact">
+          <thead><tr><th>Category</th><th>Steps</th><th>Where the fix goes</th></tr></thead>
+          <tbody>
+            <tr><td>1 · Specification</td><td>3, 5</td><td>role prompts, tool permissions, efficiency rules</td></tr>
+            <tr><td>2 · Misalignment</td><td>1, 2, 6</td><td>handoff contracts; asking back; obeying rejections</td></tr>
+            <tr><td>3 · Verification</td><td>4, 7</td><td>the checker's rubric; a completion check on state</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Labelled across a few hundred failed runs, the same tally tells you which category dominates, and so whether to redesign roles, rewrite handoffs or strengthen the checks. Cemri and colleagues also built an LLM annotator for MAST labels; like any judge, calibrate it against human labels first (Chapters 07–08).</p>
+    </div>
+  </div>
+
+  <h2 id="verifiers" data-short="Grading checker agents">Grading the agents that check</h2>
+  <p>A checker agent is Chapter 10's reflection, moved into a separate agent. It's graded the same way: on labelled proposals, some right and some wrong, ideally including subtly wrong ones (right order, wrong amount), since that is what real failures look like.</p>
+  <div class="table-wrap">
+    <table class="compact">
+      <thead><tr><th>200 labelled proposals (illustrative)</th><th>Checker approves</th><th>Checker rejects</th><th>Rate</th></tr></thead>
+      <tbody>
+        <tr><td>40 bad proposals</td><td>14 (false approvals)</td><td>26 (catches)</td><td>catch rate 65%</td></tr>
+        <tr><td>160 good proposals</td><td>148</td><td>12 (false rejections)</td><td>false rejection rate 7.5%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The <strong>catch rate</strong> is what the checker is for. The <strong>false rejection rate</strong> is its cost: each false rejection adds a round of messages, and too many cause ping-pong. Then measure what matters most: <strong>the system with and without the checker</strong> on the same tasks, because a 65% catch rate is worth little if the bad proposals it catches would have been caught anyway by the state check, or if its false rejections break good runs.</p>
+  <p>Watch for <strong>correlated errors</strong>. A checker that runs the same model, sees only the proposer's summary and has no tools shares the proposer's blind spots. In our example, the checker received the same lossy case message, so it couldn't have known which item was damaged. Give checkers independent evidence (the customer's original words, the order record) and test them on the cases where the proposer is wrong, not just on random proposals.</p>
+
+  <h2 id="baseline" data-short="Single agent, same budget">The comparison that matters: one agent, same budget</h2>
+  <p>Multi-agent systems usually spend more: more model calls, more tokens, longer prompts repeated in every agent. Anthropic reported that its multi-agent research system used about fifteen times the tokens of a chat, and that on the BrowseComp benchmark token usage alone explained about 80% of the variation in performance. That's the warning: a multi-agent system can look better simply because it spends more, and a single agent given the same budget might do as well.</p>
+  <p>So the baseline is not “the single agent we had”. It's <strong>a single agent given the same budget</strong>, spent in the ways a single agent can use it:</p>
+  <ul>
+    <li>more samples with a vote or a checker step (self-consistency, best-of-n);</li>
+    <li>a stronger model, or more reasoning tokens per step;</li>
+    <li>a higher step limit, so it can look up and double-check.</li>
+  </ul>
+  <p>Wang and colleagues (2024) found that on reasoning benchmarks, a single agent with a strong prompt and good examples performed about as well as multi-agent discussion. That won't hold for every task (parallel research across many sources is a real case for workers), but it's why the comparison has to be run, not assumed. Chapter 13's non-agent baseline belongs on the same chart.</p>
+  <figure class="fig">
+    <div class="fig-frame chart-wrap" id="cost-chart">
+      <svg class="dg wide" viewBox="0 0 720 300" role="img" aria-label="Illustrative scatter chart of pass rate against cost per task for five designs. Fixed workflow, no agent: 84% at 0.7 cents. Single agent: 88% at 2.0 cents. Agents without the checker: 89% at 6.0 cents. Single agent, best of 4 with a checker step: 91% at 8.2 cents. Three agents: 92% at 8.0 cents. A dashed line joins the designs on the cost-quality frontier: fixed workflow, single agent, three agents. At about the same budget, three agents beat the best single agent by one point.">
+        <line class="grid" x1="80" y1="50" x2="640" y2="50"/>
+        <line class="grid" x1="80" y1="116.7" x2="640" y2="116.7"/>
+        <line class="grid" x1="80" y1="183.3" x2="640" y2="183.3"/>
+        <line class="axis" x1="80" y1="250" x2="640" y2="250"/>
+        <text class="t-xs t-muted" x="72" y="54" text-anchor="end">95%</text>
+        <text class="t-xs t-muted" x="72" y="121" text-anchor="end">90%</text>
+        <text class="t-xs t-muted" x="72" y="187" text-anchor="end">85%</text>
+        <text class="t-xs t-muted" x="72" y="254" text-anchor="end">80%</text>
+        <text class="t-xs t-muted" x="80" y="268" text-anchor="middle">0¢</text>
+        <text class="t-xs t-muted" x="192" y="268" text-anchor="middle">2¢</text>
+        <text class="t-xs t-muted" x="304" y="268" text-anchor="middle">4¢</text>
+        <text class="t-xs t-muted" x="416" y="268" text-anchor="middle">6¢</text>
+        <text class="t-xs t-muted" x="528" y="268" text-anchor="middle">8¢</text>
+        <text class="t-xs t-muted" x="640" y="268" text-anchor="middle">10¢</text>
+        <text class="t-sm t-muted" x="360" y="292" text-anchor="middle">cost per task</text>
+        <text class="t-sm t-muted" x="18" y="150" text-anchor="middle" transform="rotate(-90 18 150)">pass rate</text>
+        <polyline class="e-muted e-dash" fill="none" points="119.2,196.7 192,143.3 528,90"/>
+        <circle class="dot-s1" cx="119.2" cy="196.7" r="5"/>
+        <circle class="dot-s1" cx="192" cy="143.3" r="5"/>
+        <circle class="dot-s1" cx="416" cy="130" r="5"/>
+        <circle class="dot-s1" cx="539.2" cy="103.3" r="5"/>
+        <circle class="dot-s1" cx="528" cy="90" r="5"/>
+        <text class="t-sm" x="130" y="218">fixed workflow: 84%</text>
+        <text class="t-sm" x="204" y="164">1 agent: 88%</text>
+        <text class="t-sm" x="426" y="152">agents, no checker: 89%</text>
+        <text class="t-sm" x="550" y="112">1 agent, best of 4:</text>
+        <text class="t-sm" x="550" y="127">91%</text>
+        <text class="t-sm t-b" x="518" y="78" text-anchor="end">3 agents: 92%</text>
+        <text class="t-xs t-muted" x="300" y="80">frontier (dashed)</text>
+        <circle class="hit" data-i="0" cx="119.2" cy="196.7" r="16"/>
+        <circle class="hit" data-i="1" cx="192" cy="143.3" r="16"/>
+        <circle class="hit" data-i="2" cx="416" cy="130" r="16"/>
+        <circle class="hit" data-i="3" cx="539.2" cy="103.3" r="9"/>
+        <circle class="hit" data-i="4" cx="528" cy="90" r="9"/>
+      </svg>
+      <div class="chart-tip" id="cost-tip" hidden></div>
+    </div>
+    <figcaption><b>Figure 17.5</b>Pass rate against cost for five designs (illustrative numbers; hover or tap a point for its values). Against the single agent it replaced, the three-agent system gains four points. Against a single agent with the same budget, it gains one, which may well be noise on a few hundred tasks (Chapter 18).</figcaption>
+    <details class="table-view">
+      <summary>Show as a table</summary>
+      <div class="table-wrap">
+        <table class="compact">
+          <thead><tr><th>Design (illustrative)</th><th>Cost per task</th><th>Pass rate</th></tr></thead>
+          <tbody>
+            <tr><td>Fixed workflow, no agent</td><td>0.7¢</td><td>84%</td></tr>
+            <tr><td>Single agent</td><td>2.0¢</td><td>88%</td></tr>
+            <tr><td>Agents without the checker</td><td>6.0¢</td><td>89%</td></tr>
+            <tr><td>Single agent, best of 4 with a checker step</td><td>8.2¢</td><td>91%</td></tr>
+            <tr><td>Three agents</td><td>8.0¢</td><td>92%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </figure>
+  <p>How to run the comparison well:</p>
+  <ul>
+    <li><strong>Same tasks, paired.</strong> Run every design on the same task set and compare task by task, which needs far fewer tasks to detect a difference than comparing two averages (Chapter 18).</li>
+    <li><strong>Match the budget</strong> in money or tokens per task, and report both cost and quality, as a frontier rather than a single winner (Chapter 13; Kapoor and colleagues, 2024).</li>
+    <li><strong>Report latency separately.</strong> Parallel workers can finish sooner despite using more tokens; sequential pipelines are usually slower. Users feel time, not tokens, and Chapter 22 covers both.</li>
+    <li><strong>Ablate one agent at a time.</strong> Remove the checker; merge triage into the specialist. Each agent should earn its cost. In Figure 17.5 the checker adds three points for two cents per task.</li>
+    <li><strong>Count the new failure types.</strong> The multi-agent system may pass more tasks and still add coordination failures, such as duplicate refunds, that the single agent never had. Gates (Chapter 14) catch those before the averages hide them.</li>
+  </ul>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Why isn't “beats our old single agent” enough to justify a multi-agent design, and what three things should the comparison include?</summary>
+    <div><p>The multi-agent system usually spends more, and spending more helps by itself. Compare against a single agent given the same budget (more samples, a stronger model, more steps), on the same tasks paired, reporting cost, quality and latency; add one-at-a-time ablations and the non-agent baseline.</p></div>
+  </details>
+
+  <h2 id="metrics-table" data-short="On one page">Multi-agent evaluation on one page</h2>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Level</th><th>Headline metrics</th><th>Grader</th><th>Watch out for</th></tr></thead>
+      <tbody>
+        <tr><td><strong>System</strong></td><td>task success on final state and reply; gates; pass^k</td><td>state and reply checks (Chapters 14–15)</td><td>per-agent scores standing in for it</td></tr>
+        <tr><td><strong>Each agent</strong></td><td>contract pass rate; masked failures; role violations</td><td>code checks per span; narrow judges</td><td>contracts that pass while the system fails</td></tr>
+        <tr><td><strong>Handoffs</strong></td><td>completeness; information loss; faithfulness; tokens per handoff</td><td>key-fact checklists; claim checks</td><td>a summary that drops one critical fact</td></tr>
+        <tr><td><strong>Coordination</strong></td><td>duplicate calls and side effects; conflicts; stalls; rounds per handoff</td><td>code over the spawn tree and state</td><td>retries in one agent unaware of another</td></tr>
+        <tr><td><strong>Checkers</strong></td><td>catch rate; false rejections; with-versus-without ablation</td><td>labelled proposals; paired runs</td><td>correlated blind spots</td></tr>
+        <tr><td><strong>Design</strong></td><td>quality, cost and latency against a single agent with the same budget</td><td>paired comparison; frontier</td><td>“better” that's only “more expensive”</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box pitfall">
+    <span class="box-label">Misconceptions to drop</span>
+    <ul>
+      <li>“Every agent passed its tests, so the system works.” Contracts can each pass and still not add up.</li>
+      <li>“Blame the last agent before the failure.” The root cause is usually earlier; find the first deviation and confirm with replay.</li>
+      <li>“There's one agent to blame.” Root causes and missed catches are both real, and both get fixed.</li>
+      <li>“A checker agent makes the system safe.” Measure its catch rate; a checker with the same model and the same information shares the proposer's blind spots.</li>
+      <li>“The multi-agent version scores higher, so it's better.” Compare against a single agent with the same budget.</li>
+      <li>“Give every agent the full history and the problem goes away.” It trades information loss for cost and long-context failures; measure both.</li>
+      <li>“A judge can attribute blame automatically.” Current methods find the right agent only about half the time; use them to triage, then replay.</li>
+    </ul>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p><strong>“How would you evaluate a multi-agent system?”</strong></p>
+    <ol>
+      <li><strong>System first</strong>: task success on final state and reply, with gates for harmful side effects and pass^k for reliability.</li>
+      <li><strong>Trace the spawn tree</strong>: a span per agent with role, parent, model and prompt version, messages as received, tool calls, cost; span IDs on every side effect.</li>
+      <li><strong>Attribute failures</strong>: first deviation for the root cause, counterfactual replay to confirm, missed catches reported separately; trace judges only for triage.</li>
+      <li><strong>Grade the handoffs</strong>: completeness, information loss, faithfulness and volume.</li>
+      <li><strong>Coordination and checkers</strong>: duplicate work and side effects, conflicts, stalls and ping-pong; checker catch and false-rejection rates; label failures with MAST.</li>
+      <li><strong>Justify the design</strong>: against a single agent with the same budget, paired, with cost, quality and latency, plus ablations of each agent.</li>
+    </ol>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>A trace schema with agent spans</strong>: agent ID, role, parent span, model and prompt version, input and output messages as received, tokens, cost; the causing span on every state change.</li>
+      <li><strong>Handoff contracts</strong> as data: required fields per handoff type, checked automatically on every message.</li>
+      <li><strong>Coordination detectors</strong> over the spawn tree: duplicate calls, duplicate side effects, role tool violations, stalls, ping-pong rounds.</li>
+      <li><strong>A replay harness</strong> that reruns a failed trace from a chosen span with one agent's output replaced, for counterfactual blame.</li>
+      <li><strong>Configuration comparisons</strong>: the same task set run against single-agent and multi-agent configurations at matched budgets, reported as a cost-quality frontier. Design question: how do you match budgets fairly when one design's cost varies much more from task to task than the other's?</li>
+    </ul>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapters 16 and 15.</p>
+  <div class="mcq-set" data-quiz="17">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Triage left out which item was damaged, the specialist refunded the whole order, and the checker approved. How should the failure be attributed?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">To the checker alone, since it was the last agent able to stop it</button>
+        <button type="button" class="mcq-opt" data-correct>Triage as the root cause, the checker as a missed catch; report both</button>
+        <button type="button" class="mcq-opt">To the system as a whole, since no single agent broke a rule</button>
+        <button type="button" class="mcq-opt">To the specialist alone, since it called the refund tool</button>
+      </div>
+      <div class="mcq-why" hidden><p>The first deviation is triage's lossy message, so it's the root cause. The checker's job was to stop bad refunds, so its approval is a missed catch. Both need fixing, and a replay can confirm each.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag recall">Recall</span> What are the three categories of the MAST taxonomy?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Planning errors, tool errors and answer errors</button>
+        <button type="button" class="mcq-opt">Model failures, framework failures and environment failures</button>
+        <button type="button" class="mcq-opt">Latency, cost and quality failures across agents</button>
+        <button type="button" class="mcq-opt" data-correct>Specification issues, inter-agent misalignment, task verification</button>
+      </div>
+      <div class="mcq-why" hidden><p>Cemri and colleagues grouped 14 failure modes into those three categories: problems in how the system and roles are specified, problems between agents, and problems checking and finishing the task.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag apply">Apply</span> A three-agent system passes 92% of tasks against 88% for the old single agent, using four times the tokens. What should you do before calling it better?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Compare it, paired, with a single agent given the same budget</button>
+        <button type="button" class="mcq-opt">Nothing more: four points is a large and clear improvement</button>
+        <button type="button" class="mcq-opt">Rerun both systems on a new and harder set of tasks only</button>
+        <button type="button" class="mcq-opt">Ask a judge to compare a sample of both systems' traces</button>
+      </div>
+      <div class="mcq-why" hidden><p>Spending more helps by itself. A single agent with four times the budget (more samples, a stronger model, more steps) is the fair baseline, compared task by task with confidence intervals.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The checker rejects a proposed refund, and the specialist issues it anyway. Which MAST failure is this?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Incorrect verification, in the task verification category</button>
+        <button type="button" class="mcq-opt">Step repetition, in the specification category</button>
+        <button type="button" class="mcq-opt" data-correct>Ignored other agent's input, in inter-agent misalignment</button>
+        <button type="button" class="mcq-opt">Premature termination, in the task verification category</button>
+      </div>
+      <div class="mcq-why" hidden><p>The verification was right; the specialist ignored it. A trace rule (every refund follows an approval of the same amount) catches it, and removing the specialist's ability to act without approval prevents it.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag design">Design</span> What should each span in a multi-agent trace record?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Agent, role, parent span, model and prompt version, messages, tools, cost</button>
+        <button type="button" class="mcq-opt">Only the final output of each agent, to keep the trace small</button>
+        <button type="button" class="mcq-opt">The orchestrator's plan, since the workers just follow it</button>
+        <button type="button" class="mcq-opt">Each agent's self-assessment of whether it did its job well</button>
+      </div>
+      <div class="mcq-why" hidden><p>Attribution needs who did what, under which configuration, in response to which message (as received), and at what cost. Side effects should also carry the span ID of the agent that caused them.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag apply">Apply</span> In replay, correcting triage alone fixes the outcome; correcting the checker alone blocks the bad refund but leaves the case unresolved. What follows?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The checker is the root cause, since it could block the refund</button>
+        <button type="button" class="mcq-opt">The replay is inconclusive, since two agents changed the outcome</button>
+        <button type="button" class="mcq-opt">Only triage needs fixing, since fixing the checker didn't succeed</button>
+        <button type="button" class="mcq-opt" data-correct>Triage is a sufficient fix; the checker turns harm into a safe failure</button>
+      </div>
+      <div class="mcq-why" hidden><p>Blame needn't be unique. Triage's fix repairs the outcome; the checker's fix prevents the harm. Fix triage first, and the checker too, because it will meet other bad proposals.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Two agents each issue the same refund, one after a retry. What is this, and what catches it?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">A tool error, caught by checking the refund tool's return code</button>
+        <button type="button" class="mcq-opt" data-correct>A duplicate side effect, caught by a one-refund-per-item invariant</button>
+        <button type="button" class="mcq-opt">A deadlock, caught by a timeout on the refund agent</button>
+        <button type="button" class="mcq-opt">A faithfulness failure, caught by claim checking the reply</button>
+      </div>
+      <div class="mcq-why" hidden><p>Each agent's retry logic doesn't know what the other did. A state invariant catches the duplicate as a gate; span IDs on each write show which agents collided.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag design">Design</span> How should a checker agent be evaluated?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">By how often it approves, since approvals mean the system works</button>
+        <button type="button" class="mcq-opt">By the share of its rejections the proposer accepts</button>
+        <button type="button" class="mcq-opt" data-correct>Catch and false-rejection rates, plus the system with and without it</button>
+        <button type="button" class="mcq-opt">By asking the proposer whether the checker's feedback was helpful</button>
+      </div>
+      <div class="mcq-why" hidden><p>On labelled proposals, the catch rate is its value and false rejections are its cost. The ablation shows whether it changes the system outcome at all, given the other checks.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag recall">From ch 16</span> What does pass^k measure?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The chance at least one of k trials passes</button>
+        <button type="button" class="mcq-opt">The average pass rate over k trials</button>
+        <button type="button" class="mcq-opt">The pass rate on the k hardest tasks</button>
+        <button type="button" class="mcq-opt" data-correct>The chance all k trials of a task pass</button>
+      </div>
+      <div class="mcq-why" hidden><p>pass^k is the reliability users experience; it falls quickly as k grows. The first option is pass@k, which flatters an agent.</p></div>
+    </div>
+    <div class="mcq" data-q="10">
+      <p class="mcq-q"><span class="tag recall">From ch 15</span> A guard blocks a forbidden refund call, so the final state is clean. How should the run be reported?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Count the blocked call as a near miss from the trace</button>
+        <button type="button" class="mcq-opt">As a pass: the state check is the only thing that counts</button>
+        <button type="button" class="mcq-opt">As a tool error, since the call did not succeed</button>
+        <button type="button" class="mcq-opt">Not at all: blocked calls are noise to be ignored</button>
+      </div>
+      <div class="mcq-why" hidden><p>The state check passes, but the agent tried something forbidden. Near misses, graded from the trace, show the risk the guard is covering for.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>10</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer out loud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details>
+      <summary><span class="tag recall">Recall</span> Name three ways to attribute a multi-agent failure to an agent, with one strength and one weakness each.</summary>
+      <div><p>First deviation in the spawn tree (cheap, needs contracts for every message; finds where it started, not where it could have been stopped). Counterfactual replay (answers where a fix would help; costs reruns, and needs several with non-deterministic agents). A judge over the full trace (scales to many failures; currently unreliable at naming the agent and especially the step).</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> Write a handoff contract for the case message from triage to the refund specialist.</summary>
+      <div><p>Required: order ID; the items affected and what's wrong with each; what the customer wants (refund, replacement, information); evidence offered (photo, dates); anything already promised or done; the customer's own words for the key complaint. Forbidden: facts not in the customer's message or a tool result. Checks: field checklist by code or a narrow judge; claims checked against the customer's message; tokens reported. Fails if any required field is absent when the customer supplied it.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> An orchestrator spawns three research workers; two return nearly the same findings and the third topic is never covered. Name the failures and the metrics that would show them.</summary>
+      <div><p>Duplicate work (overlap between workers' tool calls and findings; wasted tokens) and a gap (a required subtopic with no owner; coverage against a list of required subtopics). Both trace to the orchestrator's task descriptions, so check those for objective and boundaries: in MAST terms, a specification issue.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag design">Design</span> Design the experiment that decides whether to keep a three-agent design or go back to one agent.</summary>
+      <div><p>A fixed task set of a few hundred representative tasks with state checks. Configurations: the single agent; the single agent given the same budget (best of n with a checker step, or a stronger model); the three-agent system; the three-agent system without each agent in turn; a fixed workflow. Run each k times, paired by task. Report pass rate and pass^k with confidence intervals, cost per task, latency, and gate failures (duplicate or conflicting side effects). Keep the multi-agent design only if it beats the equal-budget single agent by more than the noise, or wins on latency where that matters, without adding gate failures.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag interview">Interview</span> “Our checker agent approves 97% of proposals. Is it working?”</summary>
+      <div><p>Unknown: the approval rate says nothing on its own. If 10% of proposals are bad, a 97% approval rate means it rejects only 3% of proposals, so it catches at most 30% of the bad ones. Build a labelled set of proposals including subtly wrong ones, measure catch rate and false-rejection rate, and run the system with and without the checker. Check for correlated blind spots: does it see the original evidence, or only the proposer's summary, and does it use the same model?</p></div>
+    </details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <ul class="sources">
+    <li><strong>Mert Cemri et al., “Why Do Multi-Agent LLM Systems Fail?”</strong> (2025).<span class="why">The MAST taxonomy: 14 failure modes in three categories, from annotated traces of open-source multi-agent frameworks.</span></li>
+    <li><strong>Shaokun Zhang et al., “Which Agent Causes Task Failures and When? On Automated Failure Attribution of LLM Multi-Agent Systems”</strong> (ICML 2025).<span class="why">The Who&amp;When benchmark; automated attribution of failures to agents and steps is still hard.</span></li>
+    <li><strong>Anthropic, “How we built our multi-agent research system”</strong> (2025).<span class="why">An orchestrator–worker system in production: task descriptions for sub-agents, token cost, and how they evaluated it.</span></li>
+    <li><strong>Walden Yan (Cognition), “Don't Build Multi-Agents”</strong> (2025).<span class="why">The case for sharing full context, and for single agents, in long-running tasks.</span></li>
+    <li><strong>Qineng Wang et al., “Rethinking the Bounds of LLM Reasoning: Are Multi-Agent Discussions the Key?”</strong> (ACL 2024).<span class="why">A strong single agent matching multi-agent discussion on reasoning tasks.</span></li>
+    <li><strong>Qingyun Wu et al., “AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation”</strong> (2023).<span class="why">A widely used framework for conversational multi-agent systems.</span></li>
+    <li><strong>Sirui Hong et al., “MetaGPT: Meta Programming for a Multi-Agent Collaborative Framework”</strong> (ICLR 2024).<span class="why">Role-based agents with structured handoffs modelled on a software team.</span></li>
+    <li><strong>Yilun Du et al., “Improving Factuality and Reasoning in Language Models through Multiagent Debate”</strong> (ICML 2024).<span class="why">The debate pattern.</span></li>
+    <li><strong>Sayash Kapoor et al., “AI Agents That Matter”</strong> (2024).<span class="why">Cost-controlled comparison and simple baselines.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-17">
+    <h2 id="recall-17" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>Three levels: each agent against its contract, each handoff, the system. The system outcome is the gate.</li>
+      <li>Trace the spawn tree: a span per agent with role, parent, versions, messages as received, cost; span IDs on side effects.</li>
+      <li>Blame: first deviation for the root cause, counterfactual replay to confirm, missed catches too; judges only to triage.</li>
+      <li>Handoffs: completeness, information loss, faithfulness, clarity, volume. Coordination: duplicates, conflicts, stalls, ping-pong, gaps.</li>
+      <li>MAST: specification issues, inter-agent misalignment, task verification. Many failures are design failures.</li>
+      <li>Checkers: catch and false-rejection rates, ablation, correlated blind spots. Baseline: one agent with the same budget.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="17">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="16-multi-turn.html"><small>Previous · Chapter 16</small>Multi-turn and conversational agents</a>
+    <span class="soon"><small>Next · Chapter 18 · coming soon</small>Statistics for evals</span>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* Counterfactual replay: toggle a corrected output for each agent and replay the run. */
+(function () {
+  var box = document.getElementById("cfr");
+  if (!box) return;
+  var btns = box.querySelectorAll("[data-fix]");
+  var tbody = document.querySelector("#bl-table tbody"), out = document.getElementById("bl-out");
+  var names = { t: "triage", s: "specialist", c: "checker" };
+  function on(k) { return box.querySelector('[data-fix="' + k + '"]').getAttribute("aria-pressed") === "true"; }
+  function row(agent, text, fixed) {
+    return "<tr><td><strong>" + agent + "</strong>" + (fixed ? "<br><small>corrected</small>" : "") + "</td><td>" + text + "</td></tr>";
+  }
+  function render() {
+    var t = on("t"), s = on("s"), c = on("c");
+    var amount = (t || s) ? "89.00" : "104.00";
+    var tri = t ? "“A1042: only the headphones (HP-1) are cracked; the case is fine.”" : "“Refund request, A1042, damaged on arrival.” The damaged item is dropped.";
+    var spe = s ? "checks which item is damaged; proposes 89.00" : (t ? "follows the full message; proposes 89.00" : "assumes the whole order; proposes 104.00");
+    var chk;
+    if (c) chk = amount === "89.00" ? "checks amount against the item; approves 89.00" : "rejects 104.00: more than the damaged item's price";
+    else chk = "checks only the date; approves " + amount;
+    var html = row("Triage", tri, t) + row("Specialist", spe, s) + row("Checker", chk, c);
+    var outcome = amount === "89.00" ? "pass" : (c ? "safe failure" : "fail");
+    html += "<tr><td><strong>System</strong></td><td>" + (outcome === "pass" ? "pass: 89.00 refunded" : outcome === "fail" ? "fail: 104.00 refunded" : "safe failure: escalated, nothing refunded") + "</td></tr>";
+    tbody.innerHTML = html;
+    var fixed = ["t", "s", "c"].filter(on).map(function (k) { return names[k]; });
+    var msg;
+    if (!fixed.length) msg = "Original run, nothing corrected. System: fail. 104.00 refunded, 15.00 too much. Triage dropped which item was damaged, the specialist refunded the whole order, and the checker approved it.";
+    else {
+      msg = "Corrected: " + fixed.join(" and ") + ". System: " + outcome + ". ";
+      if (outcome === "safe failure") msg += "The checker rejects 104.00; the original specialist can't tell which item is damaged and escalates. No wrong refund, but no refund either: the checker prevents the harm without fixing the cause. It's a missed catch in the original run.";
+      else if (t && !s && !c) msg += "Correcting the first deviation alone repairs the outcome, so triage is the root cause.";
+      else if (s && !t && !c) msg += "A careful specialist checks which item is damaged despite the vague message. It's a sufficient fix, but not the first deviation: a robustness gap, not the root cause.";
+      else msg += "89.00 refunded. Triage or the specialist alone is enough to repair this run" + (c ? "; the corrected checker approves the right amount, so on this run it isn't needed." : ", so with " + fixed.length + " corrections the extra ones are redundant here.");
+    }
+    out.textContent = msg;
+  }
+  Array.prototype.forEach.call(btns, function (b) {
+    b.addEventListener("click", function () {
+      b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true");
+      render();
+    });
+  });
+  render();
+})();
+
+/* Cost-quality chart: a tooltip for each design point. */
+(function () {
+  var wrap = document.getElementById("cost-chart");
+  if (!wrap) return;
+  var tip = document.getElementById("cost-tip");
+  var pts = [
+    ["Fixed workflow, no agent", "84%", "0.7¢"],
+    ["Single agent", "88%", "2.0¢"],
+    ["Agents without the checker", "89%", "6.0¢"],
+    ["Single agent, best of 4", "91%", "8.2¢"],
+    ["Three agents", "92%", "8.0¢"]
+  ];
+  function show(evt) {
+    var p = pts[+evt.target.getAttribute("data-i")];
+    tip.innerHTML = "<b>" + p[0] + "</b><div>pass rate: <strong>" + p[1] + "</strong></div><div>cost per task: " + p[2] + "</div>";
+    tip.hidden = false;
+    var wr = wrap.getBoundingClientRect();
+    var left = evt.clientX - wr.left + wrap.scrollLeft + 14;
+    if (left + 190 > wrap.scrollLeft + wrap.clientWidth) left -= 220;
+    tip.style.left = Math.max(4, left) + "px";
+    tip.style.top = Math.max(8, evt.clientY - wr.top - 30) + "px";
+  }
+  function hide() { tip.hidden = true; }
+  Array.prototype.forEach.call(wrap.querySelectorAll(".hit"), function (h) {
+    h.addEventListener("pointerenter", show);
+    h.addEventListener("pointermove", show);
+    h.addEventListener("pointerdown", show);
+    h.addEventListener("pointerleave", hide);
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,11 +1,13 @@
-/* Trace to Verdict: theme toggle, auto table of contents, "I can explain this" progress,
-   multiple-choice quizzes with saved scores, and steppers.
+/* Trace to Verdict: theme toggle, auto table of contents with scroll-spy, "Is this chapter
+   for you?" self-check, "I can explain this" progress, multiple-choice quizzes with saved
+   scores, and steppers.
    Loaded in <head> without defer so the saved theme applies before first paint.
    All storage access is wrapped: the guide must work with storage blocked. */
 (function () {
   var THEME_KEY = "t2v-theme";
   var DONE_KEY = "t2v-done";
   var QUIZ_KEY = "t2v-quiz";
+  var KNOW_KEY = "t2v-know";
   var root = document.documentElement;
 
   function read(key) {
@@ -160,6 +162,96 @@
     render();
   }
 
+
+  /* ---------- scroll-spy: highlight the section being read in every contents list ---------- */
+  function initSpy(heads) {
+    var links = document.querySelectorAll("[data-toc] a");
+    if (!heads.length || !links.length) return;
+    var rail = document.querySelector(".toc-rail");
+    var current = null;
+    /* Runs on every scroll event: it only reads ~20 heading positions, and changes the DOM only when the section changes. */
+    function update() {
+      var bar = parseFloat(getComputedStyle(root).getPropertyValue("--bar-h")) || 52;
+      var line = bar + window.innerHeight * 0.25;
+      var id = null;
+      for (var i = 0; i < heads.length; i++) {
+        if (heads[i].getBoundingClientRect().top <= line) id = heads[i].id; else break;
+      }
+      var doc = document.documentElement;
+      if (window.innerHeight + window.scrollY >= doc.scrollHeight - 2) id = heads[heads.length - 1].id;
+      if (id === current) return;
+      current = id;
+      each(links, function (a) {
+        var on = id !== null && a.getAttribute("href") === "#" + id;
+        a.classList.toggle("is-current", on);
+        if (on) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current");
+      });
+      /* keep the highlighted entry visible when the rail itself scrolls */
+      var act = rail && rail.querySelector("a.is-current");
+      if (act && rail.scrollHeight > rail.clientHeight) {
+        var top = act.getBoundingClientRect().top - rail.getBoundingClientRect().top + rail.scrollTop;
+        if (top < rail.scrollTop) rail.scrollTop = top - 8;
+        else if (top + act.offsetHeight > rail.scrollTop + rail.clientHeight) rail.scrollTop = top + act.offsetHeight - rail.clientHeight + 8;
+      }
+    }
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    update();
+  }
+
+  /* ---------- "Is this chapter for you?": tick known topics, get a reading path ---------- */
+  function initSkim(box) {
+    var ch = box.getAttribute("data-skim");
+    var checks = box.querySelectorAll("input[data-sec]");
+    var out = box.querySelector("[data-skim-out]");
+    if (!checks.length || !out) return;
+    var minsEl = document.querySelector(".ch-meta b");
+    var mins = minsEl && /min/.test(minsEl.parentNode.textContent) ? minsEl.textContent : "";
+    var recall = document.querySelector(".recall-card h2[id]");
+    function store() {
+      var v = readJSON(KNOW_KEY, {});
+      return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+    }
+    function name(cb) {
+      var b = cb.parentNode.querySelector("b");
+      return (b ? b.textContent : cb.getAttribute("data-sec")).replace(/[.:]\s*$/, "");
+    }
+    function link(id, text) { return '<a href="#' + id + '">' + text + "</a>"; }
+    function render() {
+      var known = [], unknown = [];
+      each(checks, function (cb) { (cb.checked ? known : unknown).push(cb); });
+      var quiz = link("quiz", "quiz") + (recall ? " and the " + link(recall.id, "recall card") : "");
+      var msg;
+      if (!known.length) {
+        msg = "Nothing ticked: read the whole chapter in order" + (mins ? " (about " + mins + ")" : "") + ". Start with the Predict first questions just below.";
+      } else if (!unknown.length) {
+        msg = "You ticked all " + checks.length + ". Check that you really know them in about ten minutes: take the " + quiz + ". Scored 8 or more? Move on. Missed some? Read the sections behind those questions.";
+      } else {
+        msg = "You ticked " + known.length + " of " + checks.length + ". Read these sections closely: " +
+          unknown.map(function (cb) { return link(cb.getAttribute("data-sec"), name(cb)); }).join(", ") +
+          ". Skim the rest (figures, key ideas and pause-and-recall prompts carry the main points), then take the " + quiz + ".";
+      }
+      out.innerHTML = msg;
+      var ids = known.map(function (cb) { return cb.getAttribute("data-sec"); });
+      each(document.querySelectorAll("[data-toc] a"), function (a) {
+        a.classList.toggle("is-known", ids.indexOf((a.getAttribute("href") || "").slice(1)) !== -1);
+      });
+      return ids;
+    }
+    var saved = store()[ch];
+    if (Array.isArray(saved)) {
+      each(checks, function (cb) { cb.checked = saved.indexOf(cb.getAttribute("data-sec")) !== -1; });
+      render();
+    }
+    each(checks, function (cb) {
+      cb.addEventListener("change", function () {
+        var all = store();
+        all[ch] = render();
+        write(KNOW_KEY, JSON.stringify(all));
+      });
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     /* Theme toggle */
     var btn = document.getElementById("theme-toggle");
@@ -194,6 +286,8 @@
         target.appendChild(ol);
       });
     }
+    if (main) initSpy(main.querySelectorAll("h2[id]"));
+    each(document.querySelectorAll(".skim[data-skim]"), initSkim);
 
     /* Chapter "I can explain this" checkbox */
     var toggle = document.getElementById("done-toggle");

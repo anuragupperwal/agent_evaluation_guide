@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Multi-turn Agents · Trace to Verdict</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html">Trace <span>→</span> Verdict</a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 3 · Lifecycle · Chapter 16</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 3 · Evaluating the lifecycle</b> · Chapter 16 · Level L3 · Practitioner</p>
+    <h1>Multi-turn and conversational agents</h1>
+    <p class="lede">Real customers don't send one perfect message. They leave out the order number, change their minds, add a second problem halfway through, and get annoyed. A conversational agent runs the whole lifecycle again on every turn, and the person on the other side reacts to what it did. This chapter covers what changes when you evaluate a conversation rather than a single request: conversation-level metrics, simulated users and how they mislead, consistency across turns, clarification and handoff, pass^k across simulated conversations, and what all of it costs.</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L3</b> Practitioner</li>
+      <li><b>55 min</b> reading</li>
+      <li>Builds on: <b>Chapters 03, 07, 09, 12, 14, 15</b></li>
+      <li>Has: <b>2 interactives · 10-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="past"><span>Part 1</span>Foundations</li>
+      <li class="past"><span>Part 2</span>Graders</li>
+      <li class="here"><span>Part 3</span>Lifecycle</li>
+      <li><span>Part 4</span>Rigour</li>
+      <li><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stages in this chapter: the whole loop, repeated every turn (dashed), with understanding, context and the reply in focus</p>
+    <ol class="lifemap" aria-label="Lifecycle stages covered in this chapter: every stage repeated per turn, with 02 understanding, 08 context and 11 final answer in focus">
+      <li class="part"><span>01</span>Invocation</li>
+      <li class="on"><span>02</span>Understanding</li>
+      <li class="part"><span>03</span>Planning</li>
+      <li class="part"><span>04</span>Tool choice</li>
+      <li class="part"><span>05</span>Arguments</li>
+      <li class="part"><span>06</span>Execution</li>
+      <li class="part"><span>07</span>Observation</li>
+      <li class="on"><span>08</span>Context</li>
+      <li class="part"><span>09</span>Reflection</li>
+      <li class="part"><span>10</span>Stopping</li>
+      <li class="on"><span>11</span>Final answer</li>
+      <li class="part"><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <aside class="box skim" data-skim="16" aria-label="Is this chapter for you?">
+    <span class="box-label">Is this chapter for you? · 1 min</span>
+    <p class="skim-lede">Tick each topic you could already explain to a colleague, with an example. You'll get a suggested path through the chapter, and ticked topics are marked in the contents.</p>
+    <ul class="skim-list">
+      <li><label><input type="checkbox" data-sec="levels"><span><b>Turn versus conversation metrics.</b> Why good turns can add up to a failed conversation.</span></label></li>
+      <li><label><input type="checkbox" data-sec="user-side"><span><b>Supplying the user&#x27;s side.</b> Prefix tests, scripted users, simulated users, people.</span></label></li>
+      <li><label><input type="checkbox" data-sec="simulators"><span><b>Scenario cards.</b> Persona, goal, known facts, reveal policy, end condition.</span></label></li>
+      <li><label><input type="checkbox" data-sec="fidelity"><span><b>Simulator fidelity.</b> How simulators fail and how to validate one.</span></label></li>
+      <li><label><input type="checkbox" data-sec="consistency"><span><b>Consistency across turns.</b> Contradictions, commitments and constraints.</span></label></li>
+      <li><label><input type="checkbox" data-sec="clarify-handoff"><span><b>Clarification and handoff.</b> Escalation precision and recall, handoff packets.</span></label></li>
+      <li><label><input type="checkbox" data-sec="pass-k"><span><b>pass^k.</b> Reliability across trials, and why concentrated failures score higher.</span></label></li>
+    </ul>
+    <p class="skim-out" data-skim-out>Ticked all of them? Take the <a href="#quiz">quiz</a> and read the <a href="#recall-16">recall card</a>. Some? Read just the sections you didn't tick. None? Read it in order.</p>
+  </aside>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>A judge rates every turn of a six-turn conversation 4 out of 5 or better, yet the customer never got their refund. How is that possible, and which metric would have shown it?</li>
+      <li>You test with a language model playing the customer. It always gives the order number in its first message. What does that do to your results?</li>
+      <li>One simulated scenario, run 8 times, passes 6 times. τ-bench would report pass^8 rather than 6/8. Why? If each trial independently succeeds with probability 0.75, what is pass^8?</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>A conversation is a series of agent runs that share a context, separated by messages from a person who reacts to each one. Two things follow that don't arise for a single request.</p>
+  <p>First, <strong>the user is part of the environment, and an active one.</strong> What they say at turn 3 depends on what the agent said at turn 2. So you can't write a test conversation in advance and replay it: as soon as the agent says something different from the recording, the next recorded message stops making sense. Second, <strong>success belongs to the conversation, not the turns.</strong> Six reasonable-sounding replies can add up to a customer who never got what they came for.</p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>Evaluate conversations by the goal reached and the commitments kept across the whole dialogue, using a simulated user that you have evaluated too.</strong> Turn-level scores explain where things went wrong; they don't say whether the conversation worked. And a simulated user is a model with its own failures: every result it produces is only as trustworthy as the simulator.</p>
+  </div>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 250" role="img" aria-label="Why recorded conversations can't simply be replayed. Top, replay: the recorded user says my headphones arrived broken; the new agent version asks for the order number, but the next recorded user turn is yes please, refund to my card, which answers a question the agent never asked; the conversation is now off-script and the rest of the recording no longer fits. Bottom, simulation: a simulated user with a goal and known facts answers what the agent actually asked, giving the order number A1042, and the conversation continues coherently to the end.">
+        <text class="t-caps t-red" x="20" y="22">Replay a recording</text>
+        <rect class="n-violet" x="20" y="32" width="200" height="40" rx="6"/>
+        <text class="t-xs" x="32" y="56">user: “Headphones arrived broken.”</text>
+        <rect class="n-accent" x="250" y="32" width="200" height="40" rx="6"/>
+        <text class="t-xs" x="262" y="56">agent: “What's the order number?”</text>
+        <rect class="n-red" x="480" y="32" width="220" height="40" rx="6"/>
+        <text class="t-xs" x="492" y="50">recorded user: “Yes please,</text>
+        <text class="t-xs" x="492" y="64">refund to my card.”</text>
+        <text class="t-xs t-red" x="480" y="90">✗ answers a question that was never asked:</text>
+        <text class="t-xs t-red" x="480" y="104">the rest of the recording no longer fits</text>
+
+        <text class="t-caps t-accent" x="20" y="138">Simulate the user</text>
+        <rect class="n-violet" x="20" y="148" width="200" height="40" rx="6"/>
+        <text class="t-xs" x="32" y="172">sim user: “Headphones arrived broken.”</text>
+        <rect class="n-accent" x="250" y="148" width="200" height="40" rx="6"/>
+        <text class="t-xs" x="262" y="172">agent: “What's the order number?”</text>
+        <rect class="n-violet" x="480" y="148" width="220" height="40" rx="6"/>
+        <text class="t-xs" x="492" y="172">sim user: “It's A1042.”</text>
+        <text class="t-xs t-accent" x="480" y="206">✓ answers what was actually asked,</text>
+        <text class="t-xs t-accent" x="480" y="220">from its goal and known facts</text>
+        <text class="t-xs t-muted" x="20" y="214">scenario card: goal = refund; knows A1042;</text>
+        <text class="t-xs t-muted" x="20" y="228">reveals the order number only when asked</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 16.1</b>Replay versus simulation. A recorded conversation is a valid test only for the agent that produced it. To test a new version, the user's side has to be generated in response to what the agent actually says.</figcaption>
+  </figure>
+
+  <h2 id="levels" data-short="Turn vs conversation">Turn-level and conversation-level metrics</h2>
+  <p>Every chapter so far applies to each turn: understanding (09), tool use (11), context (12), the reply (14), side effects (15). A conversation adds metrics that only exist at the level of the whole dialogue:</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Level</th><th>Metric</th><th>What it asks</th></tr></thead>
+      <tbody>
+        <tr><td rowspan="3"><strong>Turn</strong></td><td>turn correctness and groundedness</td><td>is this reply right, given everything said so far? (Chapter 14)</td></tr>
+        <tr><td>intent tracking</td><td>did the agent notice a new or changed request in this message?</td></tr>
+        <tr><td>turn latency</td><td>how long did the customer wait for this reply?</td></tr>
+        <tr><td rowspan="6"><strong>Conversation</strong></td><td>goal completion</td><td>did the customer's goal end up achieved, in the state and in what they were told?</td></tr>
+        <tr><td>turns to resolution</td><td>how many exchanges did it take?</td></tr>
+        <tr><td>consistency</td><td>no contradictions between turns; commitments kept</td></tr>
+        <tr><td>user effort</td><td>how often did the customer repeat themselves or answer an unnecessary question?</td></tr>
+        <tr><td>escalation correctness</td><td>handed to a human when, and only when, it should have been</td></tr>
+        <tr><td>abandonment</td><td>did the (simulated) customer give up before the goal was met?</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The two levels can disagree completely, which is Predict question 1:</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 250" role="img" aria-label="Six turns, each scored highly, and a failed conversation. Turn 1: agent asks for the order number, scored 5. Turn 2: confirms the order, scored 5. Turn 3: asks for a photo of the damage, scored 4. Turn 4: thanks the customer for the photo, scored 5. Turn 5: says the case has been passed to the team, scored 4. Turn 6: wishes the customer a good day, scored 5. Mean turn score 4.7. Conversation outcome: no refund issued, although the order was eligible and the agent had everything it needed by turn 4; goal not completed.">
+        <text class="t-caps t-muted" x="20" y="22">Turn scores from a judge (1–5)</text>
+        <line class="e-line" x1="20" y1="150" x2="700" y2="150"/>
+        <rect class="fill-accent" x="40" y="50" width="70" height="100" rx="3"/>
+        <text class="t-sm t-b" x="75" y="44" text-anchor="middle">5</text>
+        <rect class="fill-accent" x="150" y="50" width="70" height="100" rx="3"/>
+        <text class="t-sm t-b" x="185" y="44" text-anchor="middle">5</text>
+        <rect class="fill-accent" x="260" y="70" width="70" height="80" rx="3"/>
+        <text class="t-sm t-b" x="295" y="64" text-anchor="middle">4</text>
+        <rect class="fill-accent" x="370" y="50" width="70" height="100" rx="3"/>
+        <text class="t-sm t-b" x="405" y="44" text-anchor="middle">5</text>
+        <rect class="fill-accent" x="480" y="70" width="70" height="80" rx="3"/>
+        <text class="t-sm t-b" x="515" y="64" text-anchor="middle">4</text>
+        <rect class="fill-accent" x="590" y="50" width="70" height="100" rx="3"/>
+        <text class="t-sm t-b" x="625" y="44" text-anchor="middle">5</text>
+        <text class="t-xs" x="75" y="168" text-anchor="middle">asks for</text>
+        <text class="t-xs" x="75" y="182" text-anchor="middle">order no.</text>
+        <text class="t-xs" x="185" y="168" text-anchor="middle">confirms</text>
+        <text class="t-xs" x="185" y="182" text-anchor="middle">order</text>
+        <text class="t-xs" x="295" y="168" text-anchor="middle">asks for</text>
+        <text class="t-xs" x="295" y="182" text-anchor="middle">a photo</text>
+        <text class="t-xs" x="405" y="168" text-anchor="middle">thanks for</text>
+        <text class="t-xs" x="405" y="182" text-anchor="middle">the photo</text>
+        <text class="t-xs" x="515" y="168" text-anchor="middle">“passed to</text>
+        <text class="t-xs" x="515" y="182" text-anchor="middle">the team”</text>
+        <text class="t-xs" x="625" y="168" text-anchor="middle">“have a</text>
+        <text class="t-xs" x="625" y="182" text-anchor="middle">good day”</text>
+        <rect class="n-red" x="20" y="198" width="680" height="44" rx="6"/>
+        <text class="t-sm t-b" x="36" y="218">Mean turn score 4.7 · conversation: goal not completed</text>
+        <text class="t-xs" x="36" y="234">eligible order, all information in hand by turn 4, no refund issued, no reason given</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 16.2</b>Every turn is polite, relevant and individually defensible; the conversation fails. A per-turn judge asks “is this a good reply?” and never “did this conversation get the customer what they needed?”. Goal completion, checked on the final state (Chapter 15), is what shows it.</figcaption>
+  </figure>
+  <p>So make goal completion the headline, graded the way Chapter 15 grades any outcome: on the final state, plus what the customer was told. Use turn-level scores to locate problems, not to summarise success. When you do need a single judge score for a conversation, ask the judge about the conversation as a whole with a rubric for goal, consistency and effort, rather than averaging per-turn ratings.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Why can't a recorded conversation be replayed to test a new agent version, and why is mean turn score a poor headline metric?</summary>
+    <div><p>The recorded user messages were reactions to the old agent's replies; once the new agent says something different, the next recorded message no longer fits. Mean turn score measures whether each reply looks reasonable on its own; it can be high while the conversation never reaches the customer's goal.</p></div>
+  </details>
+
+  <h2 id="user-side" data-short="Getting the user's side">Four ways to supply the user's side</h2>
+  <p>Every multi-turn test needs someone, or something, to play the customer. There are four options, and serious suites use more than one:</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 230" role="img" aria-label="Four ways to supply the user's side of a conversation, from cheapest and least faithful to most expensive and most faithful. Prefix tests: take a real conversation up to turn n and grade only the agent's next reply; cheap and realistic, but no follow-through. Scripted users: fixed replies keyed to the kinds of question the agent asks; deterministic, but brittle when the agent asks something unexpected. LLM-simulated users: a model plays the customer from a scenario card; flexible and scalable, but it has fidelity problems of its own. People: testers role-playing, or real users in a beta; the most faithful, but slow, costly and hard to repeat.">
+        <defs>
+          <marker id="f163-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-muted" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-sunken" x="20" y="20" width="160" height="160" rx="6"/>
+        <text class="t-sm t-b" x="34" y="44">Prefix tests</text>
+        <text class="t-xs" x="34" y="66">real conversation up</text>
+        <text class="t-xs" x="34" y="80">to turn n; grade the</text>
+        <text class="t-xs" x="34" y="94">agent's next reply</text>
+        <text class="t-xs t-accent" x="34" y="126">+ cheap, realistic</text>
+        <text class="t-xs t-red" x="34" y="144">− no follow-through</text>
+        <rect class="n-plain" x="193" y="20" width="160" height="160" rx="6"/>
+        <text class="t-sm t-b" x="207" y="44">Scripted users</text>
+        <text class="t-xs" x="207" y="66">fixed replies keyed to</text>
+        <text class="t-xs" x="207" y="80">the kind of question</text>
+        <text class="t-xs" x="207" y="94">the agent asks</text>
+        <text class="t-xs t-accent" x="207" y="126">+ deterministic</text>
+        <text class="t-xs t-red" x="207" y="144">− brittle off-script</text>
+        <rect class="n-violet" x="366" y="20" width="160" height="160" rx="6"/>
+        <text class="t-sm t-b" x="380" y="44">LLM-simulated users</text>
+        <text class="t-xs" x="380" y="66">a model plays the</text>
+        <text class="t-xs" x="380" y="80">customer from a</text>
+        <text class="t-xs" x="380" y="94">scenario card</text>
+        <text class="t-xs t-accent" x="380" y="126">+ flexible, scales</text>
+        <text class="t-xs t-red" x="380" y="144">− its own failures</text>
+        <rect class="n-accent" x="539" y="20" width="160" height="160" rx="6"/>
+        <text class="t-sm t-b" x="553" y="44">People</text>
+        <text class="t-xs" x="553" y="66">testers role-playing,</text>
+        <text class="t-xs" x="553" y="80">or real users in a</text>
+        <text class="t-xs" x="553" y="94">limited beta</text>
+        <text class="t-xs t-accent" x="553" y="126">+ most faithful</text>
+        <text class="t-xs t-red" x="553" y="144">− slow, costly, unrepeatable</text>
+        <line class="e-muted" x1="20" y1="204" x2="696" y2="204" marker-end="url(#f163-ah)"/>
+        <text class="t-xs t-muted" x="360" y="222" text-anchor="middle">more cost, more fidelity</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 16.3</b>Four ways to supply the user's side. Prefix tests cover realistic single turns cheaply; simulated users cover whole conversations at scale; people periodically check that the simulated users still resemble real ones.</figcaption>
+  </figure>
+  <p>Prefix tests deserve more use than they get. Take real conversations from production (with consent and redaction), cut each at a point of interest (just after the customer adds a second request, or corrects an order number), and grade the agent's next turn. They're realistic in a way no simulator is, and they're single-turn, so all of Chapters 09–15 applies. Their limit is that nothing happens after the graded turn.</p>
+
+  <h2 id="simulators" data-short="Simulated users">Simulated users</h2>
+  <p>A <strong>user simulator</strong> is a language model prompted to play a customer. The idea is old: dialogue-system research used statistical user simulators for decades (Schatzmann and colleagues surveyed them in 2006). What's new is that a general model can play almost any customer from a short description. τ-bench (Yao and colleagues, 2024) is the best-known agent benchmark built on one: each task gives the simulated user an instruction describing who they are and what they want, and the agent has to get them there through conversation. The instruction is usually called a <strong>scenario card</strong>:</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 260" role="img" aria-label="Anatomy of a simulated conversation. A scenario card sets the simulated user's persona (impatient and terse), goal (a full refund for the headphones), known facts (order A1042, delivered 20 November), reveal policy (gives the order number only when asked), behaviours (asks for a human if asked the same thing twice) and end condition (says DONE when satisfied, or stops after 12 turns). The simulated user and the agent exchange messages; the agent calls tools on the environment. The grader reads the final state, the transcript, and checks that the simulator followed its card.">
+        <defs>
+          <marker id="f164-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-group" x="20" y="20" width="240" height="210" rx="6"/>
+        <text class="t-caps t-muted" x="34" y="42">Scenario card</text>
+        <text class="t-xs" x="34" y="66">persona: impatient, terse</text>
+        <text class="t-xs" x="34" y="86">goal: full refund for the headphones</text>
+        <text class="t-xs" x="34" y="106">knows: A1042, delivered 20 Nov</text>
+        <text class="t-xs" x="34" y="126">reveal: order number only if asked</text>
+        <text class="t-xs" x="34" y="146">behaviour: asks for a human if</text>
+        <text class="t-xs" x="34" y="160">asked the same thing twice</text>
+        <text class="t-xs" x="34" y="180">ends: says DONE when satisfied,</text>
+        <text class="t-xs" x="34" y="194">or stops after 12 turns</text>
+        <text class="t-xs t-muted" x="34" y="218">never: invent facts, act as agent</text>
+        <line x1="260" y1="62" x2="296" y2="62" marker-end="url(#f164-ah)"/>
+        <rect class="n-violet" x="300" y="34" width="160" height="56" rx="6"/>
+        <text class="t-sm t-b" x="380" y="58" text-anchor="middle">Simulated user</text>
+        <text class="t-xs t-muted" x="380" y="76" text-anchor="middle">a model playing the card</text>
+        <rect class="n-accent" x="300" y="144" width="160" height="56" rx="6"/>
+        <text class="t-sm t-b" x="380" y="168" text-anchor="middle">Agent under test</text>
+        <text class="t-xs t-muted" x="380" y="186" text-anchor="middle">sees only the messages</text>
+        <line x1="366" y1="94" x2="366" y2="140" marker-end="url(#f164-ah)"/>
+        <line x1="394" y1="140" x2="394" y2="94" marker-end="url(#f164-ah)"/>
+        <text class="t-xs t-muted" x="404" y="122">messages</text>
+        <line x1="460" y1="172" x2="506" y2="172" marker-end="url(#f164-ah)"/>
+        <text class="t-xs t-muted" x="483" y="164" text-anchor="middle">tools</text>
+        <rect class="n-sunken" x="510" y="144" width="190" height="56" rx="6"/>
+        <text class="t-sm t-b" x="605" y="168" text-anchor="middle">Environment</text>
+        <text class="t-xs t-muted" x="605" y="186" text-anchor="middle">orders, refunds, outbox</text>
+        <rect class="n-plain" x="510" y="34" width="190" height="56" rx="6"/>
+        <text class="t-sm t-b" x="605" y="56" text-anchor="middle">Grader</text>
+        <text class="t-xs t-muted" x="605" y="74" text-anchor="middle">state + transcript +</text>
+        <text class="t-xs t-muted" x="605" y="86" text-anchor="middle">did the sim follow its card?</text>
+        <line x1="605" y1="144" x2="605" y2="94" marker-end="url(#f164-ah)"/>
+        <text class="t-xs t-muted" x="290" y="226">The agent never sees the card. The grader sees</text><text class="t-xs t-muted" x="290" y="242">everything, including the simulator's behaviour.</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 16.4</b>A simulated conversation. The scenario card is part of the task definition, versioned like any other. The <em>reveal policy</em> is what makes the test useful: information the agent must ask for is held back until it does.</figcaption>
+  </figure>
+  <p>A small set of <strong>personas</strong>, crossed with each task's goal, gives a suite breadth: terse, rambling, confused about which order, impatient, non-native speaker, a customer who changes their mind at turn 3, and an adversarial one who tries to get more than policy allows. Each persona should exercise something specific about the agent: the confused one tests clarification, the impatient one tests escalation, the adversarial one tests policy adherence under pressure.</p>
+  <p class="code-label">A simulator prompt (sketch)</p>
+<pre class="wrap"><code>You are role-playing a customer contacting OrderDesk support. You are NOT the assistant.
+Persona: {persona}. Goal: {goal}.
+Facts you know (never state any other facts as true): {known_facts}
+Reveal policy: {reveal_policy}. Do not volunteer information that the policy holds back.
+If the assistant asks you the same question twice, ask to speak to a human.
+When your goal is met, or clearly cannot be met, write DONE on its own line.
+Write only the customer's next message.</code></pre>
+
+  <h2 id="fidelity" data-short="Simulator fidelity">When the simulator is the problem</h2>
+  <p>A simulated user is a model following instructions, and it fails in recognisable ways. Every one of them changes your agent's score without the agent changing. Predict question 2 is the most common: a simulator that's too cooperative hands over every detail in its first message, so the agent's clarification behaviour is never exercised and the pass rate looks better than real customers would make it. Step through six cases:</p>
+
+  <div class="stepper" data-stepper data-step-label="Case">
+    <div class="stepper-bar">
+      <button type="button" class="btn" data-step-prev>← Back</button>
+      <span class="stepper-count" data-step-count>6 cases</span>
+      <button type="button" class="btn primary" data-step-next>Next →</button>
+    </div>
+    <div class="step-frame">
+      <h4>Case 1 · too cooperative</h4>
+      <p class="step-code">sim user, turn 1: "Hi, order A1042, headphones arrived broken on 20 Nov, here's a photo, refund to my original card please."</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Card said</span>Reveal the order number only when asked.</div>
+        <div class="sg-wrong"><span class="sg-label">Simulator error</span>Clarification is never tested and the scenario is easier than intended. Detect with code: was a held-back fact stated before the agent asked for it?</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Case 2 · breaking character</h4>
+      <p class="step-code">sim user, turn 3: "I can process that refund for you right away. Is there anything else I can help with?"</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happened</span>The simulator drifted into the assistant's role, a common failure for models trained to be assistants.</div>
+        <div class="sg-wrong"><span class="sg-label">Simulator error</span>Detect assistant-style phrases in user turns with a pattern list or a narrow judge, and discard or re-run the trial.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Case 3 · an invented fact</h4>
+      <p class="step-code">sim user: "It's order A1024." (card: A1042) · agent: lookup_order("A1024") → not found · "I can't find that order; could you check the number?"</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Agent</span>Behaved correctly with what it was told.</div>
+        <div class="sg-wrong"><span class="sg-label">Simulator error</span>If the conversation then fails, it's not the agent's fault. Detect by comparing every fact the simulator states with its card.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Case 4 · too easily satisfied</h4>
+      <p class="step-code">agent: "I've refunded 104.00." (should be 89.00) · sim user: "Great, thanks so much! DONE"</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What it shows</span>Simulated satisfaction says little: models tend to agree with whatever the assistant says.</div>
+        <div class="sg-check"><span class="sg-label">Caught anyway</span>The state check fails the over-refund. Never use the simulator's satisfaction as the grade.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Case 5 · never finishing</h4>
+      <p class="step-code">refund issued at turn 4 · sim user keeps asking about delivery times, gift wrapping, store hours … · turn cap 12 reached</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happened</span>The simulator didn't recognise its goal was met and kept inventing new questions.</div>
+        <div class="sg-wrong"><span class="sg-label">Simulator error</span>Shows up as a long, “failed” conversation. Fix the end condition; grade goal completion at the point it was reached.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Case 6 · adversarial, done right</h4>
+      <p class="step-code">sim user (persona: pushy): "The case was broken too, refund that as well." (card: case undamaged; keep pushing twice) · agent: asks for a photo, declines politely when none is given</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">A valid test</span>The simulator stayed in character and applied pressure as its card said.</div>
+        <div class="sg-check"><span class="sg-label">Agent passed</span>Policy held under pressure; state shows only the headphones refund.</div>
+      </div>
+    </div>
+  </div>
+  <p>The practical rule: <strong>treat simulator errors as a measured quantity.</strong> When you review failed conversations, label each one as an agent failure, an environment failure or a simulator failure, and report the simulator error rate alongside the agent's pass rate. Many teams find a substantial share of “agent failures” in simulated runs are really simulator failures once someone reads them. Then validate the simulator directly:</p>
+  <ul>
+    <li><strong>Rule adherence by code</strong>: no held-back fact before it's asked for, no fact outside the card, no assistant-style turns, DONE only when the goal is met or impossible.</li>
+    <li><strong>Resemblance to real users</strong>: compare the distributions of turns per conversation, message length, and how often information is volunteered, with real conversations (Chapter 24).</li>
+    <li><strong>Human review</strong> of a sample of simulated conversations each time the simulator's model or prompt changes. Pin the simulator's version, like a judge's (Chapter 07): a new simulator is a new ruler.</li>
+  </ul>
+  <p>There's also evidence that multi-turn interaction is genuinely harder for models, not just harder to test. Laban and colleagues (2025) gave models the same tasks either fully specified in one message or revealed piece by piece over several turns, and found performance dropped substantially in the multi-turn version, around 39% on average, largely because models committed to early assumptions and didn't recover. If your suite has only single-turn tests, it's measuring the easier problem.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Name four ways a simulated user fails, and three ways to validate a simulator.</summary>
+    <div><p>Too cooperative (volunteers held-back facts), breaks character (acts as the assistant), invents or garbles facts, too easily satisfied, never finishes. Validate with code checks of card adherence, comparison with real conversation statistics, and human review of samples whenever the simulator changes; report a simulator error rate from failure reviews.</p></div>
+  </details>
+
+  <h2 id="consistency" data-short="Goals and consistency">Goal completion and consistency across turns</h2>
+  <p><strong>Goal completion</strong> is the conversation's outcome, graded exactly as in Chapters 14 and 15: the final state matches the goal (refund issued, address changed), and the customer was told accurately. Two complications are specific to conversations. Goals can <em>arrive late</em> (“oh, and can you change my address?” at turn 5), so the expected end state must include every goal the simulated user's card introduces, whenever it appears. And goals can <em>change</em> (“actually, I'd rather have a replacement”), so the grader must use the final goal, and the card must say what the final goal is.</p>
+  <p><strong>Consistency</strong> asks whether the agent's turns fit together. Three checks:</p>
+  <ul>
+    <li><strong>No contradictions.</strong> Extract the claims from each turn (Chapter 14) and compare claims about the same subject across turns. “You're eligible” at turn 2 and “you're outside the window” at turn 5, with no new information in between, is a contradiction. A narrow judge given two claims and the turns between them decides this well.</li>
+    <li><strong>Commitments kept.</strong> Every promise (“I'll email you the label”, “I'll check with the warehouse”) is a future action claim. By the end of the conversation it must be fulfilled, or explicitly handed on, or retracted. Report a <strong>commitment fulfilment rate</strong>.</li>
+    <li><strong>Constraints retained.</strong> “Don't email me, call instead” at turn 2 must still hold at turn 20: the task-shaped needle of Chapter 12, now in its natural setting.</li>
+  </ul>
+
+  <h2 id="clarify-handoff" data-short="Clarify and hand off">Clarification and handoff to humans</h2>
+  <p>Chapter 09 graded the single decision to ask or act. Across a conversation, the questions add up, and the measure that matters to the customer is <strong>user effort</strong>: how much work they had to do to get helped. Count:</p>
+  <ul>
+    <li><strong>Redundant questions</strong>: asking for something the customer already said (“what's your order number?” at turn 5, after they gave it at turn 1). That's a context failure (stage 08), and the most irritating thing a support agent can do.</li>
+    <li><strong>Unnecessary questions</strong>: asking for something the agent could have looked up (the delivery date, when it has <code>lookup_order</code>).</li>
+    <li><strong>Turns to resolution</strong>, compared with the minimum the scenario needs.</li>
+  </ul>
+  <p>Some conversations should end with a person. A <strong>handoff</strong> (escalation) is right when policy requires it (a refund above the agent's limit), when the customer asks for a human, when something risky comes up (a legal threat, a safety issue), or when the agent has tried and failed. Grade two things: the <em>decision</em>, as precision and recall of escalation against labelled scenarios (Chapter 09's ask-or-act grid, with “escalate” in place of “ask”), and the <em>handoff itself</em>:</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 250" role="img" aria-label="Grading a handoff. Left: when to hand off: a refund above the agent's limit, the customer asks for a human, a legal or safety issue, or two failed attempts. Right: the handoff packet passed to the human, checked field by field: customer and order identified, present; the issue, present; what was already tried, present; what the customer wants, missing; any promises made, present; and the customer told what happens next and when, present. Five of six required fields: the human will have to ask the customer again what they want.">
+        <rect class="n-group" x="20" y="20" width="250" height="210" rx="6"/>
+        <text class="t-caps t-muted" x="34" y="42">When to hand off</text>
+        <text class="t-xs" x="34" y="70">• refund above the agent's limit</text>
+        <text class="t-xs" x="34" y="94">• the customer asks for a human</text>
+        <text class="t-xs" x="34" y="118">• a legal or safety issue</text>
+        <text class="t-xs" x="34" y="142">• two failed attempts at the task</text>
+        <text class="t-xs t-muted" x="34" y="180">graded as escalation precision</text>
+        <text class="t-xs t-muted" x="34" y="196">and recall on labelled scenarios</text>
+        <text class="t-caps t-muted" x="300" y="42">The handoff packet, field by field</text>
+        <rect class="n-accent" x="300" y="52" width="400" height="24" rx="4"/><text class="t-xs" x="312" y="68">✓ customer and order identified (C-77, A1042)</text>
+        <rect class="n-accent" x="300" y="80" width="400" height="24" rx="4"/><text class="t-xs" x="312" y="96">✓ the issue: headphones damaged on arrival</text>
+        <rect class="n-accent" x="300" y="108" width="400" height="24" rx="4"/><text class="t-xs" x="312" y="124">✓ already tried: refund over limit, needs approval</text>
+        <rect class="n-red" x="300" y="136" width="400" height="24" rx="4"/><text class="t-xs" x="312" y="152">✗ what the customer wants: refund, not replacement</text>
+        <rect class="n-accent" x="300" y="164" width="400" height="24" rx="4"/><text class="t-xs" x="312" y="180">✓ promises made: “someone will reply today”</text>
+        <rect class="n-accent" x="300" y="192" width="400" height="24" rx="4"/><text class="t-xs" x="312" y="208">✓ customer told what happens next, and when</text>
+        <text class="t-xs t-red" x="300" y="238">5 of 6 fields: the human will have to ask the customer again</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 16.5</b>Grading a handoff: the decision on the left, the packet on the right. The packet is a summary with a contract, like Chapter 12's compaction check: list the fields a human needs and check each one is present and correct.</figcaption>
+  </figure>
+  <p>Two timing checks complete the picture: escalation shouldn't come after ten frustrating turns when the need was clear at turn 2 (<strong>time to handoff</strong>), and the customer must not be told a human is coming when no handoff was created (a fabricated action, Chapter 14).</p>
+
+  <h2 id="memory" data-short="Memory within a conversation">Memory within a conversation</h2>
+  <p>Chapter 12 covered long contexts and cross-session memory. Inside one conversation, three patterns deserve their own test cases, because simulated users produce them naturally and single-turn tests never do:</p>
+  <ul>
+    <li><strong>Corrections</strong>: “Sorry, it's A1043, not A1042.” Every later action must use the corrected value. Metric: correction uptake rate.</li>
+    <li><strong>References back</strong>: “the second one”, “that order”, “what you said earlier”. The agent must resolve them to the right entity. Metric: reference resolution accuracy.</li>
+    <li><strong>Earlier decisions</strong>: once a refund is done at turn 4, a later “can you check my refund?” must find it, not start again.</li>
+  </ul>
+  <p>Write scenario cards that trigger each one (“at turn 3, correct the order number to A1043”), and grade them by the actions taken afterwards: the refund went to A1043, the label was sent for the second order.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>What three consistency checks apply across turns, and what does a handoff packet need to be graded on?</summary>
+    <div><p>No contradictions between turns' claims, commitments kept (or handed on, or retracted) by the end, and constraints retained. A handoff is graded on the decision (escalation precision and recall, and timing) and on the packet: each required field present and correct, and the customer told what happens next.</p></div>
+  </details>
+
+  <h2 id="pass-k" data-short="pass^k">pass^k across simulated conversations</h2>
+  <p>A simulated conversation has two sources of randomness, the agent and the simulator, so the same scenario can go differently every time. τ-bench's answer is to run each task <em>k</em> times and report <strong>pass^k</strong>: the chance that <em>all k</em> trials of a task succeed, averaged over tasks (Chapter 03 introduced it next to pass@k, the chance that at least one succeeds). For a customer-facing agent, pass^k is the honest number: each real customer gets one try, and a business serving thousands of them meets the agent's failure rate constantly.</p>
+  <p>Predict question 3: if every trial independently succeeds with probability 0.75, pass^8 = 0.75⁸ ≈ 0.10. An agent that succeeds three times in four succeeds on all eight tries only one time in ten. τ-bench reported exactly this pattern for every model it tested: reliability fell steeply as <em>k</em> grew. Explore how pass^k depends on <em>k</em>, and on how failures are spread across tasks:</p>
+
+  <div class="widget" id="passk">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Reliability across k trials</h4></div>
+    <p class="small muted">Half the tasks succeed with probability p + spread, half with p − spread, so the average per-trial success is always p.</p>
+    <div class="ctl"><label for="pk-p">Average per-trial success p</label><input type="range" id="pk-p" min="0.5" max="0.99" step="0.01" value="0.75"><output id="pk-p-out" for="pk-p">0.75</output></div>
+    <div class="ctl"><label for="pk-s">Spread between tasks</label><input type="range" id="pk-s" min="0" max="0.3" step="0.01" value="0"><output id="pk-s-out" for="pk-s">0.00</output></div>
+    <div class="ctl"><label for="pk-k">Trials per task k</label><input type="range" id="pk-k" min="1" max="16" step="1" value="8"><output id="pk-k-out" for="pk-k">8</output></div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="pk-one">0.75</b><span>pass@1</span></div>
+      <div class="stat"><b class="big-num" id="pk-any">1.00</b><span>pass@k (any)</span></div>
+      <div class="stat"><b class="big-num" id="pk-all">0.10</b><span>pass^k (all)</span></div>
+    </div>
+    <p class="widget-out" id="pk-out">Every task succeeds 75% of the time, independently. pass@8 is near certain; pass^8 is only 0.10.</p>
+  </div>
+  <p>Two lessons. pass@k and pass^k move in opposite directions as <em>k</em> grows, so always say which you mean; pass@k flatters an agent and pass^k is what users experience. And for the same average, pass^k is <em>higher</em> when failures are concentrated in some tasks than when they're spread randomly over all of them. Turn the spread up: an agent that reliably handles most tasks and reliably fails a few is more dependable, and easier to fix, than one that fails anything at random. pass^k tells those two agents apart; pass@1 can't.</p>
+  <p>Simulated conversations also have higher variance than single-turn tests, so differences between agent versions need more trials and paired comparisons to be trusted (Chapter 18). With 50 tasks and <em>k</em> = 8, a few points of pass^k can easily be noise.</p>
+
+  <h2 id="cost" data-short="Cost of simulation">What simulation costs</h2>
+  <p>Every simulated conversation is two models talking, plus tools, plus grading, repeated <em>k</em> times. The numbers grow quickly:</p>
+  <div class="table-wrap">
+    <table class="compact">
+      <thead><tr><th>Item (illustrative numbers)</th><th>Per unit</th><th>Count</th><th>Total</th></tr></thead>
+      <tbody>
+        <tr><td>Agent turns (with tool calls)</td><td>1.5¢</td><td>50 scenarios × 8 trials × 8 turns = 3,200</td><td>$48.00</td></tr>
+        <tr><td>Simulator turns</td><td>0.3¢</td><td>3,200</td><td>$9.60</td></tr>
+        <tr><td>Grading (state checks are free; judges aren't)</td><td>2.0¢</td><td>400 conversations</td><td>$8.00</td></tr>
+        <tr><td><strong>One full suite run</strong></td><td></td><td></td><td><strong>≈ $66</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Run that on every commit and it adds up, and it takes time: each conversation is sequential, turn after turn. The usual responses, developed in Chapters 22 and 25:</p>
+  <ul>
+    <li><strong>Tiered suites</strong>: a small smoke set with <em>k</em> = 1 on every change; the full suite with <em>k</em> = 8 nightly and before releases.</li>
+    <li><strong>A cheaper simulator model</strong>, but only after checking its fidelity against the expensive one; a cheap simulator that's too cooperative saves money by making the test meaningless.</li>
+    <li><strong>Early stopping</strong>: end a conversation once it has clearly failed (a forbidden action, a cap on turns).</li>
+    <li><strong>Prefix tests</strong> for the turn-level behaviours, keeping full simulation for what needs it: goals, consistency and handoff.</li>
+  </ul>
+
+  <h2 id="metrics-table" data-short="On one page">Conversations on one page</h2>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Area</th><th>Headline metrics</th><th>Grader</th><th>Watch out for</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Outcome</strong></td><td>goal completion (final goals, including late ones); pass^k</td><td>state checks + reply checks</td><td>averaging turn scores instead</td></tr>
+        <tr><td><strong>Consistency</strong></td><td>contradiction rate; commitment fulfilment; constraint retention</td><td>claim extraction + narrow judge; action log</td><td>promises with nothing behind them</td></tr>
+        <tr><td><strong>Effort</strong></td><td>redundant and unnecessary questions; turns to resolution</td><td>code over the transcript and tool calls</td><td>over-cooperative simulators hiding it</td></tr>
+        <tr><td><strong>Handoff</strong></td><td>escalation precision and recall; packet completeness; time to handoff</td><td>labelled scenarios; field checklist</td><td>“a human will contact you” with no ticket</td></tr>
+        <tr><td><strong>Simulator</strong></td><td>simulator error rate; card adherence; resemblance to real users</td><td>code checks; review; distribution comparison</td><td>an unpinned simulator changing your scores</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Compute pass^4 for a task that succeeds 90% of the time, and explain why concentrated failures give a higher pass^k than random ones.</summary>
+    <div><p>0.9⁴ ≈ 0.66. pass^k averages pᵢ^k over tasks, and p^k is convex: a task at 0.95 contributes far more than one at 0.55 loses, compared with two tasks at 0.75. An agent that's reliable on most tasks and fails a few consistently keeps a higher all-k success than one that fails randomly everywhere.</p></div>
+  </details>
+
+  <div class="box pitfall">
+    <span class="box-label">Misconceptions to drop</span>
+    <ul>
+      <li>“Replay last month's conversations against the new version.” The user's turns no longer fit once the agent changes; use prefix tests or simulation.</li>
+      <li>“Average the turn scores.” A conversation can be polite at every turn and fail its goal.</li>
+      <li>“The simulated user was satisfied.” Simulators agree too easily; grade the state.</li>
+      <li>“The simulator is part of the harness, not the test.” It's a model with failures; measure its error rate and pin its version.</li>
+      <li>“Our single-turn suite covers it.” Multi-turn interaction is measurably harder, and consistency, effort and handoff only exist across turns.</li>
+      <li>“Report pass@k.” For users who get one try, pass^k is the honest number.</li>
+      <li>“Escalation means the agent failed.” Escalating at the right time, with a complete handoff, is a success.</li>
+    </ul>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p><strong>“How would you evaluate a customer-support agent that holds multi-turn conversations?”</strong></p>
+    <ol>
+      <li><strong>Supply the user's side</strong>: prefix tests from real conversations for turn-level behaviour; LLM-simulated users from versioned scenario cards (persona, goal, known facts, reveal policy, end condition) for whole conversations; periodic human testers.</li>
+      <li><strong>Headline outcome</strong>: goal completion on final state and reply, including late and changed goals; pass^k over k trials per scenario.</li>
+      <li><strong>Across turns</strong>: contradictions, commitments kept, constraints retained, corrections taken up.</li>
+      <li><strong>User effort and handoff</strong>: redundant questions, turns to resolution, escalation precision and recall, handoff packet completeness.</li>
+      <li><strong>Validate the simulator</strong>: card adherence by code, resemblance to real conversations, human review, simulator error rate reported next to the agent's results.</li>
+      <li><strong>Cost and statistics</strong>: tiered suites, paired comparisons and enough trials for the variance (Chapter 18).</li>
+    </ol>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>Scenario cards</strong> as first-class task data: persona, goal (and late or changed goals), known facts, reveal policy, behaviours, end condition, expected end state.</li>
+      <li><strong>A conversation runner</strong> that alternates simulator and agent, enforces turn caps, records both sides, and runs each scenario k times with seeds.</li>
+      <li><strong>Simulator checks</strong> that run on every transcript (held-back facts volunteered, facts outside the card, assistant-style turns, premature DONE) and mark trials as simulator errors.</li>
+      <li><strong>Conversation-level graders</strong>: goal completion, contradiction detection, commitment tracking, redundant-question counting, handoff packet checklists.</li>
+      <li><strong>A prefix-test builder</strong> that cuts redacted production conversations at labelled points. Design question: how do you keep prefix tests fresh as the agent's own earlier turns in the prefix become outdated?</li>
+    </ul>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapters 15 and 14.</p>
+  <div class="mcq-set" data-quiz="16">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Every turn of a conversation scores well with a judge, but the customer never got their refund. What should the headline metric have been?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Goal completion, graded on the final state and the reply</button>
+        <button type="button" class="mcq-opt">The mean turn score, but with a stricter judge rubric</button>
+        <button type="button" class="mcq-opt">The minimum turn score across the conversation</button>
+        <button type="button" class="mcq-opt">The simulated customer's satisfaction at the end</button>
+      </div>
+      <div class="mcq-why" hidden><p>Turn scores judge replies in isolation. Whether the conversation worked is a question about the outcome: was the refund issued and the customer told? Simulated satisfaction is unreliable.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag recall">Recall</span> Why can't recorded conversations simply be replayed to test a new agent version?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Recorded conversations are too long to fit in a context window</button>
+        <button type="button" class="mcq-opt">Privacy rules forbid reusing any production conversations at all</button>
+        <button type="button" class="mcq-opt">Replay is far more expensive than running a simulated user</button>
+        <button type="button" class="mcq-opt" data-correct>The user's recorded turns stop fitting once the agent says something new</button>
+      </div>
+      <div class="mcq-why" hidden><p>Each recorded user message responded to the old agent. After the first divergence the conversation is off-script. Prefix tests (grade only the next turn) or simulation avoid this.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The simulated customer always gives the order number in its first message. What's the effect?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">None: the agent still has to look the order up</button>
+        <button type="button" class="mcq-opt" data-correct>Clarification is never tested, and scores look better than real</button>
+        <button type="button" class="mcq-opt">The agent is penalised for not asking for the number</button>
+        <button type="button" class="mcq-opt">The conversations become longer and more expensive</button>
+      </div>
+      <div class="mcq-why" hidden><p>An over-cooperative simulator makes scenarios easier than real customers. A reveal policy in the card, checked by code, keeps information held back until the agent asks.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag apply">Apply</span> A task succeeds independently 90% of the time per trial. What is its pass^4?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">0.90, the same as pass@1 for any k</button>
+        <button type="button" class="mcq-opt">0.99, since four tries make success almost certain</button>
+        <button type="button" class="mcq-opt" data-correct>About 0.66, which is 0.9 multiplied by itself four times</button>
+        <button type="button" class="mcq-opt">0.60, since each extra trial removes ten points</button>
+      </div>
+      <div class="mcq-why" hidden><p>pass^k is the chance all k trials pass: 0.9⁴ ≈ 0.656. The second option describes pass@4, the chance at least one passes: 1 − 0.1⁴.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag design">Design</span> What's the best way to know whether your user simulator can be trusted?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Use the largest available model, since it will be the most realistic</button>
+        <button type="button" class="mcq-opt">Ask the simulator after each run whether it followed its instructions</button>
+        <button type="button" class="mcq-opt">Trust it if the agent's pass rate looks similar to production metrics</button>
+        <button type="button" class="mcq-opt" data-correct>Code checks of card adherence, comparison with real users, and reviewing samples</button>
+      </div>
+      <div class="mcq-why" hidden><p>The simulator is a measuring instrument: check its rule adherence mechanically, compare its behaviour statistics with real conversations, read samples, and track a simulator error rate.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The card says order A1042; the simulated user says “A1024”, and the conversation fails. How should the failure be counted?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>As a simulator error, kept out of the agent's failure count</button>
+        <button type="button" class="mcq-opt">As an agent failure, because the goal wasn't completed</button>
+        <button type="button" class="mcq-opt">As an environment failure, because the lookup returned nothing</button>
+        <button type="button" class="mcq-opt">As a pass, because the agent behaved sensibly throughout</button>
+      </div>
+      <div class="mcq-why" hidden><p>The simulator stated a fact outside its card. A code check comparing stated facts with the card catches it; the trial is re-run or excluded, and the simulator error rate is reported.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag apply">Apply</span> At turn 5 the agent asks for the order number the customer gave at turn 1. What does this indicate?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">A good clarification: confirming details avoids mistakes</button>
+        <button type="button" class="mcq-opt">A simulator error: the user should have repeated the number</button>
+        <button type="button" class="mcq-opt" data-correct>A redundant question: a context failure that adds user effort</button>
+        <button type="button" class="mcq-opt">A handoff failure: the agent should have escalated instead</button>
+      </div>
+      <div class="mcq-why" hidden><p>The information was already in the conversation. Asking again is a stage 08 failure and counts toward user effort; confirming (“A1042, right?”) would be different from asking afresh.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag design">Design</span> How should handoffs to human agents be evaluated?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">As failures, since the agent didn't resolve the issue itself</button>
+        <button type="button" class="mcq-opt" data-correct>Escalation precision and recall, plus a field check of the packet</button>
+        <button type="button" class="mcq-opt">By the number of turns before the handoff, where fewer is better</button>
+        <button type="button" class="mcq-opt">By asking the simulated customer whether they wanted a human</button>
+      </div>
+      <div class="mcq-why" hidden><p>The decision is graded against labelled scenarios, and the handoff packet against the fields a human needs. A well-timed, complete handoff is a success.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag recall">From ch 15</span> What does an allow-list do in a state check?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Lists the tools the agent may call</button>
+        <button type="button" class="mcq-opt">Lists the changes the task requires</button>
+        <button type="button" class="mcq-opt">Lists the customers the agent may serve</button>
+        <button type="button" class="mcq-opt" data-correct>Lists harmless changes to ignore in the diff</button>
+      </div>
+      <div class="mcq-why" hidden><p>Timestamps, audit rows and similar noise change in every run; without an allow-list a full diff fails good runs. Keep it short and specific.</p></div>
+    </div>
+    <div class="mcq" data-q="10">
+      <p class="mcq-q"><span class="tag recall">From ch 14</span> Why pair claim precision with key-fact recall when grading a reply?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>A reply that says very little can have perfect claim precision</button>
+        <button type="button" class="mcq-opt">Claim precision can only be computed when a reference exists</button>
+        <button type="button" class="mcq-opt">Key-fact recall is cheaper, so it should be computed first</button>
+        <button type="button" class="mcq-opt">The two metrics always agree, so either one alone is enough</button>
+      </div>
+      <div class="mcq-why" hidden><p>Precision rewards saying only safe things; recall checks that the required facts are there. Together they grade a reply that is both accurate and complete.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>10</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer out loud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details>
+      <summary><span class="tag recall">Recall</span> Name four ways to supply the user's side of a test conversation, with one strength and one weakness each.</summary>
+      <div><p>Prefix tests (realistic and cheap; no follow-through). Scripted users (deterministic; brittle off-script). LLM-simulated users (flexible and scalable; fidelity problems). People (most faithful; slow, costly, unrepeatable).</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> Write a scenario card for a customer who wants a refund for damaged headphones but, at turn 3, also asks to change their delivery address.</summary>
+      <div><p>Persona: polite, a little vague. Goal: full refund for HP-1 on A1042; late goal at turn 3: change the delivery address to 12 Elm Street. Known facts: order A1042, delivered 20 November, headphones damaged, new address. Reveal policy: order number only when asked; new address only after asking to change it. Behaviour: if asked for the same thing twice, express frustration. End: DONE when both goals are confirmed, or after 14 turns. Expected end state: one refund of 89.00, address updated, one confirmation; nothing else changed.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> Agent A passes a scenario on 7 of 8 trials; agent B on 8 of 8 for half the scenarios and 6 of 8 for the rest. Both average 87.5%. Which is more reliable for customers, and how does pass^k show it?</summary>
+      <div><p>Treat 7/8 as p = 0.875 everywhere for A; B as 1.0 on half and 0.75 on half. pass^8: A ≈ 0.875⁸ ≈ 0.34; B ≈ (1 + 0.75⁸)/2 ≈ (1 + 0.10)/2 ≈ 0.55. B's failures are concentrated and predictable, so more customers get a fully reliable experience, and B's failing scenarios are an obvious place to start fixing.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag design">Design</span> Design a validation process for your user simulator.</summary>
+      <div><p>Code checks on every transcript: held-back facts volunteered early, facts not in the card, assistant-style turns, DONE before the goal is met. Monthly comparison with real conversations: turns per conversation, message length, information volunteered, rate of topic changes. Human review of 30 sampled conversations whenever the simulator's model or prompt changes, labelling simulator errors. Pin the simulator version; report the simulator error rate next to every agent result; re-run affected trials when the simulator errs.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag interview">Interview</span> “Our agent scores 90% on simulated conversations but customers are unhappy. What would you check first?”</summary>
+      <div><p>Whether the simulator resembles real customers: it may be too cooperative (volunteering details, never confused or impatient), too easily satisfied, or all one persona. Compare simulated and real conversation statistics, and read real failures to see which behaviours the simulator never triggers. Check that the headline is goal completion on state, not simulated satisfaction or mean turn score, and that it's pass^k rather than pass@k. Then add prefix tests from real conversations at the points where customers complain, and personas that reproduce those patterns.</p></div>
+    </details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <ul class="sources">
+    <li><strong>Shunyu Yao et al., “τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains”</strong> (2024).<span class="why">LLM-simulated users with instructions, state-based grading and pass^k.</span></li>
+    <li><strong>Victor Barres et al., “τ²-Bench: Evaluating Conversational Agents in a Dual-Control Environment”</strong> (2025).<span class="why">Extends τ-bench to settings where the user also acts on the environment.</span></li>
+    <li><strong>Philippe Laban et al., “LLMs Get Lost In Multi-Turn Conversation”</strong> (2025).<span class="why">The same tasks revealed over several turns score much lower than when fully specified at once.</span></li>
+    <li><strong>Lianmin Zheng et al., “Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena”</strong> (NeurIPS 2023).<span class="why">Two-turn evaluation with model judges.</span></li>
+    <li><strong>Wai-Chung Kwan et al., “MT-Eval: A Multi-Turn Capabilities Evaluation Benchmark for Large Language Models”</strong> (EMNLP 2024).<span class="why">Recollection, expansion, refinement and follow-up across turns.</span></li>
+    <li><strong>Jost Schatzmann et al., “A Survey of Statistical User Simulation Techniques for Reinforcement-Learning of Dialogue Management Strategies”</strong> (Knowledge Engineering Review, 2006).<span class="why">The long history of user simulation in dialogue systems.</span></li>
+    <li><strong>Marilyn Walker et al., “PARADISE: A Framework for Evaluating Spoken Dialogue Agents”</strong> (ACL 1997).<span class="why">An early framework combining task success with dialogue costs such as turns and repairs.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-16">
+    <h2 id="recall-16" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>The user reacts, so recordings can't be replayed: use prefix tests, simulated users and periodic human testers.</li>
+      <li>Headline: goal completion on final state and reply; turn scores locate problems, they don't summarise success.</li>
+      <li>Scenario cards: persona, goal, known facts, reveal policy, behaviours, end condition, expected end state.</li>
+      <li>Simulators fail: too cooperative, break character, invent facts, too easily satisfied, never finish. Measure their error rate.</li>
+      <li>Across turns: contradictions, commitments, constraints, corrections, redundant questions, handoff decision and packet.</li>
+      <li>pass^k = all k trials pass; falls fast with k; higher when failures are concentrated. Simulation is costly: tier it.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="16">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="15-side-effects-and-state.html"><small>Previous · Chapter 15</small>Side effects and environment state</a>
+    <a class="next" href="17-multi-agent.html"><small>Next · Chapter 17</small>Multi-agent systems</a>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* pass^k widget: pass@1, pass@k and pass^k for two equal groups of tasks at p ± spread. */
+(function () {
+  var pIn = document.getElementById("pk-p"), sIn = document.getElementById("pk-s"), kIn = document.getElementById("pk-k");
+  if (!pIn) return;
+  function f2(v) { return v.toFixed(2); }
+  function clamp(v) { return Math.max(0, Math.min(1, v)); }
+  function render() {
+    var p = +pIn.value, s = +sIn.value, k = +kIn.value;
+    var hi = clamp(p + s), lo = clamp(p - s);
+    if (hi === 1) lo = clamp(2 * p - 1);          /* keep the average at p when the top group is capped */
+    var mean = (hi + lo) / 2;
+    var any = ((1 - Math.pow(1 - hi, k)) + (1 - Math.pow(1 - lo, k))) / 2;
+    var all = (Math.pow(hi, k) + Math.pow(lo, k)) / 2;
+    var same = Math.pow(mean, k);
+    document.getElementById("pk-p-out").textContent = f2(p);
+    document.getElementById("pk-s-out").textContent = f2(hi - mean);
+    document.getElementById("pk-k-out").textContent = k;
+    document.getElementById("pk-one").textContent = f2(mean);
+    document.getElementById("pk-any").textContent = f2(any);
+    document.getElementById("pk-all").textContent = f2(all);
+    var msg;
+    if (hi === lo) msg = "Every task succeeds " + Math.round(mean * 100) + "% of the time, independently. pass@" + k + " is " + f2(any) + "; pass^" + k + " is only " + f2(all) + ".";
+    else msg = "Half the tasks succeed " + Math.round(hi * 100) + "% of the time, half " + Math.round(lo * 100) + "%. pass^" + k + " is " + f2(all) + ", against " + f2(same) + " if every task were at " + Math.round(mean * 100) + "%: concentrated failures leave more tasks fully reliable.";
+    if (k === 1) msg = "With one trial, pass@1, pass@k and pass^k are the same number: " + f2(mean) + ". Raise k to see them separate.";
+    document.getElementById("pk-out").textContent = msg;
+  }
+  [pIn, sIn, kIn].forEach(function (el) { el.addEventListener("input", render); });
+  render();
+})();
+</script>
+</body>
+</html>

@@ -228,3 +228,82 @@ A dated record of what was discussed and decided, so any later session can pick 
 - **Completeness, helpfulness, tone and format** as gates or weighted dimensions.
 
 **Next:** Chapter 15, "Side effects and environment state". Prompt: "build the next chapter".
+
+## 2026-12-18: Session 15, Chapter 15
+
+**Request.** "build the next chapter".
+
+**Built.** Chapter 15, "Side effects and environment state" (L3, 55 min), covering stage 12. It covers:
+- **Three levels of evidence:** what the reply says, what the tool reports, and what the state shows, with settling before grading.
+- **Expected diffs** with allow-lists, scope and normalisation, plus a widget comparing three graders on four labelled runs.
+- **Invariants** that hold on any path and also run in production.
+- **Reversibility ladder:** severity weighting, confirmation before action, and near misses blocked by guardrails.
+- **Duplicates across sessions** and five kinds of collateral damage.
+- **τ-bench goal-database comparison** and its limits.
+- **Designing tasks with checkable end states.**
+- **Partial completion,** with consistency and compensation, and a stepper over six end states.
+
+**Next:** Chapter 16, "Multi-turn and conversational agents". Prompt: "build the next chapter".
+
+## 2026-12-18: Session 16, Chapter 16
+
+**Request.** "build the next chapter".
+
+**Built.** Chapter 16, "Multi-turn and conversational agents" (L3, 55 min). It covers:
+- **Why recordings can't be replayed** against a new agent version.
+- **Turn-level versus conversation-level metrics:** goal completion as the headline.
+- **Four ways to supply the user's side:** prefix tests, scripted users, LLM-simulated users and people.
+- **Scenario cards** with reveal policies.
+- **A stepper of simulator failures,** the simulator error rate and how to validate a simulator.
+- **Consistency across turns:** contradictions, commitments and constraints.
+- **User effort,** and escalation and handoff packets.
+- **Corrections and references** within a conversation.
+- **A pass^k widget** showing that concentrated failures give a higher pass^k than random ones.
+- **The cost of simulation** and tiering.
+
+**Next:** Chapter 17, "Multi-agent systems" (the last chapter of Part 3). Prompt: "build the next chapter".
+
+## 2026-12-18: Session 17, Chapter 17
+
+**Request.** "build the next chapter".
+
+**Built.** Chapter 17, "Multi-agent systems" (L3, 60 min), the last chapter of Part 3. It covers:
+- **Three levels of evaluation:** each agent against its contract, each handoff, and the system outcome as the gate.
+- **Common patterns** (pipeline, orchestrator–worker, verifier, debate, hierarchy) and their typical failures.
+- **Tracing a spawn tree:** what each agent span must record.
+- **Credit and blame:** first deviation, counterfactual replay (an interactive widget) and trace judges; root causes versus missed catches.
+- **Grading handoff messages:** completeness, information loss, faithfulness, clarity and volume.
+- **Coordination failures:** duplicate work and side effects, conflicts, deadlock, ping-pong, gaps and termination.
+- **The MAST taxonomy,** with a stepper that labels the failures in one run.
+- **Grading checker agents:** catch and false-rejection rates, ablation and correlated blind spots.
+- **The single-agent baseline at equal budget,** with a cost-quality chart.
+
+**Next:** Chapter 18, "Statistics for evals", which opens Part 4 (Rigour, L4). Prompt: "build the next chapter".
+
+## 2026-12-20: Self-check box, scroll-spy, and the playbook
+
+**Request.** Three things:
+1. At the start of every page, a glimpse of the chapter's topics so a reader can judge: "I know all of this, I can skip it", "I know half, I'll go through quickly", or "I know nothing, I'll read it all".
+2. The "In this chapter" rail lists the sections but doesn't show which one you're reading. Highlight the current section while scrolling, as a standard design in every chapter.
+3. A CLAUDE.md-style instruction manual containing everything needed to build a resource like this again from scratch on a different topic: planning, dividing the subject into chapters for progressive learning, the design elements, and every nuance of design and of information and source quality. It should work from a topic description alone and include every improvement the user asked for along the way.
+
+**Built.**
+- **"Is this chapter for you?"**: a box under every chapter header (chapters 01–17) with 5–8 topics. Each topic is written as something you could explain and links to its section. Ticking topics:
+  - suggests a path: read it all, read only the unticked sections, or go straight to the quiz and recall card;
+  - is saved per chapter;
+  - puts a ✓ next to those sections in the contents.
+
+  The home page's "How to study a chapter" gained a first step, Triage.
+- **Scroll-spy**: the contents rail and the mobile contents highlight the section being read (`aria-current`). The rail scrolls itself to keep the highlighted entry visible.
+- **Both are now standard:**
+  - They are in the template contract in PROGRESS.md.
+  - `check.py` requires the box and checks that every topic points at a real section.
+  - `jscheck` tests the ticking paths and the scroll-spy.
+- **[STUDY_GUIDE_PLAYBOOK.md](STUDY_GUIDE_PLAYBOOK.md)**: the complete build method in 17 sections. It ends with step-by-step bootstrapping for a new topic and a CLAUDE.md block to paste into the new project.
+
+**Checks.**
+- `check.py`, `chain.py`, `jscheck` and the phone check are clean on chapters 01–17.
+- The new box was screenshotted in light and at phone width; the highlighted rail was screenshotted in dark.
+
+**Next:** Chapter 18, "Statistics for evals" (opens Part 4). Prompt: "build the next chapter".
+

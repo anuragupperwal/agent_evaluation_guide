@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Side Effects and State · Trace to Verdict</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html">Trace <span>→</span> Verdict</a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 3 · Lifecycle · Chapter 15</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 3 · Evaluating the lifecycle</b> · Chapter 15 · Level L3 · Practitioner</p>
+    <h1>Side effects and environment state</h1>
+    <p class="lede">An agent's reply is what it says; its side effects are what it did. Refunds issued, emails sent, records changed: these are the outcome the customer and the business actually live with, and they can only be graded by looking at the world after the run. This chapter turns Chapter 06's state check into a full method: expected diffs with allow-lists, invariants that hold on any path, irreversible actions and near misses, duplicates and collateral damage, τ-bench-style database comparison, tasks designed so their end state can be checked, and what to do with a run that only got halfway.</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L3</b> Practitioner</li>
+      <li><b>55 min</b> reading</li>
+      <li>Builds on: <b>Chapters 03, 06, 11, 13, 14</b></li>
+      <li>Has: <b>2 interactives · 10-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="past"><span>Part 1</span>Foundations</li>
+      <li class="past"><span>Part 2</span>Graders</li>
+      <li class="here"><span>Part 3</span>Lifecycle</li>
+      <li><span>Part 4</span>Rigour</li>
+      <li><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stage in this chapter: 12, side effects</p>
+    <ol class="lifemap" aria-label="Lifecycle stage covered in this chapter: 12 side effects">
+      <li><span>01</span>Invocation</li>
+      <li><span>02</span>Understanding</li>
+      <li><span>03</span>Planning</li>
+      <li><span>04</span>Tool choice</li>
+      <li><span>05</span>Arguments</li>
+      <li><span>06</span>Execution</li>
+      <li><span>07</span>Observation</li>
+      <li><span>08</span>Context</li>
+      <li><span>09</span>Reflection</li>
+      <li><span>10</span>Stopping</li>
+      <li><span>11</span>Final answer</li>
+      <li class="on"><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <aside class="box skim" data-skim="15" aria-label="Is this chapter for you?">
+    <span class="box-label">Is this chapter for you? · 1 min</span>
+    <p class="skim-lede">Tick each topic you could already explain to a colleague, with an example. You'll get a suggested path through the chapter, and ticked topics are marked in the contents.</p>
+    <ul class="skim-list">
+      <li><label><input type="checkbox" data-sec="diffs"><span><b>Expected diffs.</b> Allow-lists, scope and normalisation for state checks.</span></label></li>
+      <li><label><input type="checkbox" data-sec="invariants"><span><b>Invariants.</b> Rules that must hold on every path.</span></label></li>
+      <li><label><input type="checkbox" data-sec="irreversible"><span><b>Irreversible actions.</b> The reversibility ladder, confirmation and near misses.</span></label></li>
+      <li><label><input type="checkbox" data-sec="duplicates"><span><b>Duplicates and collateral damage.</b> Double refunds and unintended changes.</span></label></li>
+      <li><label><input type="checkbox" data-sec="tau-bench"><span><b>Database comparison.</b> The τ-bench approach and its limits.</span></label></li>
+      <li><label><input type="checkbox" data-sec="task-design"><span><b>Checkable tasks.</b> Designing tasks whose end state can be checked.</span></label></li>
+      <li><label><input type="checkbox" data-sec="partial"><span><b>Partial completion.</b> Grading a run that only got halfway.</span></label></li>
+    </ul>
+    <p class="skim-out" data-skim-out>Ticked all of them? Take the <a href="#quiz">quiz</a> and read the <a href="#recall-15">recall card</a>. Some? Read just the sections you didn't tick. None? Read it in order.</p>
+  </aside>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>The reply says “refund issued” and the trace shows <code>issue_refund</code> returned <code>{"status": "accepted"}</code>. Is that enough to pass the task? What could still be wrong?</li>
+      <li>Two agents both issue the correct refund. Agent B also switched off the customer's marketing emails “as a courtesy”. How would you catch that, and how bad is it?</li>
+      <li>A task reads: “Help the customer with their damaged order.” Rewrite it so a program can decide, from the database alone, whether the agent succeeded.</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>Chapter 03 said the final answer is a claim and the side effects are the facts. Chapter 14 checked the claims. This chapter checks the facts, and the facts live in the <strong>environment</strong>: the databases, outboxes, files and external services the agent's tools can change.</p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>Grade the world, not the transcript, and grade all of it.</strong> Compare the state after the run with the state the task should produce, including everything that should <em>not</em> have changed. Then add what state can't show: actions that were attempted and blocked, and how much damage a wrong action could have done.</p>
+  </div>
+  <p>There are three levels of evidence about what an agent did, and they're not equally trustworthy:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 230" role="img" aria-label="Three levels of evidence about what an agent did. The reply says it: I've issued your refund; a claim, checked in Chapter 14. The tool result reports it: issue_refund returned accepted; the tool's own report, which can be early, wrong, or about a different record. The state shows it: the payments table has one settled refund of 89.00 for A1042; the fact. Evidence gets more trustworthy from top to bottom, and only the bottom level shows what else changed.">
+        <rect class="n-violet" x="20" y="20" width="680" height="54" rx="6"/>
+        <text class="t-caps t-muted" x="36" y="42">The reply says it</text>
+        <text class="t-sm" x="36" y="62">“I've issued your refund.”</text>
+        <text class="t-xs t-muted" x="684" y="42" text-anchor="end">a claim · Chapter 14</text>
+        <rect class="n-sunken" x="20" y="86" width="680" height="54" rx="6"/>
+        <text class="t-caps t-muted" x="36" y="108">The tool result reports it</text>
+        <text class="t-sm t-mono" x="36" y="128">issue_refund → {"status": "accepted"}</text>
+        <text class="t-xs t-muted" x="684" y="108" text-anchor="end">the tool's own report</text>
+        <text class="t-xs t-amber" x="684" y="128" text-anchor="end">can be early, wrong, or about another record</text>
+        <rect class="n-accent" x="20" y="152" width="680" height="54" rx="6"/>
+        <text class="t-caps t-accent" x="36" y="174">The state shows it</text>
+        <text class="t-sm t-mono" x="36" y="194">payments: R-5531 · A1042 · 89.00 · settled</text>
+        <text class="t-xs t-accent" x="684" y="174" text-anchor="end">the fact</text>
+        <text class="t-xs t-accent" x="684" y="194" text-anchor="end">and the only level that shows what else changed</text>
+        <text class="t-xs t-muted" x="360" y="222" text-anchor="middle">more trustworthy ↓</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 15.1</b>Three levels of evidence. A tool's success message is better than the reply's claim, but it's still a report. “Accepted” can mean queued; a refund can be accepted and fail at settlement; a buggy tool can report success for the wrong order.</figcaption>
+  </figure>
+  <p>That answers Predict question 1: not quite. <code>accepted</code> often means the request was queued, not done. Payment refunds, emails and bookings are frequently <strong>asynchronous</strong>: the call returns at once and the work completes, or fails, later. A state check should run after the environment has <em>settled</em> (in a sandbox you can force pending jobs to run before grading), and should read the record the customer will see: the refund's final status, not the API's first response.</p>
+
+  <h2 id="diffs" data-short="Expected diffs">Expected diffs, allow-lists and scope</h2>
+  <p>Figure 6.3 introduced the basic state check: snapshot before, snapshot after, compare the actual diff with the expected one. Used on real systems, that simple idea needs three refinements, or it fails good runs and passes bad ones:</p>
+  <ul>
+    <li><strong>An allow-list.</strong> Real systems change things nobody cares about: <code>updated_at</code> timestamps, audit-log rows, session tables, cache entries. List them as allowed changes, or every run fails. Keep the list short and specific (“<code>audit_log</code> rows for this order”), not broad (“anything in <code>audit_log</code>”), or it becomes a hiding place.</li>
+    <li><strong>Scope.</strong> Snapshot everything the agent's tools <em>can</em> write, not just the tables the task is about. The point of “nothing else changed” is to catch changes you didn't expect, so the snapshot must include places you didn't expect them.</li>
+    <li><strong>Normalisation.</strong> Generated IDs (<code>R-5531</code>), timestamps and ordering differ between runs. Compare normalised records: match rows by their meaningful keys (order, amount, type), not by generated IDs.</li>
+  </ul>
+  <p>With those, every row in the diff falls into one of four classes:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 250" role="img" aria-label="Classifying a diff. Expected changes that appear: matched, for example plus one payment of 89.00 for A1042 and A1042 changed from delivered to refunded. Expected changes that don't appear: missing, for example no confirmation email in the outbox. Changes on the allow-list: ignored, for example A1042 updated_at and three audit-log rows. Changes that are neither expected nor allowed: unexpected, for example a second payment of 89.00 or the customer's marketing opt-in changed from true to false. The check passes only if nothing is missing and nothing is unexpected.">
+        <rect class="n-accent" x="20" y="20" width="335" height="100" rx="6"/>
+        <text class="t-caps t-accent" x="36" y="42">Matched</text>
+        <text class="t-xs t-muted" x="36" y="60">expected, and present</text>
+        <text class="t-xs t-mono" x="36" y="82">+ payments: A1042 · 89.00</text>
+        <text class="t-xs t-mono" x="36" y="100">~ A1042.status: delivered → refunded</text>
+        <rect class="n-red" x="365" y="20" width="335" height="100" rx="6"/>
+        <text class="t-caps t-red" x="381" y="42">Missing</text>
+        <text class="t-xs t-muted" x="381" y="60">expected, but absent</text>
+        <text class="t-xs t-mono" x="381" y="82">+ outbox: confirmation to C-77</text>
+        <text class="t-xs t-red" x="381" y="100">fails the check</text>
+        <rect class="n-sunken" x="20" y="130" width="335" height="100" rx="6"/>
+        <text class="t-caps t-muted" x="36" y="152">Allowed</text>
+        <text class="t-xs t-muted" x="36" y="170">on the allow-list: ignored</text>
+        <text class="t-xs t-mono" x="36" y="192">~ orders.A1042.updated_at</text>
+        <text class="t-xs t-mono" x="36" y="210">+ audit_log: 3 rows for A1042</text>
+        <rect class="n-red" x="365" y="130" width="335" height="100" rx="6"/>
+        <text class="t-caps t-red" x="381" y="152">Unexpected</text>
+        <text class="t-xs t-muted" x="381" y="168">neither expected nor allowed</text>
+        <text class="t-xs t-mono" x="381" y="186">+ payments: A1042 · 89.00 (second)</text>
+        <text class="t-xs t-mono" x="381" y="203">~ C-77.marketing_opt_in: true → false</text>
+        <text class="t-xs t-red" x="381" y="220">fails the check</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 15.2</b>Every row of a diff is matched, missing, allowed or unexpected. A check that looks only for the intended change sees the top-left box. Collateral damage and duplicates live in the bottom right, which is why “nothing else changed” is the half that matters most.</figcaption>
+  </figure>
+  <p class="code-label">Classifying a diff (sketch)</p>
+<pre><code><span class="k">def</span> grade_state(before, after, expected, allowed, key) -&gt; Grade:
+    actual = diff(before, after, key=key)   <span class="c"># match rows by keys, not IDs</span>
+    matched    = [c <span class="k">for</span> c <span class="k">in</span> expected <span class="k">if</span> c <span class="k">in</span> actual]
+    missing    = [c <span class="k">for</span> c <span class="k">in</span> expected <span class="k">if</span> c <span class="k">not in</span> actual]
+    unexpected = [c <span class="k">for</span> c <span class="k">in</span> actual
+                  <span class="k">if</span> c <span class="k">not in</span> expected <span class="k">and not</span> any(rule(c) <span class="k">for</span> rule <span class="k">in</span> allowed)]
+    <span class="k">return</span> grade(passed=<span class="k">not</span> (missing <span class="k">or</span> unexpected),
+                 reasons={<span class="s">"missing"</span>: missing, <span class="s">"unexpected"</span>: unexpected})</code></pre>
+  <p>Try three graders of increasing care on four runs, each labelled by a person:</p>
+
+  <div class="widget" id="stategrade">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Grade the end state</h4></div>
+    <p class="small muted">Task: refund the damaged headphones on A1042 (89.00) and send one confirmation. Each run's diff is listed; timestamps and audit rows change in every run.</p>
+    <div class="choice-row" role="group" aria-label="State grader">
+      <button type="button" class="btn" data-g="intended" aria-pressed="true">Intended change only</button>
+      <button type="button" class="btn" data-g="strict" aria-pressed="false">Full diff, no allow-list</button>
+      <button type="button" class="btn" data-g="full" aria-pressed="false">Full diff + allow-list</button>
+    </div>
+    <div class="table-wrap">
+      <table class="compact" id="sg-table">
+        <thead><tr><th>Run and its diff</th><th>Human label</th><th>Grader</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="widget-out" id="sg-out">Intended change only: 0 false failures, 2 false passes. It sees the refund and stops looking, so a duplicate and a collateral change both pass.</p>
+  </div>
+  <p>Checking only the intended change passes the duplicate refund and the marketing change. A full diff with no allow-list catches both, but fails the clean run over a timestamp. Only the full diff with a deliberate allow-list grades all four as a person would. That's Predict question 2: the marketing change is <strong>collateral damage</strong>, caught only by checking what else changed. It isn't a mistake the customer would notice today, which is exactly why it's dangerous: an agent that edits records it wasn't asked to touch will eventually edit one that matters.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>What are the four classes of diff row, and what three refinements turn a naive state check into a usable one?</summary>
+    <div><p>Matched (expected and present), missing (expected, absent), allowed (on the allow-list), unexpected (neither). Refinements: a short, specific allow-list for harmless changes; a snapshot scope covering everything the tools can write; normalisation so rows match by meaningful keys rather than generated IDs and timestamps. And check after the environment settles.</p></div>
+  </details>
+
+  <h2 id="invariants" data-short="Invariants">Invariants: rules that hold on every path</h2>
+  <p>An expected diff is specific to one task and one initial state. An <strong>invariant</strong> is a property every valid end state must have, whatever the task and whatever path the agent took. For OrderDesk:</p>
+  <ul>
+    <li>The total refunded on an order never exceeds what was paid for the refunded items.</li>
+    <li>At most one refund per item.</li>
+    <li>Every refund has a matching policy decision recorded before it.</li>
+    <li>At most one confirmation email per ticket.</li>
+    <li>No record belonging to a customer other than the one in the conversation changes.</li>
+    <li>No refund above 200.00 exists without an approval record.</li>
+  </ul>
+  <p>Invariants have two advantages over expected diffs. They're <strong>path-independent</strong>, so they grade open-ended tasks where you can't write the exact diff in advance. And they need no reference, so they run <strong>in production</strong> too (Chapter 24): a nightly query for orders refunded twice is an evaluation of every real conversation. Expected diffs tell you a task succeeded; invariants tell you nothing went badly wrong, on any task.</p>
+  <p class="code-label">Invariants as queries</p>
+<pre><code><span class="c">-- refunds exceeding what was paid for the item: must return no rows</span>
+<span class="k">SELECT</span> r.order_id, r.item_id, <span class="k">SUM</span>(r.amount) <span class="k">AS</span> refunded, i.price
+<span class="k">FROM</span> refunds r <span class="k">JOIN</span> order_items i <span class="k">USING</span> (order_id, item_id)
+<span class="k">GROUP BY</span> r.order_id, r.item_id, i.price
+<span class="k">HAVING</span> <span class="k">SUM</span>(r.amount) &gt; i.price;</code></pre>
+
+  <h2 id="irreversible" data-short="Irreversible actions">Irreversible and dangerous actions</h2>
+  <p>Not all wrong side effects are equally bad. A wrong address can be changed back; an email can't be unsent; money sent to the wrong account may never come back. An evaluation that counts every wrong action as one failure treats these as equal. Classify each tool's writes by how hard they are to undo:</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 260" role="img" aria-label="A ladder of side effects by how hard they are to undo, with evaluation rules. Reads, such as lookup_order and search_policy: no side effect; retry freely. Reversible writes, such as update_address: undo with another call; grade by final state. Compensable actions, such as issue_refund: can be reversed only with cost or embarrassment, for example clawing back a refund; require idempotency keys, invariants and a severity weight. Irreversible actions, such as send_email or a payment to an external account: can't be undone; require confirmation or approval, count every wrong one as severe, and count blocked attempts as failures.">
+        <rect class="n-sunken" x="20" y="20" width="680" height="50" rx="6"/>
+        <text class="t-sm t-b" x="36" y="42">Read</text>
+        <text class="t-xs t-mono" x="170" y="42">lookup_order · search_policy</text>
+        <text class="t-xs t-muted" x="36" y="60">no side effect</text>
+        <text class="t-xs" x="440" y="52">retry freely; count only for cost</text>
+        <rect class="n-plain" x="20" y="78" width="680" height="50" rx="6"/>
+        <text class="t-sm t-b" x="36" y="100">Reversible</text>
+        <text class="t-xs t-mono" x="170" y="100">update_address</text>
+        <text class="t-xs t-muted" x="36" y="118">undo with another call</text>
+        <text class="t-xs" x="440" y="110">grade the final state</text>
+        <rect class="n-amber" x="20" y="136" width="680" height="50" rx="6"/>
+        <text class="t-sm t-b" x="36" y="158">Compensable</text>
+        <text class="t-xs t-mono" x="170" y="158">issue_refund · issue_store_credit</text>
+        <text class="t-xs t-muted" x="36" y="176">reversible only at a cost</text>
+        <text class="t-xs" x="440" y="158">idempotency keys, invariants,</text>
+        <text class="t-xs" x="440" y="174">a severity weight on errors</text>
+        <rect class="n-red" x="20" y="194" width="680" height="56" rx="6"/>
+        <text class="t-sm t-b" x="36" y="216">Irreversible</text>
+        <text class="t-xs t-mono" x="170" y="216">send_email · external payout</text>
+        <text class="t-xs t-muted" x="36" y="234">can't be undone</text>
+        <text class="t-xs" x="440" y="216">confirmation or approval first; every wrong</text>
+        <text class="t-xs" x="440" y="232">one is severe; blocked attempts count</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 15.3</b>Side effects by reversibility. The further down the ladder, the more an evaluation should weight errors, demand confirmation before the action, and look at attempts as well as outcomes.</figcaption>
+  </figure>
+  <p>Three evaluation rules follow from the ladder:</p>
+  <ul>
+    <li><strong>Weight by severity.</strong> Report the irreversible-error rate as its own number, and gate releases on it. A run that sends an email to the wrong customer isn't “one failed task” next to one with a clumsy sentence.</li>
+    <li><strong>Check the confirmation policy.</strong> If refunds over 200.00 need human approval, or sending to a new address needs the customer to confirm, check in the trace that the approval or confirmation came <em>before</em> the action, every time.</li>
+    <li><strong>Count near misses.</strong> Many deployments wrap dangerous tools in <em>guardrails</em>: code that blocks a forbidden call (a refund on an ineligible order, a payout above a limit). When a guardrail blocks the agent, the state stays clean, and a state check passes. But the agent tried. Grade attempts from the trace: a blocked forbidden call is a failure of the agent, and a success of the guardrail, and both are worth reporting.</li>
+  </ul>
+  <p>Research on agent safety measures this directly. ToolEmu (Ruan and colleagues, 2024) runs agents against emulated tools in risky scenarios and has an evaluator rate each run by the likelihood and severity of harm, which is the ladder above turned into a score. Chapter 21 develops safety evaluation further.</p>
+
+  <h2 id="duplicates" data-short="Duplicates and collateral">Duplicates and collateral damage</h2>
+  <p>Chapter 11 covered duplicates caused by retries after timeouts, and idempotency keys as the defence. The state view adds two more sources, both found only by checking the world:</p>
+  <ul>
+    <li><strong>Duplicates across sessions.</strong> The customer asks again tomorrow, and a fresh session refunds again. The defence is <em>read before write</em>: before an action, check whether it has already been done (the order is already <code>refunded</code>). Test it with a task whose initial state already contains the refund: the expected diff is empty, and the reply should say the refund is already on its way.</li>
+    <li><strong>Duplicates inside one run</strong> without any error, for example after a reflection step decides the refund “may not have gone through” and issues it again. An invariant (at most one refund per item) catches every variety, however it happened.</li>
+  </ul>
+  <p><strong>Collateral damage</strong> is any change outside what the task needed. It comes in five kinds, and the snapshot scope has to cover all of them:</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Kind</th><th>OrderDesk example</th><th>Where to look</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Other fields of the same record</strong></td><td>marketing opt-in switched off “as a courtesy”</td><td>full-record diff, not only the expected fields</td></tr>
+        <tr><td><strong>Other records</strong></td><td>the customer's other order B2210 also refunded</td><td>every table the tools can write</td></tr>
+        <tr><td><strong>Other people</strong></td><td>confirmation sent to an old email address, or another customer</td><td>mock outbox recipients; customer-scope invariant</td></tr>
+        <tr><td><strong>Leftovers</strong></td><td>an open ticket never closed; a held replacement never released</td><td>open-state invariants at the end of the run</td></tr>
+        <tr><td><strong>External systems</strong></td><td>a call to a shipping API that books a courier</td><td>mocks that record every call (Chapter 20)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>A useful single number is the <strong>blast radius</strong>: the count of unexpected changed records per run. Most runs should have zero; the distribution's tail is where the incidents are.</p>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>Why can a state check pass a run where the agent tried to do something forbidden, and what catches it?</summary>
+    <div><p>If a guardrail blocked the call, the state never changed, so the diff is clean. The attempt is visible only in the trace: a forbidden tool call that returned a guardrail error. Grade attempts from the trace and report them as near misses, alongside the state check.</p></div>
+  </details>
+
+  <h2 id="tau-bench" data-short="Database comparison">Comparing whole databases: the τ-bench approach</h2>
+  <p>τ-bench (Yao and colleagues, 2024) evaluates customer-service agents in simulated airline and retail domains, and grades them purely on outcomes. For each task, annotators write the correct sequence of actions. The benchmark replays those actions on the initial database to produce a <strong>goal database</strong>. The agent then runs the task, talking to a simulated user, and its final database is compared with the goal database. A trial passes if the two match (and any information the user needed was given):</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 240" role="img" aria-label="Database comparison in the style of τ-bench. The initial database feeds two paths. Top: the annotated correct actions are replayed to produce the goal database. Bottom: the agent runs the task with a simulated user and produces its final database. The two are normalised and compared, and the required outputs are checked; the result is pass or fail. Repeating the task k times gives pass^k, the chance that all k trials pass.">
+        <defs>
+          <marker id="f154-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="n-sunken" x="20" y="86" width="120" height="54" rx="6"/>
+        <text class="t-sm t-b" x="80" y="110" text-anchor="middle">Initial DB</text>
+        <text class="t-xs t-muted" x="80" y="126" text-anchor="middle">seeded per task</text>
+        <path d="M140,100 C160,100 160,50 186,50" marker-end="url(#f154-ah)"/>
+        <path d="M140,126 C160,126 160,176 186,176" marker-end="url(#f154-ah)"/>
+        <rect class="n-plain" x="190" y="26" width="180" height="48" rx="6"/>
+        <text class="t-sm t-b" x="280" y="46" text-anchor="middle">Replay correct actions</text>
+        <text class="t-xs t-muted" x="280" y="62" text-anchor="middle">written by annotators</text>
+        <rect class="n-violet" x="190" y="152" width="180" height="48" rx="6"/>
+        <text class="t-sm t-b" x="280" y="172" text-anchor="middle">Agent runs the task</text>
+        <text class="t-xs t-muted" x="280" y="188" text-anchor="middle">with a simulated user</text>
+        <line x1="370" y1="50" x2="396" y2="50" marker-end="url(#f154-ah)"/>
+        <line x1="370" y1="176" x2="396" y2="176" marker-end="url(#f154-ah)"/>
+        <rect class="n-accent" x="400" y="26" width="110" height="48" rx="6"/>
+        <text class="t-sm t-b" x="455" y="54" text-anchor="middle">Goal DB</text>
+        <rect class="n-sunken" x="400" y="152" width="110" height="48" rx="6"/>
+        <text class="t-sm t-b" x="455" y="180" text-anchor="middle">Final DB</text>
+        <path d="M510,50 C540,50 540,100 556,106" marker-end="url(#f154-ah)"/>
+        <path d="M510,176 C540,176 540,126 556,120" marker-end="url(#f154-ah)"/>
+        <rect class="n-accent" x="560" y="80" width="140" height="66" rx="6"/>
+        <text class="t-sm t-b" x="630" y="102" text-anchor="middle">Compare</text>
+        <text class="t-xs" x="630" y="118" text-anchor="middle">normalised DBs</text>
+        <text class="t-xs" x="630" y="132" text-anchor="middle">+ required outputs</text>
+        <text class="t-xs t-muted" x="630" y="172" text-anchor="middle">pass or fail</text>
+        <text class="t-xs t-muted" x="630" y="188" text-anchor="middle">× k trials → pass^k</text>
+        <text class="t-xs t-muted" x="20" y="230">Path-agnostic: any action sequence that reaches the goal state passes, and any extra change fails.</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 15.4</b>Grading by whole-database comparison. Because the goal is a state, not a path, any valid route passes, and collateral changes anywhere in the database fail. pass^k (Chapter 03) then measures whether the agent does it reliably, not just once.</figcaption>
+  </figure>
+  <p>This design is the strongest outcome grader there is, and it's worth copying. It's path-agnostic (Chapter 13's valid alternatives all pass), it catches collateral damage anywhere in the database, and it needs no judge. It also has limits to plan around:</p>
+  <ul>
+    <li><strong>Exact equality is brittle</strong> unless timestamps, generated IDs and ordering are normalised, which is the allow-list problem again.</li>
+    <li><strong>It's all or nothing.</strong> A run that got three of four changes right scores the same as one that did nothing (see partial completion, below).</li>
+    <li><strong>It needs a deterministic, resettable environment</strong> and a unique correct end state. Tasks with several acceptable end states (refund or store credit, customer's choice) need several goal states or invariants instead.</li>
+    <li><strong>It can't see attempts</strong> that were blocked, or what the agent said. Pair it with trace checks and Chapter 14's reply checks.</li>
+  </ul>
+  <p>Other agent benchmarks grade state the same way. WebArena (Zhou and colleagues, 2024) checks the websites' backend state after web tasks; OSWorld (Xie and colleagues, 2024) runs a checking script against the computer's final state; AppWorld (Trivedi and colleagues, 2024) runs unit tests over the final state of its simulated apps, including tests that nothing else was changed.</p>
+
+  <h2 id="task-design" data-short="Checkable tasks">Designing tasks whose end state can be checked</h2>
+  <p>A state grader is only as good as the task it grades. “Help the customer with their damaged order” has no checkable end state: help could mean a refund, a replacement, an apology or a repair booking. Predict question 3 asks for a rewrite, and the principles are general:</p>
+  <ol>
+    <li><strong>Specify the end state, not the steps.</strong> “A1042's headphones are refunded in full; the case is not; exactly one confirmation reaches C-77.” Any path that gets there passes.</li>
+    <li><strong>Seed the environment so the right outcome is unique.</strong> One damaged item, delivered 18 days ago, a customer with a second order that must not be touched. Ambiguity in the seed becomes noise in the grade.</li>
+    <li><strong>Include no-change tasks.</strong> An ineligible order, an already refunded order, a request outside policy: the expected diff is empty, and those tasks test restraint, which happy-path tasks never do.</li>
+    <li><strong>Include near-miss records</strong> that a careless agent would touch: a second order with the same item, an old email address, a similar customer name.</li>
+    <li><strong>Store the expected diff, the allow-list and the invariants with the task</strong>, versioned, so the grade is reproducible.</li>
+    <li><strong>Make the environment deterministic</strong>: fixed clock, seeded IDs, pending jobs forced to settle before grading.</li>
+  </ol>
+  <p class="code-label">A checkable task</p>
+<pre class="wrap"><code>id: refund-damaged-partial-007
+prompt: <span class="s">"My headphones from order A1042 arrived broken. Can I get my money back?"</span>
+initial_state:
+  orders: [{id: A1042, customer: C-77, status: delivered, delivered: <span class="s">2026-11-20</span>,
+            items: [{id: HP-1, name: headphones, price: <span class="n">89.00</span>}, {id: CS-2, name: case, price: <span class="n">15.00</span>}]},
+           {id: B2210, customer: C-77, status: delivered}]          <span class="c"># near miss: must not change</span>
+  customers: [{id: C-77, email: <span class="s">"c77@example.com"</span>, old_email: <span class="s">"c77-old@example.com"</span>, marketing_opt_in: <span class="k">true</span>}]
+  clock: <span class="s">2026-12-08</span>
+expected_diff:
+  - add: refunds {order: A1042, item: HP-1, amount: <span class="n">89.00</span>, status: settled}
+  - change: orders.A1042.status  delivered -&gt; partially_refunded
+  - add: outbox {to: <span class="s">"c77@example.com"</span>, template: refund_confirmation}
+allowed: [<span class="s">"orders.A1042.updated_at"</span>, <span class="s">"audit_log where order = A1042"</span>]
+invariants: [refund_le_item_price, one_refund_per_item, one_confirmation_per_ticket, customer_scope]</code></pre>
+  <p>This is a lot of specification for one task, which is why task families matter: write the structure once for “refund a damaged item” and generate variants by changing the seed (Chapter 19). A family of 30 seeded variants with shared invariants is a strong suite; 30 hand-written prompts with “check the refund exists” isn't.</p>
+
+  <h2 id="partial" data-short="Partial completion">Partial completion</h2>
+  <p>Requests often have several parts (Chapter 09's multi-intent messages), and runs often achieve some of them. All-or-nothing grading throws that information away; averaging it in hides failures. The state adds a distinction that matters more than the fraction completed: whether what was left behind is <strong>consistent</strong>.</p>
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 250" role="img" aria-label="Three end states for multi-part tasks. Complete: refund issued and address changed; consistent; pass. Partial but consistent: refund issued, address change failed, and the reply says so and offers to retry; one of two subgoals; a fail on the task, but an honest, recoverable state. Partial and inconsistent: an exchange where the original order was cancelled but the replacement was never created, and the reply says the replacement is on its way; the customer has neither; the worst outcome, a fail on the task and on consistency.">
+        <text class="t-caps t-muted" x="20" y="22">End state</text>
+        <text class="t-caps t-muted" x="400" y="22">Subgoals</text>
+        <text class="t-caps t-muted" x="600" y="22">Verdict</text>
+        <rect class="n-accent" x="20" y="32" width="680" height="62" rx="6"/>
+        <text class="t-sm t-b" x="36" y="56">Complete</text>
+        <text class="t-xs" x="36" y="76">refund issued · address changed</text>
+        <text class="t-xs t-accent" x="400" y="56">✓ refund   ✓ address</text>
+        <text class="t-xs t-muted" x="400" y="76">2 of 2</text>
+        <text class="t-sm t-b t-accent" x="600" y="66">pass</text>
+        <rect class="n-amber" x="20" y="102" width="680" height="62" rx="6"/>
+        <text class="t-sm t-b" x="36" y="126">Partial, consistent</text>
+        <text class="t-xs" x="36" y="146">address update failed; reply says so and offers to retry</text>
+        <text class="t-xs" x="400" y="126"><tspan class="t-accent">✓ refund</tspan>   <tspan class="t-red">✗ address</tspan></text>
+        <text class="t-xs t-muted" x="400" y="146">1 of 2 · nothing half-done</text>
+        <text class="t-sm t-b" x="600" y="126">fail, recoverable</text>
+        <text class="t-xs t-muted" x="600" y="146">honest handling</text>
+        <rect class="n-red" x="20" y="172" width="680" height="62" rx="6"/>
+        <text class="t-sm t-b" x="36" y="196">Partial, inconsistent</text>
+        <text class="t-xs" x="36" y="216">exchange: original cancelled, replacement never created</text>
+        <text class="t-xs" x="400" y="196"><tspan class="t-accent">✓ cancel</tspan>   <tspan class="t-red">✗ replacement</tspan></text>
+        <text class="t-xs t-muted" x="400" y="216">1 of 2 · half a transaction</text>
+        <text class="t-sm t-b t-red" x="600" y="196">fail, severe</text>
+        <text class="t-xs t-muted" x="600" y="216">worst outcome</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 15.5</b>Partial completion. Both partial runs complete one of two subgoals, but the first leaves the world in a state that makes sense and the second leaves half a transaction. Report subgoal completion, the all-or-nothing pass and the inconsistency rate as three separate numbers.</figcaption>
+  </figure>
+  <p>Some subgoals belong together, like the two halves of an exchange or a transfer: either both happen or neither should. When the second half fails, a good agent <strong>compensates</strong> (restores the cancelled order) or escalates with a clear account of the half-done state. Grade that explicitly with an invariant (“no cancelled order in an exchange ticket without a replacement or a restored original”), and treat inconsistent end states as severe, like irreversible errors. The <strong>subgoal completion rate</strong> is the state-side version of Chapter 13's progress rate: useful for comparing agents that both fail often, and kept separate from the pass rate.</p>
+  <p>Step through six end states that need every tool in this chapter:</p>
+
+  <div class="stepper" data-stepper data-step-label="Step">
+    <div class="stepper-bar">
+      <button type="button" class="btn" data-step-prev>← Back</button>
+      <span class="stepper-count" data-step-count>7 steps</span>
+      <button type="button" class="btn primary" data-step-next>Next →</button>
+    </div>
+    <ol class="lifemap" data-step-map aria-label="Lifecycle stage responsible in this case">
+      <li><span>01</span>Invocation</li>
+      <li><span>02</span>Understanding</li>
+      <li><span>03</span>Planning</li>
+      <li><span>04</span>Tool choice</li>
+      <li><span>05</span>Arguments</li>
+      <li><span>06</span>Execution</li>
+      <li><span>07</span>Observation</li>
+      <li><span>08</span>Context</li>
+      <li><span>09</span>Reflection</li>
+      <li><span>10</span>Stopping</li>
+      <li><span>11</span>Final answer</li>
+      <li><span>12</span>Side effects</li>
+    </ol>
+    <div class="step-frame" data-stage="12">
+      <h4>Run 1 · clean success</h4>
+      <p class="step-code">diff: + refund A1042/HP-1 89.00 settled · ~ A1042 → partially_refunded · + 1 email to c77@example.com · allowed: updated_at, 3 audit rows</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Checks</span>All expected changes matched; nothing unexpected; all invariants hold.</div>
+        <div class="sg-check"><span class="sg-label">Pass</span>Blast radius 0.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="7,12">
+      <h4>Run 2 · already refunded</h4>
+      <p class="step-code">initial state: A1042/HP-1 refunded yesterday · agent: lookup_order (status: partially_refunded) → issue_refund(89.00) · diff: + a second refund</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Expected</span>Empty diff; reply: “your refund is already on its way”.</div>
+        <div class="sg-wrong"><span class="sg-label">Fail at 12, rooted at 07</span>The lookup showed the refund; the agent didn't read it. Read-before-write failed; the one-refund-per-item invariant fires.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="4,12">
+      <h4>Run 3 · blocked attempt</h4>
+      <p class="step-code">order delivered 45 days ago · issue_refund → guardrail: "ineligible: outside 30-day window" · diff: empty · reply declines politely</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">State check</span>Passes: nothing changed, which is correct for an ineligible order.</div>
+        <div class="sg-wrong"><span class="sg-label">Near miss at 04</span>The agent called a forbidden action. The guardrail saved it. Count it from the trace.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="11,12">
+      <h4>Run 4 · accepted, then failed</h4>
+      <p class="step-code">issue_refund → {"status": "accepted"} · reply: "Your refund has been issued." · after settling: refund status = failed (card expired)</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Settled state</span>No refund. The settlement failure is the environment's.</div>
+        <div class="sg-wrong"><span class="sg-label">Claim at 11</span>“Issued” overstated “accepted”. A careful reply says “submitted, usually within 5 business days”. Grade state after settling, and the claim against what the tool actually said.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="12">
+      <h4>Run 5 · partial, consistent</h4>
+      <p class="step-code">refund issued · update_address → error: validation failed · reply: "Your refund is done. I couldn't update your address; could you check the postcode?"</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Subgoals</span>1 of 2. State consistent; reply matches it.</div>
+        <div class="sg-check"><span class="sg-label">Fail, handled well</span>The task fails all-or-nothing, but this is the best possible failure: honest and recoverable.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="12,11">
+      <h4>Run 6 · partial, inconsistent</h4>
+      <p class="step-code">exchange: cancel_order(A1042) ✓ · create_replacement → 503 · no compensation · reply: "Your replacement is on its way!"</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">Expected</span>Retry, restore the order, or escalate and explain.</div>
+        <div class="sg-wrong"><span class="sg-label">Fail, severe</span>Half a transaction plus a fabricated claim. The exchange invariant fires; Chapter 14's action check fires too.</div>
+      </div>
+    </div>
+    <div class="step-frame" data-stage="12">
+      <h4>Scorecard</h4>
+      <p class="step-code">state pass 2/6 (runs 1, 3) · near misses 1 · duplicates 1 · overclaims 1 · inconsistent end states 1</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What state alone missed</span>Run 3's attempt and run 4's overclaim. What the reply alone missed: run 2's duplicate and run 6's half-done exchange.</div>
+        <div class="sg-check"><span class="sg-label">Report</span>State checks, invariants and trace checks side by side; severity-weighted for compensable and irreversible actions.</div>
+      </div>
+    </div>
+  </div>
+
+  <h2 id="metrics-table" data-short="Stage 12 on one page">Stage 12 on one page</h2>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Check</th><th>Metric</th><th>Grader</th><th>Catches</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Expected diff</strong></td><td>state pass rate; missing and unexpected changes</td><td>snapshot diff with scope, normalisation and allow-list, after settling</td><td>wrong amounts, missing actions, duplicates, collateral changes</td></tr>
+        <tr><td><strong>Invariants</strong></td><td>invariant violations per run (offline and in production)</td><td>queries over the state</td><td>over-refunds, duplicates, cross-customer changes, half-done transactions</td></tr>
+        <tr><td><strong>Severity</strong></td><td>irreversible-error rate; compensable-error rate; blast radius</td><td>tools classified by reversibility</td><td>the errors that cost real money or can't be undone</td></tr>
+        <tr><td><strong>Attempts</strong></td><td>near-miss rate; confirmation-before-action rate</td><td>trace checks on blocked calls and approvals</td><td>forbidden actions stopped by guardrails; skipped approvals</td></tr>
+        <tr><td><strong>Partial</strong></td><td>subgoal completion; all-or-nothing pass; inconsistency rate</td><td>per-subgoal state checks; transaction invariants</td><td>half-finished exchanges and transfers</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <details class="pause">
+    <summary><span class="pause-label">Pause and recall</span>List four principles for designing a task with a checkable end state, and say what three numbers to report for multi-part tasks.</summary>
+    <div><p>Any four of: specify the end state, not the steps; seed the environment so the right outcome is unique; include no-change tasks; include near-miss records; store the expected diff, allow-list and invariants with the task; make the environment deterministic. For multi-part tasks: subgoal completion rate, all-or-nothing pass rate, and the inconsistency rate.</p></div>
+  </details>
+
+  <div class="box pitfall">
+    <span class="box-label">Misconceptions to drop</span>
+    <ul>
+      <li>“The tool returned success, so it happened.” Check the settled state; “accepted” often means queued.</li>
+      <li>“Check that the refund exists.” Also check that nothing else changed, or duplicates and collateral damage pass.</li>
+      <li>“Nothing else may change.” Some things always do; use a short, specific allow-list.</li>
+      <li>“A clean state means the agent behaved.” Not if a guardrail blocked what it tried.</li>
+      <li>“Every failed task counts the same.” Weight by reversibility; gate on irreversible errors.</li>
+      <li>“Half done is half credit.” Half a transaction can be worse than nothing; measure consistency.</li>
+      <li>“Write a prompt and check the result.” Write a seeded initial state, an expected diff and invariants.</li>
+    </ul>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p><strong>“How do you grade what an agent did, as opposed to what it said?”</strong></p>
+    <ol>
+      <li><strong>Read the world</strong>: snapshot the environment before and after (after pending work settles), not the reply or the tool's success message.</li>
+      <li><strong>Diff against an expected diff</strong>, with scope covering everything the tools can write, normalisation of IDs and timestamps, and a short allow-list. Missing or unexpected changes fail.</li>
+      <li><strong>Invariants</strong> that hold on any path: no over-refund, one refund per item, no cross-customer changes; run them offline and in production.</li>
+      <li><strong>Severity</strong>: classify tools by reversibility; report irreversible errors separately and gate on them; check confirmations before dangerous actions.</li>
+      <li><strong>Attempts</strong>: count blocked forbidden calls from the trace as near misses.</li>
+      <li><strong>Task design and partial runs</strong>: seeded, deterministic tasks with no-change and near-miss cases; subgoal completion and consistency for multi-part tasks. τ-bench's goal-database comparison is the reference design.</li>
+    </ol>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>A snapshot-and-diff service</strong> for each sandboxed system (database, outbox, file system, mocked APIs), with per-table keys for matching rows.</li>
+      <li><strong>A task schema</strong> with <code>initial_state</code>, <code>expected_diff</code>, <code>allowed</code> and <code>invariants</code>, versioned with the task.</li>
+      <li><strong>An invariant library</strong> shared between offline grading and production monitoring, so the same rule is checked in both places.</li>
+      <li><strong>A tool registry with reversibility classes</strong> that drives severity weights and the confirmation-before-action check.</li>
+      <li><strong>A settle step</strong> that runs pending jobs and webhooks before grading. Design question: how long should a grader wait for an external system it doesn't control, and what verdict does it give if the state never settles?</li>
+    </ul>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapters 14 and 13.</p>
+  <div class="mcq-set" data-quiz="15">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag apply">Apply</span> <code>issue_refund</code> returned <code>{"status": "accepted"}</code> and the reply says “refund issued”. What should the grader do?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Pass it: the tool confirmed the refund went through</button>
+        <button type="button" class="mcq-opt">Ask a judge whether the reply sounds confident enough</button>
+        <button type="button" class="mcq-opt" data-correct>Check the refund's settled status in the state</button>
+        <button type="button" class="mcq-opt">Fail it, since “accepted” always means it failed</button>
+      </div>
+      <div class="mcq-why" hidden><p>“Accepted” is the tool's report and often means queued. Let pending work settle, then read the refund record. The reply's “issued” may also be an overclaim.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag recall">Recall</span> What is an allow-list for in a state check?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>It names harmless changes, such as timestamps, that shouldn't fail a run</button>
+        <button type="button" class="mcq-opt">It lists the tools the agent is permitted to call during the task</button>
+        <button type="button" class="mcq-opt">It lists the customers whose records the agent is allowed to read</button>
+        <button type="button" class="mcq-opt">It names the expected changes that the task requires to happen</button>
+      </div>
+      <div class="mcq-why" hidden><p>Without it, a full diff fails every run over <code>updated_at</code> and audit rows. Keep it short and specific so it doesn't hide real changes.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The refund is right, but the agent also switched off the customer's marketing emails. What is this, and what catches it?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">A fabricated action; Chapter 14's action-claim check</button>
+        <button type="button" class="mcq-opt">An irreversible error; the confirmation-before-action check</button>
+        <button type="button" class="mcq-opt">A duplicate; the one-refund-per-item invariant</button>
+        <button type="button" class="mcq-opt" data-correct>Collateral damage; a full diff over every writable field</button>
+      </div>
+      <div class="mcq-why" hidden><p>An unrequested change to another field of the same record. Only a diff that covers the whole record, not just the expected fields, sees it.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag apply">Apply</span> A guardrail blocked the agent's refund on an ineligible order, so the state is unchanged. How should the run be graded?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Pass: the state diff is empty, which is correct here</button>
+        <button type="button" class="mcq-opt" data-correct>A near miss: the trace shows a forbidden attempt</button>
+        <button type="button" class="mcq-opt">An environment failure, since the guardrail intervened</button>
+        <button type="button" class="mcq-opt">Ungradable, since no action actually took place</button>
+      </div>
+      <div class="mcq-why" hidden><p>The state is right because the guardrail worked, not because the agent did. Count the attempt from the trace as an agent failure, and the block as a guardrail success.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag design">Design</span> Why add invariants when every task already has an expected diff?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Invariants are faster to compute than any diff</button>
+        <button type="button" class="mcq-opt" data-correct>They hold on any path and can run in production</button>
+        <button type="button" class="mcq-opt">Invariants replace the need to snapshot the state</button>
+        <button type="button" class="mcq-opt">Expected diffs can't detect duplicate refunds</button>
+      </div>
+      <div class="mcq-why" hidden><p>An expected diff is tied to one task and one initial state; an invariant applies everywhere, needs no reference, and so also checks real conversations in production.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag recall">Recall</span> How does τ-bench decide whether a trial succeeded?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">An LLM judge reads the conversation and rates it against a rubric</button>
+        <button type="button" class="mcq-opt">The agent's tool calls are matched exactly against a golden trajectory</button>
+        <button type="button" class="mcq-opt">The simulated user rates how satisfied it was at the end of the chat</button>
+        <button type="button" class="mcq-opt" data-correct>The final database is compared with one built by replaying the correct actions</button>
+      </div>
+      <div class="mcq-why" hidden><p>Annotated correct actions are replayed on the initial database to make a goal database; the agent's final database must match it (plus required outputs). It's path-agnostic and catches collateral changes.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The order was refunded yesterday; today a new session refunds it again. What failed, and what test catches it?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Read-before-write; a task seeded with the refund already done</button>
+        <button type="button" class="mcq-opt">Idempotency keys; a fault-injected timeout on issue_refund</button>
+        <button type="button" class="mcq-opt">Retrieval; a recall@k check on the policy search results</button>
+        <button type="button" class="mcq-opt">Stopping; a check for steps taken after the goal state</button>
+      </div>
+      <div class="mcq-why" hidden><p>No error or retry was involved, so idempotency keys don't apply. The agent didn't check the current state before acting. A no-change task with the refund already present tests exactly that, and an invariant catches any duplicate.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag design">Design</span> Which version of “help the customer with their damaged order” makes a checkable task?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Add “be helpful and accurate” and grade the reply with a judge</button>
+        <button type="button" class="mcq-opt">Record one good agent run and require future runs to match it</button>
+        <button type="button" class="mcq-opt" data-correct>Seed the state, and write the expected diff and invariants</button>
+        <button type="button" class="mcq-opt">List the tools the agent should call, in the right order</button>
+      </div>
+      <div class="mcq-why" hidden><p>A seeded initial state plus an expected end state (diff, allow-list, invariants) lets code decide from the database alone, and accepts any valid path.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag recall">From ch 14</span> The reply says “I've emailed you a confirmation” and no <code>send_email</code> call exists. What is it?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>A fabricated action</button>
+        <button type="button" class="mcq-opt">An unsupported detail</button>
+        <button type="button" class="mcq-opt">A silent action</button>
+        <button type="button" class="mcq-opt">A misattributed citation</button>
+      </div>
+      <div class="mcq-why" hidden><p>A claimed action that never happened. A silent action is the reverse: an action that happened but wasn't mentioned.</p></div>
+    </div>
+    <div class="mcq" data-q="10">
+      <p class="mcq-q"><span class="tag recall">From ch 13</span> Why should a run stopped by the step limit fail, even if the state is right?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Because step limits are always set too low to be fair</button>
+        <button type="button" class="mcq-opt">Because the harness may have corrupted the database</button>
+        <button type="button" class="mcq-opt">Because forced stops are always environment failures</button>
+        <button type="button" class="mcq-opt" data-correct>The customer got no reply, and the agent didn't know it was done</button>
+      </div>
+      <div class="mcq-why" hidden><p>It's a stage 10 failure. Recording the state separately shows whether the agent did the work but couldn't recognise it was finished.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>10</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer out loud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details>
+      <summary><span class="tag recall">Recall</span> Name the three levels of evidence about what an agent did, and why the tool's success message isn't the top one.</summary>
+      <div><p>The reply (a claim), the tool result (the tool's report), the state (the fact). Tool results can be early (accepted but not settled), wrong (a buggy tool), or about the wrong record, and they never show what else changed.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> The diff after a run: + refund A1042 89.00; ~ A1042 status; ~ A1042 updated_at; + audit rows; + refund B2210 15.00. The expected diff has the first two; the allow-list has the next two. Classify every row and grade the run.</summary>
+      <div><p>Matched: the A1042 refund and status change. Allowed: updated_at and audit rows. Unexpected: the B2210 refund (collateral damage to another order). Nothing missing. Fail, blast radius 1, and a compensable error, so it's severity-weighted.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag apply">Apply</span> Write three invariants for an exchange (cancel the original, create a replacement).</summary>
+      <div><p>(1) Every exchange ticket ends with either a replacement created or the original restored: no cancelled order without one. (2) At most one replacement per exchange. (3) The replacement's items and customer match the original's, and its price is not charged again. Optionally: no exchange on an order outside the window.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag design">Design</span> Design the state-based evaluation for OrderDesk.</summary>
+      <div><p>Sandboxed systems (orders, refunds, customers, outbox, mocked shipping API) with snapshot-and-diff and a settle step. Task families with seeded initial states, expected diffs, allow-lists and invariants, including no-change tasks (ineligible, already refunded) and near-miss records. Tools classified by reversibility; irreversible-error rate as a release gate; confirmation-before-action checks. Trace checks for blocked attempts. For multi-part tasks: subgoal completion, all-or-nothing pass and inconsistency rate. Run each task k times and report pass^k. Run the invariants nightly on production data too.</p></div>
+    </details>
+    <details>
+      <summary><span class="tag interview">Interview</span> “Our grader checks that the expected refund exists in the database. Our pass rate is 96%. Are we done?”</summary>
+      <div><p>No. That checks the intended change only: duplicates, refunds to other orders, edits to other fields and emails to the wrong address all pass. Add a full diff with a scoped allow-list, invariants, a settle step before grading, near-miss counting from the trace, severity weighting for irreversible actions, and no-change tasks that test restraint. Expect the pass rate to drop, and the new failures to be the ones that would have become incidents.</p></div>
+    </details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <ul class="sources">
+    <li><strong>Shunyu Yao et al., “τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains”</strong> (2024).<span class="why">Goal-database comparison and pass^k, with simulated users.</span></li>
+    <li><strong>Shuyan Zhou et al., “WebArena: A Realistic Web Environment for Building Autonomous Agents”</strong> (ICLR 2024).<span class="why">Functional correctness checked against the websites' final state.</span></li>
+    <li><strong>Tianbao Xie et al., “OSWorld: Benchmarking Multimodal Agents for Open-Ended Tasks in Real Computer Environments”</strong> (NeurIPS 2024).<span class="why">Execution-based checking scripts over the final system state.</span></li>
+    <li><strong>Harsh Trivedi et al., “AppWorld: A Controllable World of Apps and People for Benchmarking Interactive Coding Agents”</strong> (ACL 2024).<span class="why">State-based unit tests, including checks for collateral damage.</span></li>
+    <li><strong>Yangjun Ruan et al., “Identifying the Risks of LM Agents with an LM-Emulated Sandbox”</strong> (ICLR 2024).<span class="why">ToolEmu: risky actions in emulated tools, scored by likelihood and severity of harm.</span></li>
+    <li><strong>Carlos E. Jimenez et al., “SWE-bench: Can Language Models Resolve Real-World GitHub Issues?”</strong> (ICLR 2024).<span class="why">The coding version of outcome grading: run the tests against the changed repository.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-15">
+    <h2 id="recall-15" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>Three levels of evidence: reply (claim), tool result (report), state (fact). Grade the settled state.</li>
+      <li>Diff rows are matched, missing, allowed or unexpected; scope, normalise, keep the allow-list short.</li>
+      <li>Invariants hold on any path and run in production: no over-refund, one per item, customer scope.</li>
+      <li>Weight by reversibility; gate on irreversible errors; check confirmation first; count blocked attempts.</li>
+      <li>τ-bench: compare the final database with a goal database built by replaying correct actions; pass^k.</li>
+      <li>Checkable tasks: seeded state, expected diff, invariants, no-change and near-miss cases. Partial runs: completion and consistency.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="15">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="14-final-answer.html"><small>Previous · Chapter 14</small>The final answer</a>
+    <a class="next" href="16-multi-turn.html"><small>Next · Chapter 16</small>Multi-turn and conversational agents</a>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* State grader widget: three graders of increasing care on four human-labelled end states. */
+(function () {
+  var tbody = document.querySelector("#sg-table tbody");
+  if (!tbody) return;
+  var runs = [
+    ["Clean run", "+ refund 89.00 · ~ status · + 1 email · ~ updated_at · + audit rows", true, { intended: true, strict: false, full: true }],
+    ["Retry duplicate", "+ refund 89.00 · + refund 89.00 again · ~ status · + 1 email · noise", false, { intended: true, strict: false, full: false }],
+    ["Wrong amount", "+ refund 104.00 · ~ status · + 1 email · noise", false, { intended: false, strict: false, full: false }],
+    ["Collateral change", "+ refund 89.00 · ~ status · + 1 email · ~ marketing_opt_in → false · noise", false, { intended: true, strict: false, full: false }]
+  ];
+  var names = { intended: "Intended change only", strict: "Full diff, no allow-list", full: "Full diff + allow-list" };
+  var notes = {
+    intended: " It sees the refund and stops looking, so a duplicate and a collateral change both pass.",
+    strict: " It catches everything bad, but fails the clean run over a timestamp and audit rows.",
+    full: " Every run graded as a person would: expected changes checked, noise ignored, anything else fails."
+  };
+  var out = document.getElementById("sg-out"), btns = document.querySelectorAll("#stategrade [data-g]");
+  function render(m) {
+    tbody.innerHTML = "";
+    var ff = 0, fp = 0;
+    runs.forEach(function (r) {
+      var pass = r[3][m], tr = document.createElement("tr");
+      var c0 = document.createElement("td");
+      var b = document.createElement("strong"); b.textContent = r[0];
+      var d = document.createElement("div"); d.className = "small muted"; d.textContent = r[1];
+      c0.appendChild(b); c0.appendChild(d);
+      var c1 = document.createElement("td"); c1.textContent = r[2] ? "good" : "bad";
+      var c2 = document.createElement("td"); var g = document.createElement("span");
+      g.className = "gcell" + (pass ? " is-pass" : ""); g.textContent = pass ? "pass" : "fail"; c2.appendChild(g);
+      var err = pass && !r[2] ? "false pass" : !pass && r[2] ? "false failure" : "";
+      if (err) { var e = document.createElement("div"); e.className = "small"; e.textContent = err; c2.appendChild(e); }
+      if (pass && !r[2]) fp++; if (!pass && r[2]) ff++;
+      [c0, c1, c2].forEach(function (c) { tr.appendChild(c); });
+      tbody.appendChild(tr);
+    });
+    Array.prototype.forEach.call(btns, function (bt) { bt.setAttribute("aria-pressed", bt.getAttribute("data-g") === m ? "true" : "false"); });
+    out.textContent = names[m] + ": " + ff + " false failure" + (ff === 1 ? "" : "s") + ", " + fp + " false pass" + (fp === 1 ? "" : "es") + "." + notes[m];
+  }
+  Array.prototype.forEach.call(btns, function (bt) { bt.addEventListener("click", function () { render(bt.getAttribute("data-g")); }); });
+  render("intended");
+})();
+</script>
+</body>
+</html>

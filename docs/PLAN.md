@@ -1,8 +1,10 @@
 # Plan: a visual study guide to agent evaluation
 
-Status: **confirmed and in progress** (2026-11-27). Sessions 1–14 are done: the design system, the home page, and Chapters 01–14 (Parts 1 and 2 complete; Part 3 in progress). The guide lives at the repository root; this `docs/` folder sits next to it.
+Status: **confirmed and in progress** (2026-11-27). Sessions 1–17 are done: the design system, the home page, and Chapters 01–17 (Parts 1–3 complete; Part 4 next). The guide lives at the repository root; this `docs/` folder sits next to it.
 
 The detailed, per-chapter contract (scope of every chapter, template rules, release steps, how to run the checks) is in **`PROGRESS.md`** at the repository root. This file is the high-level plan and the decisions behind it.
+
+The reusable method behind the whole guide (planning, curriculum design, chapter recipe, design system, figure and widget rules, content quality, tools, workflow, and every piece of feedback received) is in **[STUDY_GUIDE_PLAYBOOK.md](STUDY_GUIDE_PLAYBOOK.md)**, written so a new guide on any topic can be built from a topic description alone.
 
 ## Goal
 
@@ -47,7 +49,7 @@ Plan, Act and Update repeat once per step. Cross-cutting at every stage: cost an
 
 ## What every chapter contains
 
-Header with level chip, reading time, part strip and lifecycle mini-map → **Predict first** box → short sections with 4–7 SVG figures, worked numbers and OrderDesk traces → **Supporting concept** boxes → **Pause and recall** prompts (≥ 3) → **interactive widgets or steppers** where they teach something → **Misconceptions**, **In interviews** and **In your evaluation framework** boxes → **multiple-choice quiz** (8–10 questions, instant feedback and explanation, score saved and shown on the home page; from ch02, 2–3 questions review earlier chapters) → **open questions** (4–5) → sources → **recall card** → "I can explain this" toggle → pager.
+Header with level chip, reading time, part strip and lifecycle mini-map → **Is this chapter for you?** self-check (topics linked to sections; suggests a reading path) → contents rail with the current section highlighted (scroll-spy) → **Predict first** box → short sections with 4–7 SVG figures, worked numbers and OrderDesk traces → **Supporting concept** boxes → **Pause and recall** prompts (≥ 3) → **interactive widgets or steppers** where they teach something → **Misconceptions**, **In interviews** and **In your evaluation framework** boxes → **multiple-choice quiz** (8–10 questions, instant feedback and explanation, score saved and shown on the home page; from ch02, 2–3 questions review earlier chapters) → **open questions** (4–5) → sources → **recall card** → "I can explain this" toggle → pager.
 
 ## Build schedule
 
@@ -65,6 +67,9 @@ Header with level chip, reading time, part strip and lifecycle mini-map → **Pr
 - **Session 12 (done, 2026-12-18):** Chapter 12, Retrieval, context and memory.
 - **Session 13 (done, 2026-12-18):** Chapter 13, Trajectories.
 - **Session 14 (done, 2026-12-18):** Chapter 14, The final answer.
-- **Sessions 15–28:** one chapter each, in order. To start one, say "build the next chapter".
+- **Session 15 (done, 2026-12-18):** Chapter 15, Side effects and environment state.
+- **Session 16 (done, 2026-12-18):** Chapter 16, Multi-turn and conversational agents.
+- **Session 17 (done, 2026-12-18):** Chapter 17, Multi-agent systems (Part 3 complete).
+- **Sessions 18–28:** one chapter each, in order. To start one, say "build the next chapter".
 - **Sessions 29–30:** glossary and cheat sheet.
 - Each session: write the chapter, link it from the previous chapter and the home page, run the checks (`check.py`, `chain.py`, svglint, phone, jscheck, screenshots), update PROGRESS.md and `docs/DISCUSSION_LOG.md`.

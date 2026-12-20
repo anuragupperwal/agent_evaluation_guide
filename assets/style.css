@@ -211,6 +211,10 @@ main { min-width: 0; }
   line-height: 1.4;
 }
 [data-toc] a:hover { color: var(--fg); border-left-color: var(--accent); }
+/* Scroll-spy: guide.js marks the section being read (.is-current, aria-current) and the
+   sections ticked in "Is this chapter for you?" (.is-known). */
+[data-toc] a.is-current { color: var(--fg); border-left-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+[data-toc] a.is-known::after { content: " \2713"; color: var(--accent); font-weight: 600; }
 .toc-mobile {
   margin: 24px 0 8px;
   border: 1px solid var(--line-soft);
@@ -984,3 +988,18 @@ pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Long code inside narrow widget tables wraps instead of pushing columns off-screen. */
 #am-table td code { white-space: normal; overflow-wrap: anywhere; font-size: 0.8em; }
 #am-table td:last-child { white-space: nowrap; }
+
+/* ---------- is this chapter for you? (self-check under every chapter header) ----------
+   <aside class="box skim" data-skim="NN"> … <ul class="skim-list"><li><label><input type="checkbox" data-sec="h2-id">
+   <span><b>Topic.</b> What you could explain.</span></label></li> … </ul><p class="skim-out" data-skim-out>…</p></aside>
+   guide.js saves the ticks per chapter (t2v-know), suggests a reading path and ticks the TOC. */
+.box.skim { border-left: 4px solid var(--accent); }
+.box.skim .box-label { background: var(--accent-soft); color: var(--accent); }
+.skim-lede { margin: 0 0 8px; font-size: 0.9375rem; color: var(--muted); }
+.skim-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; }
+.skim-list label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-size: 0.9375rem; line-height: 1.5; padding: 4px 6px; border-radius: 4px; }
+.skim-list label:hover { background: var(--sunken); }
+.skim-list input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); flex: none; }
+.skim-list b { font-weight: 600; }
+.skim-out { margin: 0; padding: 10px 12px; background: var(--sunken); border-radius: var(--radius); font-size: 0.9375rem; }
+
