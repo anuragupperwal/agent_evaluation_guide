@@ -129,7 +129,7 @@ Every chapter has the same parts in the same order. Readers learn the rhythm; th
 | 17 | **Done toggle** | "I can explain this chapter without notes", saved; counted on the home page | self-tracking |
 | 18 | **Pager** | previous and next chapter; the newest chapter's "next" is a greyed "coming soon" | flow |
 
-Body sizes that worked: 5 figures, ~10 `h2` sections, 4,500–7,000 words. Reading time is a judgement, not a formula: about one minute per 110 words of prose, plus time for the interactives, quiz and open questions, rounded to 5 minutes and kept between 45 and 70 (actual values: 4,600 words → 50 min; 5,200 → 45 with light interactives; 5,800 → 55; 6,800 → 60–65; 7,200 → 70). The number on the page must equal the home row (chain.py).
+Body sizes that worked: 5 figures, ~10 `h2` sections, 4,500–7,000 words. Reading time is a judgement, not a formula: about one minute per 110 words of prose, plus time for the interactives, quiz and open questions, rounded to 5 minutes and normally between 45 and 70. A chapter that teaches a whole supporting field from zero may run longer (Chapter 18, statistics: ~8,800 words, 90 min); then say so in the text and suggest a break point. Never understate the time to fit the range (actual values: 4,600 words → 50 min; 5,200 → 45 with light interactives; 5,800 → 55; 6,800 → 60–65; 7,200 → 70). The number on the page must equal the home row (chain.py).
 
 Writing a chapter, in order: re-read its scope paragraph → list 8–10 sections and map each scope item to one → decide the 5 figures and 2 interactives → choose the quiz's answer positions in advance (see §10) → write in appended parts → self-check facts and numbers → run the tools → look at screenshots → fix → release.
 
@@ -361,6 +361,9 @@ A figure shows a mechanism, a comparison or a structure that prose can't hold at
 - Use ①② markers and words, not colour alone, to point at things.
 - Don't number every element; label selectively.
 
+- **Generate data-driven figures from a small script** (intervals, curves, histograms) instead of typing coordinates, so the geometry is exactly the data. Put `%%FIG1%%`-style placeholders in the text and replace them.
+- Gridlines and reference lines must not run through labels: stop the line, or move the label to a free side.
+
 ### 7.3 Then look at it
 `svglint` (§12) catches overlaps and overflow; it does not catch "too close", crowding or bad composition. Screenshot every figure (light and dark, and at least the busiest one at phone width) and actually look. When a screenshot isn't possible (headless Chrome stalls), say which figures were checked only by the linter.
 
@@ -452,6 +455,8 @@ The learning design: **triage → predict → read with pauses → play → quiz
 
 ### 11.1 Accuracy
 - **Never invent facts, numbers, papers or quotes.** Every named result needs a real source in the chapter's Sources list (authors, title, venue, year).
+- **Check key sources online before writing** when web access is available: the abstract page and the HTML version of a paper are quick to read. Note in PROGRESS.md which facts were checked and which came from memory.
+- **Compute every worked number with a script** before writing it into prose, and reuse the same numbers in figures, widgets, quiz and stepper.
 - **Numbers recalled from memory are hedged in the text** ("about 80%", "reported", "roughly half") and **listed to the user at the end of the session** as not re-verified. If web access is available, check them.
 - **Illustrative numbers are labelled** "illustrative" in the caption or table header. Worked examples use the running example's canonical values and are **recomputed by hand before release** (a "97% approval means it catches at most a third" slip was caught this way: it is at most 30%).
 - **No prices for specific models or products** (they change). Illustrative costs in cents are fine, labelled.
@@ -491,6 +496,8 @@ All tools are in `tools/`; copy them. Run from the guide's root. `C="/Applicatio
 | `shot.html` | `"$C" --headless=new --hide-scrollbars --allow-file-access-from-files --window-size=1280,1300 --virtual-time-budget=3000 --screenshot=/tmp/x.png "file://$PWD/tools/shot.html?page=$P&sel=figure.fig&n=0&theme=light"` (or `&at=<id>`, `&theme=dark`, `&w=390` for phone, `&h=700`) | frames one region for a screenshot, then read the PNG and look |
 
 Headless Chrome quirks learned the hard way: don't use `#fragment` URLs or very tall windows (blank or hang); there is no `timeout` command on macOS; take screenshots one Chrome call per command (long loops sometimes stall and must be stopped); `requestAnimationFrame` doesn't fire, so testable page code shouldn't depend on it; `sel=…&n=` is zero-based.
+
+To review every stepper frame in one screenshot, make a temporary copy of the page with `data-stepper` removed (all frames then show stacked) and shoot that.
 
 **Definition of done for a chapter:** check.py and chain.py clean; svglint clean; phone 375 = 375; jscheck "all interactive checks passed"; every figure and widget looked at in light and dark and the busiest at phone width; worked numbers recomputed; uncertain facts hedged and reported. Status key in PROGRESS.md: `todo` · `partial` (cut off) · `draft` (complete, passes checks) · `done` (also visually reviewed and fact-checked).
 

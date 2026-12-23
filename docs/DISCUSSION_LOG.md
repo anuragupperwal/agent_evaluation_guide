@@ -342,3 +342,23 @@ The user chose **B**.
 - The docs, the playbook and the memory note now use the new name.
 
 **Follow-up (same day).** The user reported that the tab icon wasn't showing. PNG versions (16, 32 and a 180 px Apple touch icon) were added next to the SVG on every page, because Safari doesn't use SVG favicons and some browsers skip them on pages opened from disk.
+
+## 2026-12-23: Session 18, Chapter 18 (Part 4 begins)
+
+**Request.** "build the next chapter".
+
+**Built.** Chapter 18, "Statistics for evals" (L4, 90 min). It covers:
+- **Spread:** variance, standard deviation and standard error from scratch.
+- **Confidence intervals:** what 95% means, why the textbook formula fails near 100%, Wilson, and the rule of three.
+- **Tasks versus trials:** why repeated trials don't count as independent results.
+- **The bootstrap,** with a widget.
+- **Comparing two versions:** pairing, McNemar's test, effect size, "not worse than".
+- **Sample size:** power, the winner's curse, and a calculator.
+- **Many comparisons and peeking.**
+- **Unbiased pass@k and pass^k,** with a widget.
+- **Noisy measurement:** A/A tests, re-run rules, correcting for a biased judge, and noise versus bias.
+- **Honest reporting,** with a stepper that follows one release decision from start to finish.
+
+**Noted.** It's the longest chapter so far, because the scope teaches statistics from zero. It suggests a break point in the middle.
+
+**Next:** Chapter 19, "Datasets and error analysis". Prompt: "build the next chapter".
