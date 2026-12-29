@@ -305,6 +305,8 @@ Dark mode is defined twice: under `@media (prefers-color-scheme: dark)` guarded 
 | Where strip | `ol.where > li.past / li.here` | 5 parts |
 | Widget frame | `.widget > .widget-head (.box-label + h4)`, controls, `.widget-out` | see §9 |
 | Toggle buttons | `.choice-row > .btn[aria-pressed]` | |
+| Bar rows | `.bar-row > .bar-name + .bar-track > .bar-fill (.alt) + .bar-val`; wrap in `.bars-wide` when names are longer than about 10 characters | |
+| Judge-it-yourself exercise | `.aa-list > .aa-item[data-ans][data-why]` with `.choice-row [data-pick]` and `.aa-fb` | the reader decides, then sees why; with three or more choices, the feedback names the reader's own choice, so that switching between two wrong answers visibly changes something |
 | Sliders | `.ctl > label + input[type=range] + output` | |
 | Stat tiles | `.widget-stats > .stat > b.big-num + span` | |
 | Stepper | `.stepper[data-stepper][data-step-label] > .stepper-bar (prev, [data-step-count], next) + .step-frame…`; optional `[data-step-map]` lifemap; frames take `data-stage="4,5"` | `.step-code`, `.step-grid > .sg-what / .sg-wrong / .sg-check (each with .sg-label)` |
@@ -362,7 +364,9 @@ A figure shows a mechanism, a comparison or a structure that prose can't hold at
 - Don't number every element; label selectively.
 
 - **Generate data-driven figures from a small script** (intervals, curves, histograms) instead of typing coordinates, so the geometry is exactly the data. Put `%%FIG1%%`-style placeholders in the text and replace them.
-- Gridlines and reference lines must not run through labels: stop the line, or move the label to a free side.
+- Gridlines and reference lines must not run through labels: stop the line, or move the label to a free side. On a chart with several gridlines, put a two-line note between two of them.
+- Connector curves need about 55 px of horizontal room; with less they bunch into near-vertical lines.
+- In decision charts, route long arrows round the outside so that no two arrows cross and no label sits on a line.
 
 ### 7.3 Then look at it
 `svglint` (§12) catches overlaps and overflow; it does not catch "too close", crowding or bad composition. Screenshot every figure (light and dark, and at least the busiest one at phone width) and actually look. When a screenshot isn't possible (headless Chrome stalls), say which figures were checked only by the linter.
@@ -621,6 +625,8 @@ built as a static website (HTML/CSS/JS, no build step), one chapter per session.
 - Save everything discussed in docs/. Don't commit unless asked. Don't mention hosting.
   Leave the user's own folders (notes/) untouched. Build chapters one at a time, never in parallel,
   writing each file in several appended pieces.
+- Check every "Chapter NN" reference against the curriculum table before release; no tool catches a
+  wrong number (two were swapped in the Chapter 19 draft).
 - Language: simple but technical; concepts first, code only as short sketches; teach every
   supporting concept in place; never invent facts; hedge and report numbers quoted from memory;
   label illustrative numbers.

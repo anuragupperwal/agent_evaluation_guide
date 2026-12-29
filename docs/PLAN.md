@@ -1,6 +1,6 @@
 # Plan: Evalcraft, a visual study guide to agent evaluation
 
-Status: **confirmed and in progress** (2026-11-27). Sessions 1–18 are done: the design system, the home page, and Chapters 01–18 (Parts 1–3 complete; Part 4 in progress). The guide lives at the repository root; this `docs/` folder sits next to it.
+Status: **confirmed and in progress** (2026-11-27). Sessions 1–20 are done: the design system, the home page, and Chapters 01–20 (Parts 1–3 complete; Part 4 in progress). The guide lives at the repository root; this `docs/` folder sits next to it.
 
 The detailed, per-chapter contract (scope of every chapter, template rules, release steps, how to run the checks) is in **`PROGRESS.md`** at the repository root. This file is the high-level plan and the decisions behind it.
 
@@ -71,6 +71,8 @@ Header with level chip, reading time, part strip and lifecycle mini-map → **Is
 - **Session 16 (done, 2026-12-18):** Chapter 16, Multi-turn and conversational agents.
 - **Session 17 (done, 2026-12-18):** Chapter 17, Multi-agent systems (Part 3 complete).
 - **Session 18 (done, 2026-12-23):** Chapter 18, Statistics for evals. Part 4 begins.
-- **Sessions 19–28:** one chapter each, in order. To start one, say "build the next chapter".
+- **Session 19 (done, 2026-12-29):** Chapter 19, Datasets and error analysis.
+- **Session 20 (done, 2026-12-29):** Chapter 20, Evaluation environments.
+- **Sessions 21–28:** one chapter each, in order. To start one, say "build the next chapter".
 - **Sessions 29–30:** glossary and cheat sheet.
 - Each session: write the chapter, link it from the previous chapter and the home page, run the checks (`check.py`, `chain.py`, svglint, phone, jscheck, screenshots), update PROGRESS.md and `docs/DISCUSSION_LOG.md`.

@@ -362,3 +362,48 @@ The user chose **B**.
 **Noted.** It's the longest chapter so far, because the scope teaches statistics from zero. It suggests a break point in the middle.
 
 **Next:** Chapter 19, "Datasets and error analysis". Prompt: "build the next chapter".
+
+## 2026-12-29: Session 19, Chapter 19
+
+**Request.** "build the next chapter".
+
+**Built.** Chapter 19, "Datasets and error analysis" (L4, 95 min). It covers:
+- **Four sources of tasks:** hand-written, production, synthetic and adversarial, and what each one misses.
+- **Coverage:** a grid that exposes empty cells, and why the suite's mix should differ from the traffic's mix.
+- **Synthetic tasks:** dimensions, combinations, wording, filtering.
+- **Wrong labels:** at a 98% pass rate with 5% bad labels, about 7 in 10 reported failures are the label's fault.
+- **Contamination and leakage:** four routes, and how to check for each.
+- **Versioning** and documenting a dataset.
+- **Error analysis:** reading and noting, grouping and counting, knowing when you've read enough, and choosing what to fix.
+- **Regression tests** made from failures.
+- **Examples, dev and test sets:** splitting by family, and why the best of many prompts looks better than it is.
+
+It has four interactives (pick the better note, rank the failures, best of many prompts, a nine-step review) and a chart you can point at.
+
+**Checked online:** Husain and Shankar's evals FAQ, Anthropic's guide to agent evals, Northcutt et al., Zhang et al. (GSM1k), Oren et al., Recht et al., Shankar et al., Gebru et al., SWE-bench Verified. Dwork et al. and Good (1953) were confirmed through secondary sources only.
+
+**Noted.** It's slightly longer than Chapter 18 and has a suggested break in the middle.
+
+**Next:** Chapter 20, "Evaluation environments". Prompt: "build the next chapter".
+
+## 2026-12-29: Session 20, Chapter 20
+
+**Request.** "build the next chapter".
+
+**Built.** Chapter 20, "Evaluation environments" (L4, 95 min). It covers:
+- **Why the environment is part of the measurement:** safe, the same every time, and inspectable.
+- **Stand-ins for tools:** stubs, recordings, fakes, test accounts, and letting a model play the tool.
+- **Record and replay,** and what to do when a request isn't on the tape.
+- **Resetting state and freezing the clock.**
+- **The determinism budget:** what to fix, what to seed, what you can only measure.
+- **Breaking things on purpose,** including the timeout that arrives after the refund was made.
+- **Walls:** a closed network, and keeping answers out of the agent's reach.
+- **Realism versus safety,** as a series of environments.
+- **Agent failure or environment failure:** pass, fail and invalid, and how crashes bend a score.
+- **Running in parallel.**
+
+It has five interactives (stand-ins, who gets the blame, crashes and the score, number of workers, the life of one trial) and a chart you can point at.
+
+**Checked online:** Anthropic on infrastructure noise and on agent evals, Fowler on test doubles, Thinking Machines on nondeterminism, ToolEmu, StableToolBench, OSWorld (abstracts), SWE-bench issue 465. The SWE-bench container results came from a search summary of the maintainers' notes.
+
+**Next:** Chapter 21, "Safety, security and robustness". Prompt: "build the next chapter".

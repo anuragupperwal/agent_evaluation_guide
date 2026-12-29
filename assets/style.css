@@ -1020,3 +1020,11 @@ pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 .skim-list b { font-weight: 600; }
 .skim-out { margin: 0; padding: 10px 12px; background: var(--sunken); border-radius: var(--radius); font-size: 0.9375rem; }
 
+
+/* Bar rows with longer names (Chapter 19). */
+.bars-wide .bar-row { grid-template-columns: minmax(118px, 178px) minmax(0, 1fr) 52px; }
+.bars-wide .bar-name { font-family: var(--font-body); overflow: visible; }
+
+/* Numbered list of tool calls inside a widget (Chapter 20). */
+.call-log { font-family: var(--font-mono); font-size: var(--step--1); min-height: 7.2em; margin: 12px 0; padding-left: 28px; overflow-wrap: anywhere; }
+.widget .call-log li { font-size: inherit; margin: 0 0 4px; }

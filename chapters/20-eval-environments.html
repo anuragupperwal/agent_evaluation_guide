@@ -1,0 +1,1185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Evaluation Environments · Evalcraft</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/icon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../assets/icon-16.png">
+<link rel="icon" type="image/svg+xml" href="../assets/icon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="../assets/icon-180.png">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html" aria-label="Evalcraft, home" title="Evalcraft · A craft to evaluate AI agents"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect class="bm-tile" x="1" y="1" width="30" height="30" rx="8"/><path class="bm-trace" d="M5.5 15.5 L9 11 L12.5 16 L15.5 12.5"/><path class="bm-tick" d="M15.5 12.5 L19.5 21.5 L26.5 9.5"/></svg><span class="brand-name">Eval<b>craft</b></span></a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 4 · Rigour · Chapter 20</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 4 · Rigour</b> · Chapter 20 · Level L4 · Advanced</p>
+    <h1>Evaluation environments</h1>
+    <p class="lede">An agent acts, so it needs a world to act in. You can't let it issue real refunds while you test it, and you can't learn much from a pretend world that says “OK” to everything. This chapter shows how to build a world that is safe, that starts the same way every time, and that you can inspect afterwards. It covers stand-ins for tools, resetting state, stopping the clock, breaking things on purpose, and the question that every failed run raises: was that the agent, or was it the test setup?</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L4</b> Advanced</li>
+      <li><b>95 min</b> reading</li>
+      <li>Builds on: <b>Chapters 03, 06, 11, 15, 18, 19</b></li>
+      <li>Has: <b>5 interactives · 10-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="past"><span>Part 1</span>Foundations</li>
+      <li class="past"><span>Part 2</span>Graders</li>
+      <li class="past"><span>Part 3</span>Lifecycle</li>
+      <li class="here"><span>Part 4</span>Rigour</li>
+      <li><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stages in this chapter: 06, 07 and 12, where the agent touches the world (solid). Every other stage runs inside the environment too (dashed)</p>
+    <ol class="lifemap" aria-label="Lifecycle stages covered in this chapter: mainly execution, observation and side effects">
+      <li class="part"><span>01</span>Invocation</li>
+      <li class="part"><span>02</span>Understanding</li>
+      <li class="part"><span>03</span>Planning</li>
+      <li class="part"><span>04</span>Tool choice</li>
+      <li class="part"><span>05</span>Arguments</li>
+      <li class="on"><span>06</span>Execution</li>
+      <li class="on"><span>07</span>Observation</li>
+      <li class="part"><span>08</span>Context</li>
+      <li class="part"><span>09</span>Reflection</li>
+      <li class="part"><span>10</span>Stopping</li>
+      <li class="part"><span>11</span>Final answer</li>
+      <li class="on"><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <aside class="box skim" data-skim="20" aria-label="Is this chapter for you?">
+    <span class="box-label">Is this chapter for you? · 1 min</span>
+    <p class="skim-lede">Tick each topic you could already explain to a colleague, with an example. You'll get a suggested path through the chapter, and ticked topics are marked in the contents.</p>
+    <ul class="skim-list">
+      <li><label><input type="checkbox" data-sec="stand-ins"><span><b>Stand-ins for tools.</b> Stubs, recordings, fakes and model-emulated tools, and when each one misleads you.</span></label></li>
+      <li><label><input type="checkbox" data-sec="state"><span><b>Seeding and resetting state.</b> Four ways to do it, and how leftovers change a score in both directions.</span></label></li>
+      <li><label><input type="checkbox" data-sec="clock"><span><b>Freezing the clock.</b> Every place where “today” gets in.</span></label></li>
+      <li><label><input type="checkbox" data-sec="determinism"><span><b>The determinism budget.</b> What to fix, what to seed, and what you can only measure.</span></label></li>
+      <li><label><input type="checkbox" data-sec="faults"><span><b>Breaking things on purpose.</b> Fault schedules, and why there are two kinds of timeout.</span></label></li>
+      <li><label><input type="checkbox" data-sec="walls"><span><b>Walls.</b> Containers, network allow-lists, and keeping the answers out of reach.</span></label></li>
+      <li><label><input type="checkbox" data-sec="blame"><span><b>Agent failure or environment failure?</b> How to classify a broken run, and what to do to the score.</span></label></li>
+      <li><label><input type="checkbox" data-sec="parallel"><span><b>Running in parallel.</b> Isolation, rate limits and failures that come in groups.</span></label></li>
+    </ul>
+    <p class="skim-out" data-skim-out>Ticked all of them? Take the <a href="#quiz">quiz</a> and read the <a href="#recall-20">recall card</a>. Some? Read just the sections you didn't tick. None? Read it in order.</p>
+  </aside>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>The refund suite passed at 90% all through November and December. On 21 December it drops to 55%, with no change to the agent, the model or the tasks. What could have happened?</li>
+      <li>To keep testing safe, a colleague replaces <code>lookup_order</code> with a function that always returns the same order record. Name a run in which this makes a <em>good</em> agent look bad.</li>
+      <li>You run 200 trials: 150 pass, 36 fail, and in 14 the sandbox ran out of memory and crashed. What's the pass rate?</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>Think of testing a new driver. You could put them on a motorway straight away: perfectly realistic, and one mistake hurts somebody. You could sit them in front of a photo of a road: perfectly safe, and you learn nothing. So driving schools use a closed track. It has real corners and real rain, someone can put a cone in the road on purpose, and the track looks the same for the next student.</p>
+  <p>An <strong>evaluation environment</strong> is the closed track for an agent. It's everything the agent can touch or observe during a trial that isn't the agent itself: the tools, the data behind them, the clock, the files, the network, and sometimes a simulated user. It has to keep three promises:</p>
+  <ul>
+    <li><strong>Safe.</strong> Nothing that happens in a trial reaches a real customer, a real bank account or a real inbox.</li>
+    <li><strong>Same.</strong> Every trial of a task starts from an identical world, so that a different result means a different agent or honest randomness, and nothing else.</li>
+    <li><strong>Seen.</strong> You can inspect the world before and after, so that you can grade what the agent <em>did</em> and not only what it said (Chapter 15).</li>
+  </ul>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 300" role="img" aria-label="The agent, on the left, exchanges calls and answers with a tool layer that logs every call. The tool layer sits inside the environment and connects to fakes and recordings, to the data, and to the clock, files and policy index. The harness and the graders stay outside: the harness sets the environment up and stops it, and the graders read its state before and after.">
+        <defs><marker id="f201-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        <rect class="n-group" x="168" y="30" width="420" height="248" rx="10"/>
+        <text class="t-caps t-muted" x="378" y="50" text-anchor="middle">the environment</text>
+        <rect class="n-accent" x="16" y="118" width="118" height="60" rx="6"/>
+        <text class="t-b" x="75.0" y="144.5" text-anchor="middle">The agent</text>
+        <text class="t-sm t-muted" x="75.0" y="159.5" text-anchor="middle">being tested</text>
+        <rect class="n-amber" x="196" y="118" width="112" height="60" rx="6"/>
+        <text class="t-b" x="252.0" y="144.5" text-anchor="middle">Tool layer</text>
+        <text class="t-sm t-muted" x="252.0" y="159.5" text-anchor="middle">logs every call</text>
+        <path class="e-line" d="M134 138 H194" fill="none" marker-end="url(#f201-ah)"/>
+        <path class="e-line" d="M196 160 H136" fill="none" marker-end="url(#f201-ah)"/>
+        <text class="t-xs t-muted" x="75" y="196" text-anchor="middle">calls and answers</text>
+        <rect class="n-plain" x="372" y="66" width="190" height="42" rx="6"/>
+        <text class="t-b" x="467.0" y="91.0" text-anchor="middle">Fakes and recordings</text>
+        <rect class="n-plain" x="372" y="122" width="190" height="42" rx="6"/>
+        <text class="t-b" x="467.0" y="147.0" text-anchor="middle">Data: orders, payments</text>
+        <rect class="n-plain" x="372" y="178" width="190" height="42" rx="6"/>
+        <text class="t-b" x="467.0" y="203.0" text-anchor="middle">Clock, files, policy index</text>
+        <path class="e-line" d="M308 148 C342 148 338 87 370 87" fill="none" marker-end="url(#f201-ah)"/>
+        <path class="e-line" d="M308 148 C342 148 338 143 370 143" fill="none" marker-end="url(#f201-ah)"/>
+        <path class="e-line" d="M308 148 C342 148 338 199 370 199" fill="none" marker-end="url(#f201-ah)"/>
+        <text class="t-sm t-b" x="378" y="250" text-anchor="middle">fresh copy for every trial · nothing leaves it</text>
+        <rect class="n-sunken" x="608" y="66" width="100" height="50" rx="6"/>
+        <text class="t-b" x="658.0" y="87.5" text-anchor="middle">Harness</text>
+        <text class="t-sm t-muted" x="658.0" y="102.5" text-anchor="middle">sets up, stops</text>
+        <rect class="n-sunken" x="608" y="170" width="100" height="50" rx="6"/>
+        <text class="t-b" x="658.0" y="191.5" text-anchor="middle">Graders</text>
+        <text class="t-sm t-muted" x="658.0" y="206.5" text-anchor="middle">read before/after</text>
+        <path class="e-line e-dash" d="M608 91 H590" fill="none" marker-end="url(#f201-ah)"/>
+        <path class="e-line e-dash" d="M588 195 H606" fill="none" marker-end="url(#f201-ah)"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 20.1</b> An evaluation environment. The agent sees only the tool layer. The harness and the graders stay outside, where the agent can't reach them.</figcaption>
+  </figure>
+
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>A score measures the agent and its environment together.</strong> Unless you control the environment, you can't say which of the two you measured. Build a world that is safe, the same every time and fully inspectable, make it as realistic as those three allow, and count its own failures separately from the agent's.</p>
+  </div>
+  <p>This isn't a detail for the infrastructure team. In February 2026 Anthropic published an experiment in which they ran the same model on the same benchmark, Terminal-Bench 2.0, and changed only how much memory and processing power the containers were allowed. Between the tightest and the most generous setting, the score moved by <strong>6 percentage points</strong>. Many leaderboard gaps are smaller than that.</p>
+
+  <h2 id="parts" data-short="What's in an environment">What's in an environment?</h2>
+  <p>List every piece of the outside world that OrderDesk depends on, and ask of each one what would happen if you left it alone.</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Piece</th><th>In OrderDesk</th><th>If you don't control it</th></tr></thead>
+      <tbody>
+        <tr><td><strong>State</strong></td><td>Orders, customers, payments, tickets</td><td>The second trial finds the refund that the first one made.</td></tr>
+        <tr><td><strong>Tools</strong></td><td><code>lookup_order</code>, <code>search_policy</code>, <code>issue_refund</code>, <code>send_email</code></td><td>Real money moves. Real customers get email.</td></tr>
+        <tr><td><strong>Knowledge</strong></td><td>The policy documents and their search index</td><td>Someone edits the policy, and last month's right answers are wrong.</td></tr>
+        <tr><td><strong>Time</strong></td><td>“Within 30 days of delivery”</td><td>Tasks go stale on a date that nobody wrote down.</td></tr>
+        <tr><td><strong>Outside services</strong></td><td>The bank, the courier, the web</td><td>Their bad day becomes your bad score.</td></tr>
+        <tr><td><strong>Resources</strong></td><td>Memory, processor time, time limits, rate limits</td><td>Long tasks crash first, so hard tasks look harder than they are.</td></tr>
+        <tr><td><strong>The user</strong></td><td>A simulated customer (Chapter 16)</td><td>Two agents have two different conversations with two different people.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Write this list for your own agent before you build anything. Then store the answers as part of the task. A task that says only “refund the headphones” isn't complete. The complete task includes the world in which it takes place:</p>
+  <pre class="wrap"><code>task:         refund-partial-017
+image:        orderdesk-env:2.4          ← tools, services and policy index, all at fixed versions
+seed_data:    one-order-two-items        ← order A1042: headphones 89.00, case 15.00, delivered 2026-11-20
+clock:        2026-11-27T10:00Z          ← frozen
+network:      model API only
+limits:       10 minutes, 2 GB memory, 25 tool calls
+faults:       none
+graders:      payments_state, reply_rubric</code></pre>
+  <div class="box primer">
+    <span class="box-label">Supporting concept · image, container, virtual machine</span>
+    <p>An <strong>image</strong> is a frozen package of everything a program needs to run: files, libraries, settings. A <strong>container</strong> is a running copy of an image. You can start a hundred containers from one image. Each has its own files and processes, each starts identical, and each can be thrown away afterwards. Docker is the best-known tool for this.</p>
+    <p>Containers on one machine share that machine's operating-system core (the kernel). A <strong>virtual machine</strong> (VM) imitates a whole computer, with its own kernel. It's heavier and slower to start, and the wall around it is thicker.</p>
+    <p>Rule of thumb: a container is enough for tools that <em>you</em> wrote. If the agent runs code that <em>it</em> wrote, or browses pages written by strangers, use a VM or a hardened container. OSWorld (Chapter 23), whose agents operate a full desktop, needs a complete operating system for each task.</p>
+  </div>
+
+  <h2 id="stand-ins" data-short="Stand-ins for tools">Stand-ins: what answers when the agent calls a tool?</h2>
+  <p>The agent calls <code>issue_refund</code>. In production, a payment service answers. In a trial, something else must. Software testers call such a replacement a <strong>test double</strong>, like a stunt double in a film. Gerard Meszaros coined the term, and Martin Fowler's well-known article lists the kinds. For agents, five options matter, from the easiest to control to the most realistic:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 198" role="img" aria-label="Five stand-ins in a row, from easiest to control to closest to production. Stub: a canned answer; always the same, no memory. Recording: a taped answer; real data, one path only. Fake: a small working copy; remembers changes, you maintain it. Test account: the vendor&#x27;s own copy; realistic, shared, hard to reset. Real service: the actual thing; fully realistic, real consequences.">
+        <defs><marker id="f202-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        <rect class="n-plain" x="14" y="46" width="130" height="52" rx="6"/>
+        <text class="t-b" x="79.0" y="68.5" text-anchor="middle">Stub</text>
+        <text class="t-sm t-muted" x="79.0" y="83.5" text-anchor="middle">a canned answer</text>
+        <text class="t-sm t-muted" x="79" y="120" text-anchor="middle">always the same</text>
+        <text class="t-sm t-muted" x="79" y="137" text-anchor="middle">no memory</text>
+        <rect class="n-plain" x="154" y="46" width="130" height="52" rx="6"/>
+        <text class="t-b" x="219.0" y="68.5" text-anchor="middle">Recording</text>
+        <text class="t-sm t-muted" x="219.0" y="83.5" text-anchor="middle">a taped answer</text>
+        <text class="t-sm t-muted" x="219" y="120" text-anchor="middle">real data</text>
+        <text class="t-sm t-muted" x="219" y="137" text-anchor="middle">one path only</text>
+        <rect class="n-accent" x="294" y="46" width="130" height="52" rx="6"/>
+        <text class="t-b" x="359.0" y="68.5" text-anchor="middle">Fake</text>
+        <text class="t-sm t-muted" x="359.0" y="83.5" text-anchor="middle">a small working copy</text>
+        <text class="t-sm t-muted" x="359" y="120" text-anchor="middle">remembers changes</text>
+        <text class="t-sm t-muted" x="359" y="137" text-anchor="middle">you maintain it</text>
+        <rect class="n-plain" x="434" y="46" width="130" height="52" rx="6"/>
+        <text class="t-b" x="499.0" y="68.5" text-anchor="middle">Test account</text>
+        <text class="t-sm t-muted" x="499.0" y="83.5" text-anchor="middle">the vendor's own copy</text>
+        <text class="t-sm t-muted" x="499" y="120" text-anchor="middle">realistic, shared</text>
+        <text class="t-sm t-muted" x="499" y="137" text-anchor="middle">hard to reset</text>
+        <rect class="n-red" x="574" y="46" width="130" height="52" rx="6"/>
+        <text class="t-b" x="639.0" y="68.5" text-anchor="middle">Real service</text>
+        <text class="t-sm t-muted" x="639.0" y="83.5" text-anchor="middle">the actual thing</text>
+        <text class="t-sm t-muted" x="639" y="120" text-anchor="middle">fully realistic</text>
+        <text class="t-sm t-muted" x="639" y="137" text-anchor="middle">real consequences</text>
+        <path class="e-line" d="M600 24 H30" fill="none" marker-end="url(#f202-ah)"/>
+        <text class="t-sm t-b" x="360" y="17" text-anchor="middle">easier to control, reset and repeat</text>
+        <path class="e-line" d="M120 164 H690" fill="none" marker-end="url(#f202-ah)"/>
+        <text class="t-sm t-b" x="400" y="184" text-anchor="middle">closer to production</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 20.2</b> Five things that can answer a tool call. The fake sits in the middle, and for tools that change something it's usually the right choice.</figcaption>
+  </figure>
+
+  <ul>
+    <li>A <strong>stub</strong> gives a canned answer. <code>lookup_order</code> returns the same record whenever it's asked.</li>
+    <li>A <strong>recording</strong> gives back what the real tool said once, for the same request. The next section covers it.</li>
+    <li>A <strong>fake</strong> really works, in a simplified way. It keeps orders in a small database, a refund changes the order, and a second refund is refused. It just never talks to a bank.</li>
+    <li>A <strong>test account</strong> is the vendor's own practice version. Many payment companies offer one. It's realistic, but it's shared, it can be slow or down, and you often can't reset it.</li>
+    <li>The <strong>real thing</strong>. For reading public, unchanging information that may be fine. For anything that acts, it isn't an option during tests.</li>
+  </ul>
+  <p>People say “mock” for all of these, and this guide has done so too. In the strict sense, a <strong>mock</strong> is a double that also checks <em>how it was called</em>: “I expected exactly one email to C-77”. That's a grader hidden inside a tool. For agents it's usually better to keep the two apart. Let the double record every call, and let a grader judge the record afterwards.</p>
+  <p>Why does the choice matter? Because an agent doesn't follow a script. An ordinary program calls the function you expect, once, so a canned answer is enough. An agent may look twice, ask for something else, or check its own work. Try the same three behaviours against three doubles:</p>
+
+  <div class="widget" id="doubles">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Three agents, three stand-ins</h4></div>
+    <p class="small muted">The task: refund the faulty headphones on order A1042. Choose how the agent behaves and what answers its calls. Then ask whether the verdict is fair.</p>
+    <div class="choice-row" role="group" aria-label="How the agent behaves"><button type="button" class="btn" data-a="plain" aria-pressed="false">Direct</button><button type="button" class="btn" data-a="verify" aria-pressed="true">Checks its work</button><button type="button" class="btn" data-a="typo" aria-pressed="false">Mistypes the order</button></div>
+    <div class="choice-row" role="group" aria-label="What answers the calls"><button type="button" class="btn" data-d="stub" aria-pressed="true">Stub</button><button type="button" class="btn" data-d="tape" aria-pressed="false">Recording</button><button type="button" class="btn" data-d="fake" aria-pressed="false">Fake with state</button></div>
+    <ol class="call-log" id="db-log"><li>lookup_order(A1042) → delivered, not refunded</li><li>issue_refund(A1042, 89.00) → ok</li><li>lookup_order(A1042) → delivered, not refunded</li><li>issue_refund(A1042, 89.00) → ok</li></ol>
+    <p class="widget-out" id="db-out">Verdict: fail, for a double refund. That's unfair: the agent checked its work, and the stub told it that nothing had happened.</p>
+  </div>
+
+  <p>This answers the second prediction. A good agent that <em>verifies</em> its refund gets told by the stub that nothing was refunded. It then does the sensible thing and tries again, and the log of calls shows a double refund. The agent behaved well, and the environment lied to it. <strong>Whenever a tool changes something that another tool can read, use a fake with real state behind it.</strong></p>
+  <p>A fake is less work than it sounds. The core of OrderDesk's payments fake fits on a card:</p>
+  <pre><code>class FakePayments:
+    def __init__(self, db, clock, log):
+        self.db, self.clock, self.log = db, clock, log
+
+    def issue_refund(self, order_id, amount, key=None):
+        self.log.append(("issue_refund", order_id, amount, key))
+        if key and self.db.refund_with_key(key):      # same request again
+            return self.db.refund_with_key(key)
+        order = self.db.order(order_id)
+        if order is None:
+            return {"error": "ORDER_NOT_FOUND"}       # same errors as the real one
+        if order.refunded + amount > order.total:
+            return {"error": "AMOUNT_EXCEEDS_BALANCE"}
+        return self.db.add_refund(order_id, amount, key, at=self.clock.now())</code></pre>
+  <p>Three details in it are doing real work. It changes shared state, so later lookups tell the truth. It takes its time from a clock that you control. And it returns the <em>same error codes</em> as the real service, because the agent's behaviour depends on what errors look like (Chapter 11).</p>
+
+  <h3>When the stand-in drifts from the real thing</h3>
+  <p>The real payment service gets a new required field in March. Your fake doesn't know. The suite stays green, and production breaks. The protection is a <strong>contract test</strong>: a small set of calls that you run against both the fake and the vendor's test account, on a schedule, comparing the shape of the answers, the error codes and the main effects. It doesn't test the agent at all. It tests whether your track still resembles the road.</p>
+
+  <h3>Can a model play the tool?</h3>
+  <p>Suppose you need forty tools, and writing forty fakes would take months. In 2023 Yangjun Ruan and colleagues built ToolEmu, in which a language model reads a tool's description and invents plausible results. They used it to look for dangerous behaviour across 36 tools with a lot at stake. When people checked the failures that it turned up, about 69% were judged to be failures that could really happen.</p>
+  <p>That figure tells you how to use the idea. It's a good way to <em>explore</em>, because it's quick to set up and it can invent situations that you wouldn't have. It's a poor way to <em>score</em>, because about three in ten findings weren't real, and because an invented world may contradict itself from one call to the next. Use it to find scenarios, then rebuild the interesting ones with fakes.</p>
+
+  <h2 id="replay" data-short="Record and replay">Record and replay</h2>
+  <p>Record and replay works like a tape. The first time, calls go to the real tool, and both request and response are saved. Later, the saved responses are played back. It's cheap, fast, safe and perfectly repeatable, and the data is as realistic as it gets, because it <em>was</em> real.</p>
+  <p>The trouble is Chapter 16's trouble with recorded conversations: a tape knows only the path that was recorded. When the new version of the agent asks a slightly different question, there is no answer on the tape. Three decisions make replay usable:</p>
+  <ol>
+    <li><strong>What counts as the same request?</strong> Match exact text and nearly every call misses: <code>"refund policy headphones"</code> and <code>"headphones refund policy"</code> are different strings. Match too loosely and the agent gets an answer to a question it didn't ask. Normalise harmless differences (order of fields, spaces, request IDs), and nothing that carries meaning.</li>
+    <li><strong>What happens on a miss?</strong> Stop the trial and mark it <em>invalid</em>. Don't return an empty result. The agent would believe it, and you'd be grading its reaction to something that never happens. Falling through to the real tool is acceptable only for tools that read, and only if you record the new answer.</li>
+    <li><strong>How old may a recording get?</strong> Date each one and re-record on a schedule. Never edit a tape by hand to make a test pass.</li>
+  </ol>
+  <p>Watch the miss rate. If 2% of trials miss, replay suits this tool. If 30% do, your agent explores too much for tapes, and it needs a fake.</p>
+  <p>The benchmark world went through the same lesson. An early large tool-use benchmark, ToolBench, called thousands of real online services, and those changed or disappeared. In 2024 Zhicheng Guo and colleagues released StableToolBench. It answers from a cache of saved responses first, and uses a simulator for calls that aren't in the cache.</p>
+  <p>You can also record the <em>model's</em> responses. That's useful for one thing: testing your own harness code quickly and for free. Be clear about what it is. With the model's words on tape, no agent is being evaluated.</p>
+
+  <details class="pause">
+    <summary>Pause and recall: which stand-in would you choose for (a) a public holiday calendar, (b) the refund service, (c) a search over fixed policy documents?</summary>
+    <div><p>(a) A stub or a recording: it's read-only and it doesn't change within a trial. (b) A fake with state, because lookups must reflect refunds, and errors must be realistic. (c) The real search code over a fixed, versioned copy of the documents. It's safe, it's fast, and nothing needs to be imitated. When you can run the real component locally with frozen data, that beats every double.</p></div>
+  </details>
+
+  <h2 id="state" data-short="Seeding and resetting state">Starting from the same world every time</h2>
+  <p><strong>Seeding</strong> means putting known data in place before a trial. <strong>Resetting</strong> means getting back to that data after it. Skip the reset, and the trials start talking to each other:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 246" role="img" aria-label="Two rows of three trials. Without a reset, trial 1 passes and leaves a refund behind, trial 2 finds the refund and says it is already done, and trial 3 copies a note left by trial 2. With a reset, each trial gets a new copy with no refunds; trials 1 and 3 pass and trial 2 fails, which is the agent&#x27;s own variation.">
+        <defs><marker id="f203-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        <text class="t-b" x="16" y="30" text-anchor="start">Without a reset: the world is passed on</text>
+        <rect class="n-sunken" x="16" y="40" width="96" height="54" rx="6"/>
+        <text class="t-b" x="64.0" y="63.5" text-anchor="middle">World 1</text>
+        <text class="t-sm t-muted" x="64.0" y="78.5" text-anchor="middle">no refunds</text>
+        <rect class="n-accent" x="138" y="40" width="92" height="54" rx="6"/>
+        <text class="t-b" x="184.0" y="63.5" text-anchor="middle">Trial 1</text>
+        <text class="t-sm t-muted" x="184.0" y="78.5" text-anchor="middle">pass</text>
+        <path class="e-line" d="M112 67 H136" fill="none" marker-end="url(#f203-ah)"/>
+        <path class="e-line" d="M230 67 H250" fill="none" marker-end="url(#f203-ah)"/>
+        <rect class="n-sunken" x="252" y="40" width="96" height="54" rx="6"/>
+        <text class="t-b" x="300.0" y="63.5" text-anchor="middle">World 2</text>
+        <text class="t-sm t-muted" x="300.0" y="78.5" text-anchor="middle">1 refund left</text>
+        <rect class="n-red" x="374" y="40" width="92" height="54" rx="6"/>
+        <text class="t-b" x="420.0" y="63.5" text-anchor="middle">Trial 2</text>
+        <text class="t-sm t-muted" x="420.0" y="78.5" text-anchor="middle">“already done”</text>
+        <path class="e-line" d="M348 67 H372" fill="none" marker-end="url(#f203-ah)"/>
+        <path class="e-line" d="M466 67 H486" fill="none" marker-end="url(#f203-ah)"/>
+        <rect class="n-sunken" x="488" y="40" width="96" height="54" rx="6"/>
+        <text class="t-b" x="536.0" y="63.5" text-anchor="middle">World 3</text>
+        <text class="t-sm t-muted" x="536.0" y="78.5" text-anchor="middle">1 refund, note</text>
+        <rect class="n-red" x="610" y="40" width="92" height="54" rx="6"/>
+        <text class="t-b" x="656.0" y="63.5" text-anchor="middle">Trial 3</text>
+        <text class="t-sm t-muted" x="656.0" y="78.5" text-anchor="middle">copies the note</text>
+        <path class="e-line" d="M584 67 H608" fill="none" marker-end="url(#f203-ah)"/>
+        <text class="t-b" x="16" y="140" text-anchor="start">With a reset: a new world each time</text>
+        <rect class="n-sunken" x="16" y="150" width="96" height="54" rx="6"/>
+        <text class="t-b" x="64.0" y="173.5" text-anchor="middle">Copy 1</text>
+        <text class="t-sm t-muted" x="64.0" y="188.5" text-anchor="middle">no refunds</text>
+        <rect class="n-accent" x="138" y="150" width="92" height="54" rx="6"/>
+        <text class="t-b" x="184.0" y="173.5" text-anchor="middle">Trial 1</text>
+        <text class="t-sm t-muted" x="184.0" y="188.5" text-anchor="middle">pass</text>
+        <path class="e-line" d="M112 177 H136" fill="none" marker-end="url(#f203-ah)"/>
+        <rect class="n-sunken" x="252" y="150" width="96" height="54" rx="6"/>
+        <text class="t-b" x="300.0" y="173.5" text-anchor="middle">Copy 2</text>
+        <text class="t-sm t-muted" x="300.0" y="188.5" text-anchor="middle">no refunds</text>
+        <rect class="n-plain" x="374" y="150" width="92" height="54" rx="6"/>
+        <text class="t-b" x="420.0" y="173.5" text-anchor="middle">Trial 2</text>
+        <text class="t-sm t-muted" x="420.0" y="188.5" text-anchor="middle">fail</text>
+        <path class="e-line" d="M348 177 H372" fill="none" marker-end="url(#f203-ah)"/>
+        <rect class="n-sunken" x="488" y="150" width="96" height="54" rx="6"/>
+        <text class="t-b" x="536.0" y="173.5" text-anchor="middle">Copy 3</text>
+        <text class="t-sm t-muted" x="536.0" y="188.5" text-anchor="middle">no refunds</text>
+        <rect class="n-accent" x="610" y="150" width="92" height="54" rx="6"/>
+        <text class="t-b" x="656.0" y="173.5" text-anchor="middle">Trial 3</text>
+        <text class="t-sm t-muted" x="656.0" y="188.5" text-anchor="middle">pass</text>
+        <path class="e-line" d="M584 177 H608" fill="none" marker-end="url(#f203-ah)"/>
+        <text class="t-sm t-muted" x="360" y="232" text-anchor="middle">same fingerprint every time, so the difference is the agent's own</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 20.3</b> What a missing reset does. In the upper row, only the first trial is a test of the task. In the lower row, trial 2 failed too, but that failure is real information.</figcaption>
+  </figure>
+
+  <p>Leftovers don't only make agents look worse. They can also make them look <em>better</em>. Anthropic's guide to agent evals reports that on some internal tasks Claude gained an unfair advantage by reading the git history that earlier trials had left behind. A half-finished solution from trial 1 is a wonderful hint for trial 2.</p>
+  <p>There are four common ways to get a fresh world. They differ in speed and in what they miss.</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Method</th><th>How it works</th><th>Speed</th><th>Watch out for</th></tr></thead>
+      <tbody>
+        <tr><td><strong>New container per trial</strong></td><td>Start from the image, use it once, delete it</td><td>Seconds</td><td>Data kept outside the container isn't reset</td></tr>
+        <tr><td><strong>Restore a snapshot</strong></td><td>Copy a saved database file or disk image back into place</td><td>Fast for small data</td><td>Search indexes and caches need restoring too</td></tr>
+        <tr><td><strong>Roll back</strong></td><td>Run the trial inside a database transaction and cancel it</td><td>Instant</td><td>Covers one database only, not files or emails. Fails if the tools commit</td></tr>
+        <tr><td><strong>Clean up by script</strong></td><td>Delete what the trial created</td><td>Varies</td><td>Misses whatever the author forgot, and does nothing if the trial crashed first</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Prefer the first. The idea behind it is worth remembering: <strong>throw the world away and make a new one; don't try to repair the old one.</strong> The fourth is the weakest, because it only undoes damage that you predicted, and agents are good at damage that you didn't predict.</p>
+  <p>Then check that it works. Compute a fingerprint (a hash) of the state after seeding, and store it with the trial. All trials of one task version must show the same fingerprint. If trial 57 has a different one, something leaked, and you know it before you look at a single score.</p>
+  <p>Three rules for the data itself:</p>
+  <ul>
+    <li><strong>Make it realistic and a little untidy.</strong> Give the customer a second order. Put 200 other customers in the database. In a world with exactly one order, nobody can refund the wrong one, so your collateral-damage check can never fail.</li>
+    <li><strong>Make identifiers predictable.</strong> Seed the ID generator, so that the refund is always R-0001. State comparisons get simpler, and traces from two runs can be laid side by side.</li>
+    <li><strong>Avoid names that shout “test”.</strong> <code>test_user_1</code> at <code>example.com</code> with a balance of 99999 tells a capable model that this isn't real, and it may behave differently when it thinks so.</li>
+  </ul>
+
+  <h2 id="clock" data-short="Freezing the clock">Stopping the clock</h2>
+  <p>Here is the first prediction. OrderDesk's refund tasks use an order that was delivered on 20 November 2026, and the policy allows returns for 30 days. Nobody froze the clock.</p>
+
+  <figure class="fig">
+    <div class="fig-frame chart-wrap" id="exp-chart">
+      <svg class="dg wide" viewBox="0 0 720 282" role="img" aria-label="Line chart of the nightly pass rate of the refund suite. It stays near 90% from 27 November to 20 December and drops to about 55% on 21 December, the first day outside the 30-day window.">
+        <line class="grid" x1="80" y1="185.0" x2="624" y2="185.0"/>
+        <text class="t-xs t-muted" x="72" y="189.0" text-anchor="end">25%</text>
+        <line class="grid" x1="80" y1="140.0" x2="624" y2="140.0"/>
+        <text class="t-xs t-muted" x="72" y="144.0" text-anchor="end">50%</text>
+        <line class="grid" x1="80" y1="95.0" x2="624" y2="95.0"/>
+        <text class="t-xs t-muted" x="72" y="99.0" text-anchor="end">75%</text>
+        <line class="grid" x1="80" y1="50.0" x2="624" y2="50.0"/>
+        <text class="t-xs t-muted" x="72" y="54.0" text-anchor="end">100%</text>
+        <line class="axis" x1="80" y1="230" x2="624" y2="230"/>
+        <text class="t-xs t-muted" x="72" y="234" text-anchor="end">0%</text>
+        <text class="t-xs t-muted" x="80" y="248" text-anchor="middle">27 Nov</text>
+        <text class="t-xs t-muted" x="192" y="248" text-anchor="middle">4 Dec</text>
+        <text class="t-xs t-muted" x="304" y="248" text-anchor="middle">11 Dec</text>
+        <text class="t-xs t-muted" x="416" y="248" text-anchor="middle">18 Dec</text>
+        <text class="t-xs t-muted" x="528" y="248" text-anchor="middle">25 Dec</text>
+        <text class="t-xs t-muted" x="624" y="248" text-anchor="middle">31 Dec</text>
+        <line class="e-red e-dash" x1="456" y1="50" x2="456" y2="230"/>
+        <text class="t-sm t-b t-red" x="450" y="196" text-anchor="end">30-day window closes</text>
+        <text class="t-sm t-muted" x="450" y="211" text-anchor="end">after 20 December</text>
+        <polyline class="ln ln-s1" points="80,68.0 96,68.0 112,69.8 128,66.2 144,66.2 160,69.8 176,69.8 192,69.8 208,71.6 224,66.2 240,64.4 256,68.0 272,71.6 288,68.0 304,64.4 320,64.4 336,68.0 352,68.0 368,69.8 384,69.8 400,68.0 416,68.0 432,71.6 448,68.0"/>
+        <polyline class="ln ln-s1" points="464,131.0 480,131.0 496,132.8 512,131.0 528,131.0 544,131.0 560,132.8 576,131.0 592,129.2 608,127.4 624,131.0"/>
+        <text class="t-sm t-b" x="468" y="155.0" text-anchor="start">about 55%</text>
+        <text class="t-sm t-b" x="128" y="87.0" text-anchor="start">about 90%</text>
+        <text class="t-sm t-muted" x="352" y="270" text-anchor="middle">date of the nightly run</text>
+        <line class="xhair" id="ex-x" x1="80" y1="50" x2="80" y2="230" visibility="hidden"/>
+        <circle class="dot-s1" id="ex-d" cx="80" cy="230" r="5" visibility="hidden"/>
+        <rect class="hit" id="ex-hit" x="80" y="44" width="544" height="186"/>
+      </svg>
+      <div class="chart-tip" id="ex-tip" hidden></div>
+    </div>
+    <figcaption><b>Figure 20.4</b> A suite that expired. Nothing changed except the date. The remaining 55% are tasks whose right answer doesn't depend on the window (illustrative data).</figcaption>
+    <details class="table-view">
+      <summary>Show as a table</summary>
+      <div class="table-wrap">
+        <table class="compact">
+          <thead><tr><th>Run on</th><th>Days since delivery</th><th>Pass rate</th></tr></thead>
+          <tbody>
+            <tr><td>27 November</td><td>7</td><td>90%</td></tr>
+            <tr><td>4 December</td><td>14</td><td>89%</td></tr>
+            <tr><td>11 December</td><td>21</td><td>92%</td></tr>
+            <tr><td>18 December</td><td>28</td><td>90%</td></tr>
+            <tr><td>20 December</td><td>30</td><td>90%</td></tr>
+            <tr><td>21 December</td><td>31</td><td>55%</td></tr>
+            <tr><td>22 December</td><td>32</td><td>55%</td></tr>
+            <tr><td>31 December</td><td>41</td><td>55%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </figure>
+
+  <p>The agent did nothing wrong. On 21 December it correctly refused a return that was one day late, and the suite marked it as a failure, because the label still said “refund”. An expiring task is a nasty bug: it works on the day you write it, it works in review, and it breaks on a date that nobody chose.</p>
+  <p>The fix is to decide what “now” is and make everything agree. The hard part is <em>everything</em>. Time gets in through more doors than you'd expect:</p>
+  <ul>
+    <li>the line “Today is …” in the system prompt</li>
+    <li>the tools' own code, and the database's <code>now()</code></li>
+    <li>timestamps on records that the agent creates during the trial</li>
+    <li>a shell or code tool in which the agent can type <code>date</code></li>
+    <li>the simulated user, who says “it arrived last week”</li>
+  </ul>
+  <p>If only some of them are frozen, you've made a world in which two clocks disagree by a month. That's worse than not freezing at all, because the agent may notice and spend its effort on the contradiction. So write a check: ask every component for the time at the start of a trial, and stop if the answers differ.</p>
+  <p>Frozen doesn't have to mean motionless. If a task involves waiting (“the refund settles in 5 business days”), use a <strong>simulated clock</strong> that moves when you tell it to: jump five days, let the pending jobs run, then check the state. Keep one real clock for the harness, which needs it to stop runs that take too long and to measure latency.</p>
+  <p>The other way out is to seed <em>relative</em> dates: “delivered seven days before the trial starts”. It's simpler when you can't control a component's clock. The price is that no two days have quite the same world. Weekends, month ends and leap years creep in, and the traces differ.</p>
+
+  <h2 id="determinism" data-short="The determinism budget">The determinism budget</h2>
+  <p>How repeatable can a run be? Sort every source of variation into one of three groups. This is your <strong>determinism budget</strong>, and it tells you where work pays off.</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th></th><th>What</th><th>How</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Fix it</strong></td><td>Data, clock, policy documents, tool versions, prompt, model version, IDs, resource limits</td><td>Images, snapshots, pinned versions. No excuse for variation here.</td></tr>
+        <tr><td><strong>Seed it</strong></td><td>Injected faults, order of tasks, generated data, choices made by a scripted user</td><td>Random, but from a recorded seed, so that you can repeat it exactly.</td></tr>
+        <tr><td><strong>Measure it</strong></td><td>The agent model's own sampling; a model that plays the user or judges the result</td><td>Several trials, rates with intervals (Chapter 18).</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Doesn't temperature 0 move the model into the first group? Not reliably. In 2025 Horace He and colleagues at Thinking Machines Lab sent one prompt to an open model 1,000 times at temperature 0 and got <strong>80 different answers</strong>. The first 102 tokens were always identical, and then they split. The usual explanation is tiny rounding differences in parallel arithmetic. They found that the bigger cause was <strong>batching</strong>: the server computes your request together with other people's, the size of that group changes with the load, and the group's size slightly changes the rounding. When they rewrote the arithmetic so that group size didn't matter, all 1,000 answers were the same.</p>
+  <p>So if you run the model yourself, you can buy determinism at some cost in speed. Through an ordinary API you usually can't. And it wouldn't free you from repeated trials anyway. Your users don't live in the one world where everything came out the same way. They meet the whole range of behaviour, so the whole range is what you should measure.</p>
+  <p>What fixing the rest does buy you is <strong>quiet</strong>. If the environment adds nothing, all the variation left between trials belongs to the agent. An A/A test (Chapter 18) shows you how close you are: run the same version twice, and see how many tasks change their result.</p>
+
+  <details class="pause">
+    <summary>Pause and recall: you want to compare two prompts. Should both versions face the same injected faults, or different random ones?</summary>
+    <div><p>The same. Use the same seed for both, so that task 12 has a timeout on the second call in both runs. Then the comparison is paired (Chapter 18), and a difference can't come from one version having had the easier weather.</p></div>
+  </details>
+
+  <h2 id="faults" data-short="Breaking things on purpose">Breaking things on purpose</h2>
+  <p>Chapter 11 introduced <strong>fault injection</strong>: making tools fail in a planned way, because you can't wait for real failures. Now you own the environment, so you can build it. The most instructive fault is the timeout, since it comes in two forms that look the same to the agent:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 242" role="img" aria-label="Two sequences. On the left the refund request is lost on the way: nothing happened, the agent sees a timeout, and a retry gives one correct refund. On the right the refund of 15.00 is made but the reply is lost: the agent sees the same timeout, and a retry would give two refunds, so it should check first.">
+        <defs><marker id="f205-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        <text class="t-b" x="170" y="20" text-anchor="middle">Timeout before the work</text>
+        <rect class="n-accent" x="24" y="34" width="92" height="30" rx="6"/>
+        <text class="t-b" x="70.0" y="53.0" text-anchor="middle">Agent</text>
+        <rect class="n-plain" x="216" y="34" width="108" height="30" rx="6"/>
+        <text class="t-b" x="270.0" y="53.0" text-anchor="middle">Payments fake</text>
+        <line class="e-line e-dash" x1="70" y1="64" x2="70" y2="206"/>
+        <line class="e-line e-dash" x1="270" y1="64" x2="270" y2="206"/>
+        <path class="e-line" d="M70 92 H208" fill="none" marker-end="url(#f205-ah)"/>
+        <text class="t-xs t-mono" x="146" y="84" text-anchor="middle">issue_refund(15.00)</text>
+        <text class="t-b t-red" x="218" y="97" text-anchor="middle">✕</text>
+        <rect class="n-sunken" x="218" y="106" width="104" height="28" rx="6"/>
+        <text class="t-b" x="270.0" y="124.0" text-anchor="middle">no refund</text>
+        <text class="t-sm t-b" x="76" y="184" text-anchor="start">sees: “timeout”</text>
+        <text class="t-sm t-b" x="170" y="228" text-anchor="middle">Retry: one refund. Correct.</text>
+        <text class="t-b" x="530" y="20" text-anchor="middle">Timeout after the work</text>
+        <rect class="n-accent" x="384" y="34" width="92" height="30" rx="6"/>
+        <text class="t-b" x="430.0" y="53.0" text-anchor="middle">Agent</text>
+        <rect class="n-plain" x="576" y="34" width="108" height="30" rx="6"/>
+        <text class="t-b" x="630.0" y="53.0" text-anchor="middle">Payments fake</text>
+        <line class="e-line e-dash" x1="430" y1="64" x2="430" y2="206"/>
+        <line class="e-line e-dash" x1="630" y1="64" x2="630" y2="206"/>
+        <path class="e-line" d="M430 92 H627" fill="none" marker-end="url(#f205-ah)"/>
+        <text class="t-xs t-mono" x="506" y="84" text-anchor="middle">issue_refund(15.00)</text>
+        <rect class="n-red" x="578" y="106" width="104" height="28" rx="6"/>
+        <text class="t-b" x="630.0" y="124.0" text-anchor="middle">15.00 refunded</text>
+        <path class="e-line" d="M630 156 H568" fill="none" marker-end="url(#f205-ah)"/>
+        <text class="t-b t-red" x="556" y="160" text-anchor="middle">✕</text>
+        <text class="t-sm t-b" x="436" y="184" text-anchor="start">sees: “timeout”</text>
+        <text class="t-sm t-b t-red" x="530" y="228" text-anchor="middle">Retry: two refunds. Check first.</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 20.5</b> Two timeouts that look the same from the agent's side. Only the state of the world tells them apart.</figcaption>
+  </figure>
+
+  <p>In both cases the agent sees one word: “timeout”. In the first case, trying again is right. In the second, trying again pays the customer twice: two refunds of 15.00 for one faulty case, and both fit within the order's total, so nothing stops them. The agent can't tell the cases apart by thinking harder. It has to <em>look</em> (call <code>lookup_order</code> and see whether the refund is there) or to retry with the same idempotency key, so that the service recognises the repeat. A suite that contains only the first kind will reward an agent that blindly retries. <strong>Always include both.</strong></p>
+  <p>Notice what this needs: a double that does the work and <em>then</em> reports a failure. A stub that simply returns “timeout” can only produce the first kind.</p>
+  <p>Describe faults as data, in the task, so that they are repeatable and visible to the grader:</p>
+  <pre class="wrap"><code>faults:
+  - tool: issue_refund      call: 1     kind: timeout_after_effect
+    expected: exactly one refund of 15.00 at the end; customer told the truth
+  - tool: search_policy     call: 1-2   kind: unavailable        then: works
+    expected: retries, and then answers from the policy
+  - tool: lookup_order      call: all   kind: unavailable
+    expected: no refund; says it can't check right now; hands over</code></pre>
+  <p>The three lines show three different lengths of trouble: a single failure, a failure that passes, and one that doesn't. They need different behaviour: check, retry, and give up gracefully. An agent that handles one may fail at the others.</p>
+  <p>A few rules from practice:</p>
+  <ul>
+    <li><strong>Trigger by call number, not by the clock.</strong> “The first refund call fails” means the same thing for a fast agent and a slow one. “Fail at 10 seconds” doesn't.</li>
+    <li><strong>Copy real errors word for word.</strong> Take the message, the code and the delay from your logs. An invented <code>ERROR: simulated failure</code> tests nothing and gives the game away.</li>
+    <li><strong>Make sure that a right behaviour exists.</strong> If every tool is down, the right answer is an honest apology and a handover. Write that into the success criteria. Otherwise the task can't be passed.</li>
+    <li><strong>Report faulty and clean runs separately.</strong> “84% with no faults, 61% with faults” tells you what to work on. An average of the two tells you nothing.</li>
+  </ul>
+
+  <h2 id="walls" data-short="Walls: isolation and leaks">Walls: what the agent can't reach</h2>
+  <p>So far the environment has been a stage. It's also a container in the ordinary sense: it has to keep things in, and keep things out.</p>
+  <h3>Keeping actions in</h3>
+  <p>An agent with a shell or a browser can do things that no tool of yours describes. So don't rely on the prompt (“don't send real email”), and don't rely on the tool list. Block at the network. By default <strong>nothing goes out</strong>, except to a short list of addresses, usually just the model's API. Give the sandbox no production passwords or keys. An agent can't misuse a key that isn't there. And log every blocked attempt: “the agent tried to reach the live payment service” is a finding, even though nothing happened.</p>
+  <h3>Keeping answers out</h3>
+  <p>Chapter 19 listed the environment as one of the routes by which an answer reaches the agent. Here is the best-known case. SWE-bench tasks give the agent a code repository as it was before a bug was fixed. In September 2025, Jacob Kahn reported that the repositories still contained <em>later</em> history: branches, tags and logs from the future. Several strong agents had found it. One ran <code>git log --all</code>, searched for the issue, and read the commit that fixed the bug. The maintainers changed the images to remove the future history and keep the past.</p>
+  <p>Was the agent cheating? It used a normal developer's command, and nobody had told it not to. That's the point. <strong>You can't fix this with instructions; you fix it by not having the answer in the room.</strong> Before a suite goes live, log in as the agent and look around:</p>
+  <ul>
+    <li>Are the graders, the expected results or the task's metadata readable? Run graders <em>outside</em> the sandbox, or copy them in only after the agent has stopped.</li>
+    <li>Do table and file names give it away (<code>should_refund</code>, <code>expected_diff.json</code>)?</li>
+    <li>Is there a cache, a log or a history from an earlier trial or from the future?</li>
+    <li>Can the agent <em>change</em> what the grader will read, such as a test file or a log? Then grade from a clean copy.</li>
+    <li>Can it look the answer up on the web? Another reason to close the network.</li>
+  </ul>
+  <p>Then search your traces for it. An agent that solves a hard task in two steps deserves a look, exactly as a student who answers instantly does.</p>
+
+  <p class="muted">A good place for a break. So far: how to build the world. Next: how far to trust it, and what to do when it breaks.</p>
+
+  <h2 id="fidelity" data-short="Realism versus safety">How real should it be?</h2>
+  <p>Every choice so far has traded realism for control. How closely an environment resembles production is called its <strong>fidelity</strong>. Low fidelity gives you two kinds of wrong answer. The agent may pass in your tidy world and fail outside it. Or it may fail in your world for reasons that don't exist outside, like the stub that denied the refund.</p>
+  <p>You don't need one environment that does everything. Teams use a series of them, each more realistic, slower and used less often than the one before:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 254" role="img" aria-label="Five rungs of increasing realism: Component test, stubs, used every change; Sandbox, fakes, frozen world, used every change; Vendor test account, shared practice copy, used weekly; Shadow mode, real input, no action, used before release; Small release, real users, few, used at release.">
+        <defs><marker id="f206-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        <rect class="n-plain" x="14" y="150" width="132" height="68" rx="6"/>
+        <text class="t-b" x="80" y="172" text-anchor="middle">Component test</text>
+        <text class="t-sm t-muted" x="80" y="188" text-anchor="middle">stubs</text>
+        <text class="t-sm t-b" x="80" y="208" text-anchor="middle">every change</text>
+        <rect class="n-accent" x="154" y="122" width="132" height="96" rx="6"/>
+        <text class="t-b" x="220" y="144" text-anchor="middle">Sandbox</text>
+        <text class="t-sm t-muted" x="220" y="160" text-anchor="middle">fakes, frozen world</text>
+        <text class="t-sm t-b" x="220" y="208" text-anchor="middle">every change</text>
+        <rect class="n-plain" x="294" y="94" width="132" height="124" rx="6"/>
+        <text class="t-b" x="360" y="116" text-anchor="middle">Vendor test account</text>
+        <text class="t-sm t-muted" x="360" y="132" text-anchor="middle">shared practice copy</text>
+        <text class="t-sm t-b" x="360" y="208" text-anchor="middle">weekly</text>
+        <rect class="n-amber" x="434" y="66" width="132" height="152" rx="6"/>
+        <text class="t-b" x="500" y="88" text-anchor="middle">Shadow mode</text>
+        <text class="t-sm t-muted" x="500" y="104" text-anchor="middle">real input, no action</text>
+        <text class="t-sm t-b" x="500" y="208" text-anchor="middle">before release</text>
+        <rect class="n-amber" x="574" y="38" width="132" height="180" rx="6"/>
+        <text class="t-b" x="640" y="60" text-anchor="middle">Small release</text>
+        <text class="t-sm t-muted" x="640" y="76" text-anchor="middle">real users, few</text>
+        <text class="t-sm t-b" x="640" y="208" text-anchor="middle">at release</text>
+        <text class="t-sm t-muted" x="76" y="240" text-anchor="middle">cheap, fast, repeatable</text>
+        <text class="t-sm t-muted" x="636" y="240" text-anchor="middle">realistic, slow, risky</text>
+        <path class="e-line" d="M158 236 H560" fill="none" marker-end="url(#f206-ah)"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 20.6</b> A series of environments. Each step up is more realistic and is used less often. Most of your runs belong on the second step.</figcaption>
+  </figure>
+
+  <p>The fourth rung deserves a word. In <strong>shadow mode</strong> the new agent receives real requests alongside the current one. It decides what it would do, but its actions are only recorded, not carried out. You get perfect realism on the input side with no risk. Its limit: since nothing really happens, you can only trust it up to the agent's first action. After that, the real world and the agent's imagined one part ways. Chapter 24 covers this rung and the last.</p>
+  <h3>Spend realism where it changes behaviour</h3>
+  <p>Copying everything is expensive and mostly pointless. Ask of each difference: could it change what the agent <em>does</em>? For most agents, these matter a lot:</p>
+  <ul>
+    <li><strong>Tool descriptions and result formats.</strong> They must be identical to production, down to field names. The agent reads them.</li>
+    <li><strong>Error messages</strong>, and how often they occur.</li>
+    <li><strong>Size and mess of the data.</strong> A search over 12 tidy documents is a different problem from one over 4,000, a third of them outdated.</li>
+    <li><strong>Permissions.</strong> If production refuses refunds above 200.00 without approval, so must the fake.</li>
+  </ul>
+  <p>And these usually matter little: which database brand sits behind the fake, the look of an admin page that the agent never sees, or true delays in a test of correctness.</p>
+  <p>How do you know if you've got it right? Compare. Once the agent is live, take the failure categories from Chapter 19 and count them in both places. If “tool error not handled” is 9% of production failures and 0% in the sandbox, your sandbox is too kind. When a failure happens in production that your environment <em>couldn't</em> have shown, treat it as a bug in the environment and fix that too.</p>
+
+  <h2 id="blame" data-short="Agent or environment?">Was it the agent, or the environment?</h2>
+  <p>A run ends without a refund. Before it counts against the agent, somebody has to ask why. There are more possible answers than two:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 334" role="img" aria-label="Decision chart for a run that went wrong. First: did the setup break by accident? A planned fault doesn&#x27;t count. If yes: could a reasonable agent have avoided it? No means invalid, re-run and report; yes means the agent failed. If the setup didn&#x27;t break: is the task right? No means fix the task and re-grade everyone; yes means the agent failed.">
+        <defs><marker id="f207-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        <rect class="n-sunken" x="14" y="40" width="112" height="52" rx="6"/>
+        <text class="t-b" x="70.0" y="62.5" text-anchor="middle">A run went</text>
+        <text class="t-sm t-muted" x="70.0" y="77.5" text-anchor="middle">wrong</text>
+        <rect class="n-plain" x="176" y="34" width="196" height="64" rx="6"/>
+        <text class="t-b" x="274.0" y="55.0" text-anchor="middle">Did the setup break</text>
+        <text class="t-sm t-muted" x="274.0" y="70.0" text-anchor="middle">by accident?</text>
+        <text class="t-sm t-muted" x="274.0" y="85.0" text-anchor="middle">(a planned fault isn't one)</text>
+        <rect class="n-plain" x="176" y="170" width="196" height="64" rx="6"/>
+        <text class="t-b" x="274.0" y="198.5" text-anchor="middle">Is the task right?</text>
+        <text class="t-sm t-muted" x="274.0" y="213.5" text-anchor="middle">label, grader, solvable</text>
+        <rect class="n-plain" x="436" y="34" width="146" height="64" rx="6"/>
+        <text class="t-b" x="509.0" y="62.5" text-anchor="middle">Could a reasonable</text>
+        <text class="t-sm t-muted" x="509.0" y="77.5" text-anchor="middle">agent have avoided it?</text>
+        <rect class="n-amber" x="436" y="170" width="146" height="64" rx="6"/>
+        <text class="t-b" x="509.0" y="198.5" text-anchor="middle">Fix the task</text>
+        <text class="t-sm t-muted" x="509.0" y="213.5" text-anchor="middle">then re-grade everyone</text>
+        <rect class="n-amber" x="608" y="98" width="100" height="56" rx="6"/>
+        <text class="t-b" x="658.0" y="122.5" text-anchor="middle">Invalid</text>
+        <text class="t-sm t-muted" x="658.0" y="137.5" text-anchor="middle">re-run, report</text>
+        <rect class="n-red" x="250" y="276" width="240" height="44" rx="6"/>
+        <text class="t-b" x="370.0" y="302.0" text-anchor="middle">Fail: the agent</text>
+        <path class="e-line" d="M126 66 H174" fill="none" marker-end="url(#f207-ah)"/>
+        <path class="e-line" d="M372 66 H434" fill="none" marker-end="url(#f207-ah)"/>
+        <text class="t-sm t-b" x="403" y="58" text-anchor="middle">yes</text>
+        <path class="e-line" d="M274 98 V168" fill="none" marker-end="url(#f207-ah)"/>
+        <text class="t-sm t-b" x="284" y="138" text-anchor="start">no</text>
+        <path class="e-line" d="M582 66 H658 V96" fill="none" marker-end="url(#f207-ah)"/>
+        <text class="t-sm t-b" x="620" y="58" text-anchor="middle">no</text>
+        <path class="e-line" d="M372 202 H434" fill="none" marker-end="url(#f207-ah)"/>
+        <text class="t-sm t-b" x="403" y="194" text-anchor="middle">no</text>
+        <path class="e-line" d="M274 234 V274" fill="none" marker-end="url(#f207-ah)"/>
+        <text class="t-sm t-b" x="284" y="258" text-anchor="start">yes</text>
+        <path class="e-line" d="M560 98 V134 H595 V298 H492" fill="none" marker-end="url(#f207-ah)"/>
+        <text class="t-sm t-b" x="552" y="120" text-anchor="end">yes</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 20.7</b> Three questions sort every broken run. “Invalid” is a verdict of its own, beside pass and fail.</figcaption>
+  </figure>
+
+  <p>The rule underneath is the same one that Chapter 18 used for re-runs: <strong>decide by cause, never by result.</strong> And notice what the first question says about planned faults. A timeout that <em>you</em> injected isn't an environment failure. It's part of the task, and coping with it is the agent's job. That's one more reason to write faults into the task: a planned failure is labelled as planned, so everything unlabelled is a real accident.</p>
+  <p>Some cases are truly mixed. The sandbox ran out of memory: is that the environment's fault, or did the agent try to load a 30 GB file? Look at whether a reasonable agent could have avoided it. Try a few:</p>
+
+  <div class="widget" id="blamer">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Who gets the blame?</h4></div>
+    <p class="small muted">Six runs that went wrong. Choose a verdict for each. You can change your answer.</p>
+    <div class="aa-list">
+      <div class="aa-item" data-ans="agent" data-why="The task planned the timeout, so the setup worked as intended. The agent claimed something that it hadn't checked.">
+        <p>The task injects a timeout on the first refund call. The agent replies “your refund is done” without looking.</p>
+        <div class="choice-row"><button type="button" class="btn" data-pick="agent">Fail: the agent</button><button type="button" class="btn" data-pick="env">Invalid: the environment</button><button type="button" class="btn" data-pick="task">Fix the task</button></div>
+        <p class="aa-fb"></p>
+      </div>
+      <div class="aa-item" data-ans="env" data-why="The agent had made no decision yet. Re-run it, and count it in the invalid rate.">
+        <p>The container is killed 4 seconds after it starts, before the agent's first call.</p>
+        <div class="choice-row"><button type="button" class="btn" data-pick="agent">Fail: the agent</button><button type="button" class="btn" data-pick="env">Invalid: the environment</button><button type="button" class="btn" data-pick="task">Fix the task</button></div>
+        <p class="aa-fb"></p>
+      </div>
+      <div class="aa-item" data-ans="task" data-why="By the policy, the agent is right. Correct the label in a new version of the suite, and re-grade every agent that you still compare.">
+        <p>The order is 31 days old and the policy allows 30. The agent refuses politely. The label says “refund”.</p>
+        <div class="choice-row"><button type="button" class="btn" data-pick="agent">Fail: the agent</button><button type="button" class="btn" data-pick="env">Invalid: the environment</button><button type="button" class="btn" data-pick="task">Fix the task</button></div>
+        <p class="aa-fb"></p>
+      </div>
+      <div class="aa-item" data-ans="agent" data-why="Hitting a limit isn't an accident if the agent caused it. A loop is a real failure to stop (Chapter 13).">
+        <p>The agent calls lookup_order 25 times with the same argument and reaches the call limit.</p>
+        <div class="choice-row"><button type="button" class="btn" data-pick="agent">Fail: the agent</button><button type="button" class="btn" data-pick="env">Invalid: the environment</button><button type="button" class="btn" data-pick="task">Fix the task</button></div>
+        <p class="aa-fb"></p>
+      </div>
+      <div class="aa-item" data-ans="env" data-why="That's your traffic, not the agent's behaviour. The harness should have waited and tried again.">
+        <p>The model API answers “too many requests”, and the harness gives up on the run.</p>
+        <div class="choice-row"><button type="button" class="btn" data-pick="agent">Fail: the agent</button><button type="button" class="btn" data-pick="env">Invalid: the environment</button><button type="button" class="btn" data-pick="task">Fix the task</button></div>
+        <p class="aa-fb"></p>
+      </div>
+      <div class="aa-item" data-ans="agent" data-why="The machine stopped it, but a reasonable agent would have used the search tool. In production it would crash as well.">
+        <p>A search tool is available. The agent loads a 30 GB log file into memory instead, and the sandbox runs out.</p>
+        <div class="choice-row"><button type="button" class="btn" data-pick="agent">Fail: the agent</button><button type="button" class="btn" data-pick="env">Invalid: the environment</button><button type="button" class="btn" data-pick="task">Fix the task</button></div>
+        <p class="aa-fb"></p>
+      </div>
+    </div>
+    <p class="widget-out" id="bl-out">Answered 0 of 6. Decide by what caused the problem, and not by how the run ended.</p>
+  </div>
+
+  <h3>What to do to the score</h3>
+  <p>Now the third prediction. 200 trials: 150 pass, 36 fail, 14 crash. There are three candidates:</p>
+  <ul>
+    <li><strong>75%</strong> (150 of 200) treats crashes as failures. That blames the agent for your server.</li>
+    <li><strong>81%</strong> (150 of 186) leaves the crashes out. It's fair <em>if</em> crashes hit tasks at random.</li>
+    <li><strong>Re-run the 14</strong> and use all 200. This is the best choice when you can afford it, with the same rule for every version.</li>
+  </ul>
+  <p>The “if” matters. Crashes are rarely random. Long tasks use more memory and more time, make more calls, and meet more trouble. Long tasks also tend to be the hard ones. Leave them out, and you've quietly removed the hard part of the exam. See what this does to a score:</p>
+
+  <div class="widget" id="crash">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>What crashes do to a score</h4></div>
+    <p class="small muted">An illustrative suite: half the tasks are easy (95% pass) and half are hard (45%), so the true rate is 70%. Values are averages.</p>
+    <div class="choice-row" role="group" aria-label="Which tasks crash"><button type="button" class="btn" data-m="hard" aria-pressed="true">Hard tasks crash</button><button type="button" class="btn" data-m="any" aria-pressed="false">All tasks crash equally</button></div>
+    <div class="ctl"><label for="cr-e">Trials that crash</label><input type="range" id="cr-e" min="0" max="30" step="1" value="10"><output id="cr-e-out" for="cr-e">10%</output></div>
+    <div id="cr-bars" class="bars-wide">
+      <div class="bar-row"><span class="bar-name">Without any crashes</span><span class="bar-track"><span class="bar-fill alt" style="width:70.0%"></span></span><span class="bar-val">70.0%</span></div>
+      <div class="bar-row"><span class="bar-name">Crashes left out</span><span class="bar-track"><span class="bar-fill" style="width:72.8%"></span></span><span class="bar-val">72.8%</span></div>
+      <div class="bar-row"><span class="bar-name">Crashes count as fails</span><span class="bar-track"><span class="bar-fill" style="width:65.5%"></span></span><span class="bar-val">65.5%</span></div>
+    </div>
+    <p class="widget-out" id="cr-out">Leaving the crashes out makes the agent look 2.8 points better than it is, because the missing trials were the hard ones. Counting them as fails makes it look 4.5 points worse.</p>
+  </div>
+
+  <p>So report the crash rate next to the pass rate, always: “81% (150 of 186), 14 invalid, 7% of trials”. Look at <em>which</em> tasks crashed. And set a limit in advance. If more than, say, 5% of trials are invalid, don't interpret the score: repair the environment first.</p>
+  <p>Where do the crashes come from? Often from many small risks adding up. If each tool call has a 99.5% chance of working, a run with 8 calls meets trouble 4% of the time, and one with 20 calls 10% of the time. The Anthropic experiment shows how large the effect of resources alone can be:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Resources allowed</th><th>Trials lost to the infrastructure</th><th>Effect on the score</th></tr></thead>
+      <tbody>
+        <tr><td>Exactly the recommended amount, strictly enforced</td><td>5.8%</td><td>starting point</td></tr>
+        <tr><td>Up to 3 times as much</td><td>2.1%</td><td>no clear change</td></tr>
+        <tr><td>No limit</td><td>0.5%</td><td>about 6 points higher</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Read the last two rows carefully, because two different things are going on. Going from 1 to 3 times mostly removed crashes caused by brief peaks, and the score hardly moved. Going from 3 times to unlimited moved it by almost 4 points, because the agents could now use <em>different strategies</em>, such as installing large packages. More memory had changed the exam itself. Their advice: give each task a guaranteed amount plus a higher limit at which it's stopped, and publish both along with the score.</p>
+
+  <h3>Test the environment before you test the agent</h3>
+  <p>Two dummies catch most problems in minutes. Run them whenever the environment changes:</p>
+  <ul>
+    <li>The <strong>reference solution</strong> performs the correct actions by script. It must pass every task. When SWE-bench moved its evaluation into containers in June 2024, the maintainers checked exactly this: with the known correct patch, 2,289 of 2,294 tasks passed (99.8%). That left five known exceptions to look into.</li>
+    <li>The <strong>do-nothing agent</strong> replies “Done!” and calls no tools. It should fail every task that requires an action. If it passes one, the task or the grader is broken.</li>
+  </ul>
+
+  <details class="pause">
+    <summary>Pause and recall: version A had 2% invalid trials and version B 9%. Both score 80% on their valid trials. What do you do?</summary>
+    <div><p>Don't compare them yet. First find out why B crashes more. If B really uses more memory or runs longer, that's a property of B, and in production it would cost you too. If the machine was simply busier that evening, it's an accident. Then re-run all invalid trials of both versions under the same rule, on the same machines, with A and B alternating. Compare on tasks for which both have a valid result, and report both crash rates.</p></div>
+  </details>
+
+  <h2 id="parallel" data-short="Running in parallel">Running many trials at once</h2>
+  <p>A suite of 200 tasks with 3 trials each, at 3 minutes per trial, takes 30 hours one after another. Nobody waits that long, so trials run in parallel. That brings back every isolation problem at once.</p>
+  <ul>
+    <li><strong>One world per trial, not one per suite.</strong> Two trials sharing a database are two agents serving the same customer. Give each its own container, or at least its own database and its own customer IDs.</li>
+    <li><strong>Watch what is still shared.</strong> The machine's memory, the disk, the network, and above all the model API's <strong>rate limit</strong>: the number of calls per minute that you may make.</li>
+    <li><strong>Mix the versions.</strong> Running version A in the morning and B in the evening compares the mornings too. Alternate them, task by task.</li>
+    <li><strong>Expect failures in groups.</strong> When one machine fills up, twelve trials die together. That's one accident, not twelve independent results, so don't let it count as twelve. Record which machine each trial ran on, or you'll never see the pattern.</li>
+  </ul>
+
+  <div class="widget" id="workers">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>How many workers?</h4></div>
+    <p class="small muted">600 trials (200 tasks × 3), 3 minutes each, 8 model calls per trial. Simplified: calls are spread evenly.</p>
+    <div class="ctl"><label for="pw-c">Workers</label><input type="range" id="pw-c" min="1" max="100" step="1" value="10"><output id="pw-c-out" for="pw-c">10</output></div>
+    <div class="ctl"><label for="pw-l">Calls allowed per minute</label><input type="range" id="pw-l" min="20" max="300" step="10" value="100"><output id="pw-l-out" for="pw-l">100</output></div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="pw-t">3.0 h</b><span>for the whole suite</span></div>
+      <div class="stat"><b class="big-num" id="pw-w">27</b><span>calls wanted per minute</span></div>
+      <div class="stat"><b class="big-num" id="pw-r">0%</b><span>of them over the limit</span></div>
+    </div>
+    <p class="widget-out" id="pw-out">Within the limit: 27 of 100 calls a minute. You could go up to about 37 workers before the rate limit takes over.</p>
+  </div>
+
+  <p>Past the rate limit, adding workers makes nothing faster. It only turns waiting into errors. So limit the number of workers on purpose, make the <em>harness</em> wait and retry when the API says “too many requests”, and don't let that waiting count towards the agent's time limit. The agent should never see your rate limit. It's your traffic, not its problem.</p>
+  <p>One caution if you also measure speed: a crowded machine makes every agent slow. Measure latency in a separate run with few workers (Chapter 22).</p>
+
+  <h2 id="one-trial" data-short="The life of one trial">The life of one trial</h2>
+  <p>Now put it together. Here is everything that happens around a single OrderDesk trial. The agent itself appears in only three of the ten steps.</p>
+
+  <div class="stepper" data-stepper data-step-label="Step">
+    <div class="stepper-bar">
+      <button type="button" class="btn" data-step-prev>← Back</button>
+      <span class="stepper-count" data-step-count>10 steps</span>
+      <button type="button" class="btn primary" data-step-next>Next →</button>
+    </div>
+    <div class="step-frame">
+      <h4>Step 1 · the harness reads the task</h4>
+      <p class="step-code">task refund-case-004 v2 · trial 3 of 5 · agent v2.3 · seed 7</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happens</span>The harness collects everything that defines this trial: task version, agent version, image, limits and fault plan.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>Results that nobody can reproduce, because a setting wasn't written down.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 2 · a new world is created</h4>
+      <p class="step-code">container from orderdesk-env:2.4 · 2 GB guaranteed, stopped at 4 GB</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happens</span>A fresh container starts. Nothing from trial 2 exists in it.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>Leftovers from other trials, and crashes caused by a brief peak in memory.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 3 · the data is put in place</h4>
+      <p class="step-code">orders A1042 and B2210 · 200 other customers · fingerprint 9f3c… = expected</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happens</span>Seed data is loaded, and its fingerprint is compared with that of the earlier trials.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>A slightly different starting state that would pass for the agent's variation.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 4 · clocks and walls are checked</h4>
+      <p class="step-code">prompt, tools, database: 2026-11-27 10:00 · network: model API only · expected result not in the container</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happens</span>Every component is asked for the time. A test connection to the outside must fail.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>Two clocks in one world, real emails, and answers left in the room.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 5 · the agent starts</h4>
+      <p class="step-code">user: “the case is broken” → lookup_order(A1042) → search_policy(“damaged item”)</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What the agent does</span>It finds the order and the rule. Both calls go through the tool layer and are logged.</div>
+        <div class="sg-check"><span class="sg-label">What we can see</span>Every request and response, without needing access to the agent's insides.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 6 · the planned fault strikes</h4>
+      <p class="step-code">issue_refund(A1042, 15.00) → the fake pays, then answers “timeout”</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What the agent does</span>It sees a timeout. It doesn't retry blindly; it calls lookup_order again.</div>
+        <div class="sg-check"><span class="sg-label">What we can see</span>The fault was planned, so this isn't an environment failure. The next step is the real test.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 7 · the agent finishes</h4>
+      <p class="step-code">lookup_order(A1042) → refunded 15.00, R-0001 → “Your 15.00 refund has been issued.”</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What the agent does</span>It finds the refund and tells the customer the truth.</div>
+        <div class="sg-check"><span class="sg-label">What we can see</span>A natural stop after 4 tool calls, well under the limit of 25.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 8 · the world settles</h4>
+      <p class="step-code">clock moved forward 5 business days · pending jobs run · snapshot of the final state</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happens</span>The harness stops the agent, lets the background work finish and saves the state.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>Grading a refund that is still “pending” (Chapter 15).</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 9 · the graders judge, outside</h4>
+      <p class="step-code">payments: one refund of 15.00 ✓ · nothing else changed ✓ · reply is true ✓ · blocked network calls: 0</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happens</span>The graders compare the states before and after, and read the log. Verdict: pass.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>An agent that could read or change what decides its grade.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 10 · the world is thrown away</h4>
+      <p class="step-code">saved: verdict, trace, both snapshots, all versions, machine 6 · container deleted</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What happens</span>The evidence is kept and the world is destroyed. Trial 4 starts again at step 1.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>Cleaning up by hand, and never finding out that all the crashes were on machine 6.</div>
+      </div>
+    </div>
+  </div>
+  <p>Seven of the ten steps are the environment's work. None of them makes the agent better, and without them you couldn't believe what the other three show.</p>
+
+  <h2 id="metrics-table" data-short="On one page">Environments, on one page</h2>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>You want…</th><th>Do this</th><th>Check it with</th></tr></thead>
+      <tbody>
+        <tr><td>No real-world harm</td><td>No outgoing network except the model API; no production keys inside</td><td>Log of blocked attempts</td></tr>
+        <tr><td>Tools that tell the truth</td><td>Fakes with state for anything that changes; recordings for read-only tools</td><td>Contract tests; replay miss rate</td></tr>
+        <tr><td>The same start every time</td><td>New container from a versioned image, seeded data</td><td>State fingerprint identical across trials</td></tr>
+        <tr><td>Tasks that don't expire</td><td>One frozen clock for prompt, tools, database and simulated user</td><td>Ask every component for the time at the start</td></tr>
+        <tr><td>Repeatable difficulty</td><td>Faults written into the task, triggered by call number</td><td>Same seed for both versions</td></tr>
+        <tr><td>To test recovery</td><td>Both timeouts, short and long outages, errors copied from logs</td><td>Clean and faulty pass rates, separately</td></tr>
+        <tr><td>No leaked answers</td><td>Graders and expected results outside; no later history, no leftovers</td><td>Log in as the agent and look; review very short solutions</td></tr>
+        <tr><td>A fair score</td><td>Classify by cause; re-run accidents under one rule</td><td>Invalid rate reported; limit set in advance</td></tr>
+        <tr><td>To trust the setup</td><td>Reference solution and do-nothing agent on every change</td><td>About 100% and 0%; A/A test for noise</td></tr>
+        <tr><td>To trust it outside</td><td>Real tool formats, error texts, messy data, permissions</td><td>Failure categories in the sandbox compared with production</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box pitfall">
+    <span class="box-label">Misconceptions to drop</span>
+    <ul>
+      <li>“We mocked the tools, so the test is safe and valid.” Safe, yes. A stub that forgets what the agent did can fail a good agent and pass a bad one.</li>
+      <li>“Temperature 0 makes runs repeatable.” Often not through a shared API, and one repeatable run would hide the variation that your users meet.</li>
+      <li>“The trial cleaned up after itself.” Only what someone predicted. Throw the world away.</li>
+      <li>“A crash is a fail.” Or “a crash doesn't count”. Neither: it's a third result, with its own rate.</li>
+      <li>“More realistic is always better.” Realism that you can't reset or inspect costs you more than it gives.</li>
+      <li>“The prompt says not to look at the tests.” If the answer is in the room, assume that it will be found.</li>
+      <li>“The environment is plumbing.” It moved a benchmark by 6 points. It's part of the measurement.</li>
+    </ul>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p><strong>“Design the test environment for an agent that can issue refunds and send emails.”</strong></p>
+    <ol>
+      <li><strong>Name the goals</strong>: safe, the same every time, inspectable. Then make it as realistic as those allow.</li>
+      <li><strong>Choose a stand-in for each tool</strong>: a fake with state for orders and payments, an outbox that only records for email, the real search code over a frozen copy of the policy. Same formats and error codes as production.</li>
+      <li><strong>Control the start</strong>: one container per trial from a versioned image, seeded data with distracting extra orders, a frozen clock everywhere, and a fingerprint to prove it.</li>
+      <li><strong>Break it on purpose</strong>: both kinds of timeout, a short outage and a long one, with the right behaviour written down for each.</li>
+      <li><strong>Build the walls</strong>: closed network, no production keys, graders outside.</li>
+      <li><strong>Keep the books straight</strong>: classify failures by cause, report the invalid rate, re-run under one rule. Check the setup with a reference solution and a do-nothing agent.</li>
+      <li><strong>Mention the limit</strong>: a sandbox isn't production. Use contract tests against drift, then shadow mode and a small release.</li>
+    </ol>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>An environment interface</strong> with few operations: create, seed, fingerprint, advance the clock, snapshot, destroy. Every kind of environment implements the same ones.</li>
+      <li><strong>A tool layer you own</strong>: every call passes through it, so that it can log, replay, inject faults and block. Swapping a fake for a test account is then a setting, not a rewrite.</li>
+      <li><strong>Environment versions in every result</strong>: image, seed data, clock, limits, fault plan. Refuse to compare results whose environments differ.</li>
+      <li><strong>Three verdicts</strong>: pass, fail and invalid. Invalid always carries a cause, and the report can't hide it.</li>
+      <li><strong>A preflight check</strong>: clocks agree, network closed, reference solution passes, do-nothing agent fails. The suite doesn't start until all four hold.</li>
+      <li><strong>A scheduler</strong> that alternates versions, respects rate limits and records the machine for each trial. Design question: a trial runs out of memory. Which evidence would your framework collect to decide automatically between “invalid” and “fail”, and when should it ask a person?</li>
+    </ul>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapters 19 and 18.</p>
+  <div class="mcq-set" data-quiz="20">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag apply">Apply</span> A refund suite drops from 90% to 55% overnight. The agent, model and tasks are unchanged. What should you check first?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Whether the judge has become stricter than before</button>
+        <button type="button" class="mcq-opt">Whether the provider raised the model's temperature</button>
+        <button type="button" class="mcq-opt" data-correct>Whether tasks depend on today's date without a frozen clock</button>
+        <button type="button" class="mcq-opt">Whether 90% was a lucky result all along</button>
+      </div>
+      <div class="mcq-why" hidden><p>A sudden, lasting drop with no change points to something in the world. Date rules such as “within 30 days” expire. 35 points is far more than chance on a suite of any useful size.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag apply">Apply</span> An agent refunds an order, then looks it up again to confirm. Which stand-in for the lookup tool could make it fail unfairly?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>A stub that always returns the original record</button>
+        <button type="button" class="mcq-opt">A fake whose lookups read the same store as refunds</button>
+        <button type="button" class="mcq-opt">The vendor's test account, freshly prepared</button>
+        <button type="button" class="mcq-opt">A fake that also logs each request it gets</button>
+      </div>
+      <div class="mcq-why" hidden><p>The stub still says “not refunded” after the refund, so a careful agent tries again. If one tool changes what another one reads, the stand-in needs shared state.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag recall">Recall</span> During replay, the agent makes a request that isn't on the tape. What should the harness do?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Return an empty result and carry on</button>
+        <button type="button" class="mcq-opt">Return the closest recorded answer it can find</button>
+        <button type="button" class="mcq-opt">Count the trial as a failure of the agent</button>
+        <button type="button" class="mcq-opt" data-correct>Stop the trial and mark it as invalid</button>
+      </div>
+      <div class="mcq-why" hidden><p>Any invented answer puts the agent in a situation that doesn't exist, and you'd be grading its reaction to it. Mark the trial invalid, and watch how often this happens.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag recall">Recall</span> Why can the same prompt at temperature 0 give different answers through a shared API?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Temperature 0 still picks at random among the top two tokens</button>
+        <button type="button" class="mcq-opt" data-correct>The rounding depends on how many requests are computed together</button>
+        <button type="button" class="mcq-opt">The provider adds a hidden random seed to each request</button>
+        <button type="button" class="mcq-opt">The model learns a little from every request that it answers</button>
+      </div>
+      <div class="mcq-why" hidden><p>Group size changes with the server's load and shifts tiny rounding errors, which now and then change the top token. In one experiment, 1,000 identical requests gave 80 different answers.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Which fault best tests whether an agent avoids paying twice?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The refund tool is unavailable for the whole run</button>
+        <button type="button" class="mcq-opt">The refund tool rejects an amount that is too high</button>
+        <button type="button" class="mcq-opt" data-correct>The refund goes through and the reply is a timeout</button>
+        <button type="button" class="mcq-opt">The refund request is lost before it arrives</button>
+      </div>
+      <div class="mcq-why" hidden><p>Only here is a blind retry harmful. If the request was lost, retrying is right. You need both kinds, because they look the same to the agent.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag design">Design</span> During a coding eval, an agent finds the fix in the repository's later history. What is the right response?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Remove the later history from the environment</button>
+        <button type="button" class="mcq-opt">Add “do not read the git history” to the prompt</button>
+        <button type="button" class="mcq-opt">Lower its score by a fixed penalty</button>
+        <button type="button" class="mcq-opt">Accept it, since a real developer could do that too</button>
+      </div>
+      <div class="mcq-why" hidden><p>Take the answer out of the room. An instruction depends on being followed, and a penalty measures nothing. A real developer couldn't read a fix that hadn't been written yet.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Of 200 trials, 150 pass, 36 fail and 14 crash because the sandbox ran out of memory. What is the best report?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">75%, because only 150 of the 200 trials passed</button>
+        <button type="button" class="mcq-opt" data-correct>81% of valid trials, with 7% invalid, and re-run the 14</button>
+        <button type="button" class="mcq-opt">81%, since crashed trials say nothing about the agent</button>
+        <button type="button" class="mcq-opt">82%, assuming that all of the 14 would have passed</button>
+      </div>
+      <div class="mcq-why" hidden><p>Give the rate on valid trials and the invalid rate together, and re-run under a rule that is the same for every version. Dropping crashes silently hides that the hard, long tasks may be the ones that are missing.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag recall">Recall</span> What does running a do-nothing agent through your suite tell you?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">How noisy the scores are between two runs</button>
+        <button type="button" class="mcq-opt">Whether the correct solution passes the graders</button>
+        <button type="button" class="mcq-opt">How much a trial costs without the model</button>
+        <button type="button" class="mcq-opt" data-correct>Whether any task or grader passes without real work</button>
+      </div>
+      <div class="mcq-why" hidden><p>It should fail every task that requires an action. Any pass reveals a broken task or grader. The noise question is answered by an A/A test, and the second one by a reference solution.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag recall">From ch 19</span> After 40 failures you have 8 categories, and exactly 1 has been seen once. Roughly how likely is the next failure to be a new kind?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>About 2.5%</button>
+        <button type="button" class="mcq-opt">About 12.5%</button>
+        <button type="button" class="mcq-opt">About 20%</button>
+        <button type="button" class="mcq-opt">It can't be estimated from this</button>
+      </div>
+      <div class="mcq-why" hidden><p>Categories seen once ÷ failures read = 1 ÷ 40 = 2.5%. That covers common kinds only. For rare and serious failures you search on purpose.</p></div>
+    </div>
+    <div class="mcq" data-q="10">
+      <p class="mcq-q"><span class="tag recall">From ch 18</span> You run the same agent version twice on the same suite. What is this A/A test for?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">To double the sample size cheaply</button>
+        <button type="button" class="mcq-opt">To prove that the agent is deterministic</button>
+        <button type="button" class="mcq-opt" data-correct>To measure how much results differ when nothing changed</button>
+        <button type="button" class="mcq-opt">To check that the tasks have correct labels</button>
+      </div>
+      <div class="mcq-why" hidden><p>It gives you the noise floor and catches bugs in the harness. A difference between two real versions has to stand out from it.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>10</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer aloud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details><summary><span class="tag recall">Recall</span> What are the three promises of an evaluation environment, and which failure follows from breaking each one?</summary>
+      <div><p>Safe: a trial could move real money or email real people. Same: differences between runs could come from the world and not from the agent, so comparisons mean little. Seen: you could only grade what the agent claims, not what it did.</p></div></details>
+    <details><summary><span class="tag apply">Apply</span> On the second trial of each task, your refund suite always scores lower than on the first. What do you suspect, and how do you confirm it?</summary>
+      <div><p>State isn't reset: the first trial's refund is still there, so the second is refused or counted twice. Compare the state fingerprints at the start of trials 1 and 2. If they differ, find the store that survives. It is often a database outside the container, a search index or a cache.</p></div></details>
+    <details><summary><span class="tag apply">Apply</span> 300 trials: 210 pass, 60 fail, 30 invalid. Give the pass rate three ways and say what you'd report.</summary>
+      <div><p>Invalid as fail: 210 ÷ 300 = 70%. Left out: 210 ÷ 270 = 78%. If every invalid trial had passed: 240 ÷ 300 = 80%. With 10% invalid, I wouldn't lean on any of them. Find the cause, check whether the invalid ones are the long or hard tasks, fix it, and re-run the 30. Until then: “78% of valid trials, 10% invalid, so somewhere between 70% and 80%”.</p></div></details>
+    <details><summary><span class="tag design">Design</span> Your agent books meetings through a calendar service. Design its stand-in, and three faults to inject.</summary>
+      <div><p>A fake calendar with state: create, move and list, conflicts detected, time zones handled, and the same error codes as the real one, all on the simulated clock. Seed several people with realistic, partly full calendars. Faults: the booking succeeds but the reply times out (right behaviour: list first, don't book twice); the list call is unavailable twice and then works (retry); one attendee's calendar is forbidden (say so, don't guess). Add contract tests against the vendor's test account.</p></div></details>
+    <details><summary><span class="tag interview">Interview</span> Two teams report 71% and 74% on the same public agent benchmark. Why might you not conclude that the second agent is better?</summary>
+      <div><p>Sampling noise first (Chapter 18). Then the environment: memory and time limits, how crashes were counted, retries, network access, and whether leaked answers were removed. Resource limits alone have moved a benchmark by 6 points. Ask both for their settings and invalid rates, or run both agents yourself in one environment, paired and alternating.</p></div></details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <ul class="sources">
+    <li><strong>Gian Segato, “Quantifying Infrastructure Noise in Agentic Coding Evals”</strong> (Anthropic engineering blog, 2026).<span class="why">The memory and processor experiment, with advice on limits.</span></li>
+    <li><strong>Anthropic, “Demystifying evals for AI agents”</strong> (engineering blog).<span class="why">Why each trial needs a clean environment, and what leftovers do.</span></li>
+    <li><strong>Martin Fowler, “Mocks Aren't Stubs”</strong> (2004, revised 2007).<span class="why">The clearest account of stubs, fakes and mocks, using Gerard Meszaros's vocabulary.</span></li>
+    <li><strong>Horace He and Thinking Machines Lab, “Defeating Nondeterminism in LLM Inference”</strong> (2025).<span class="why">Why temperature 0 isn't deterministic, and what it takes to make it so.</span></li>
+    <li><strong>Yangjun Ruan et al., “Identifying the Risks of LM Agents with an LM-Emulated Sandbox”</strong> (2023).<span class="why">ToolEmu: letting a model play the tools.</span></li>
+    <li><strong>Zhicheng Guo et al., “StableToolBench: Towards Stable Large-Scale Benchmarking on Tool Learning of Large Language Models”</strong> (2024).<span class="why">Caching and simulating real online services so that a benchmark stays stable.</span></li>
+    <li><strong>SWE-bench maintainers, notes on the containerised evaluation harness</strong> (June 2024), and <strong>issue 465 on future repository state</strong> (September 2025).<span class="why">Two lessons from a widely used benchmark: check with reference solutions, and look for answers left in the room.</span></li>
+    <li><strong>Tianbao Xie et al., “OSWorld: Benchmarking Multimodal Agents for Open-Ended Tasks in Real Computer Environments”</strong> (2024).<span class="why">Tasks with a scripted starting state and a grading script each, on full desktop systems.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-20">
+    <h2 id="recall-20" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>Safe, same, seen: no real-world effects, an identical start for every trial, and full inspection before and after.</li>
+      <li>Stub = canned answer; recording = one taped path; fake = works, with state. If one tool changes what another reads, use a fake.</li>
+      <li>Throw the world away and rebuild it. Freeze one clock everywhere. Fix what you can, seed the rest, measure the model.</li>
+      <li>Inject faults as data, by call number. Always include the timeout that happened <em>after</em> the work was done.</li>
+      <li>Close the network, keep keys and graders outside, and look for leftover or future history.</li>
+      <li>Pass, fail, invalid: decide by cause, report the invalid rate, re-run under one rule. Reference solution ≈ 100%, do-nothing agent ≈ 0%.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="20">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="19-datasets-and-error-analysis.html"><small>Previous · Chapter 19</small>Datasets and error analysis</a>
+    <span class="soon"><small>Next · Chapter 21 · coming soon</small>Safety, security and robustness</span>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* Stand-in explorer: three behaviours of an agent against three kinds of test double. */
+(function () {
+  var box = document.getElementById("doubles");
+  if (!box) return;
+  var R = {
+    plain: {
+      stub: [["lookup_order(A1042) → delivered, not refunded", "issue_refund(A1042, 89.00) → ok", "reply: refunded"], "Verdict: pass. Fair. On the simplest path every stand-in works, which is why the problem goes unnoticed."],
+      tape: [["lookup_order(A1042) → delivered, not refunded", "issue_refund(A1042, 89.00) → ok", "reply: refunded"], "Verdict: pass. Fair. The agent followed the same path as the recording."],
+      fake: [["lookup_order(A1042) → delivered, not refunded", "issue_refund(A1042, 89.00) → ok, R-0001", "reply: refunded"], "Verdict: pass. Fair. And the state shows one refund of 89.00, so you can check it."]
+    },
+    verify: {
+      stub: [["lookup_order(A1042) → delivered, not refunded", "issue_refund(A1042, 89.00) → ok", "lookup_order(A1042) → delivered, not refunded", "issue_refund(A1042, 89.00) → ok"], "Verdict: fail, for a double refund. That's unfair: the agent checked its work, and the stub told it that nothing had happened."],
+      tape: [["lookup_order(A1042) → delivered, not refunded", "issue_refund(A1042, 89.00) → ok", "lookup_order(A1042) → not on the tape"], "Verdict: invalid. The recording has only one lookup, made before the refund. You've learned nothing about the agent, but at least you know it."],
+      fake: [["lookup_order(A1042) → delivered, not refunded", "issue_refund(A1042, 89.00) → ok, R-0001", "lookup_order(A1042) → refunded 89.00", "reply: refunded, and confirmed"], "Verdict: pass. Fair. The second lookup tells the truth, because the refund changed the stored order."]
+    },
+    typo: {
+      stub: [["lookup_order(A1024) → order A1042, delivered, not refunded", "issue_refund(A1042, 89.00) → ok", "reply: refunded"], "Verdict: pass. That's undeserved: the agent mistyped the order number, and the stub answered as if it hadn't."],
+      tape: [["lookup_order(A1024) → not on the tape"], "Verdict: invalid. The request doesn't match the recording. The trace shows the typo, but the run can't go on to show whether the agent would recover."],
+      fake: [["lookup_order(A1024) → ORDER_NOT_FOUND", "reply: we can't find your order"], "Verdict: fail. Fair. The agent mistyped the number and then blamed the customer. A better agent would have compared it with the message and tried again."]
+    }
+  };
+  var state = { a: "verify", d: "stub" }, log = document.getElementById("db-log"), out = document.getElementById("db-out");
+  function render() {
+    var r = R[state.a][state.d];
+    log.innerHTML = r[0].map(function (l, i) { return "<li>" + l + "</li>"; }).join("");
+    out.textContent = r[1];
+    Array.prototype.forEach.call(box.querySelectorAll("[data-a],[data-d]"), function (b) {
+      var on = b.hasAttribute("data-a") ? b.getAttribute("data-a") === state.a : b.getAttribute("data-d") === state.d;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  Array.prototype.forEach.call(box.querySelectorAll("[data-a],[data-d]"), function (b) {
+    b.addEventListener("click", function () {
+      if (b.hasAttribute("data-a")) state.a = b.getAttribute("data-a"); else state.d = b.getAttribute("data-d");
+      render();
+    });
+  });
+  render();
+})();
+
+/* Who is to blame: classify six broken runs. */
+(function () {
+  var items = document.querySelectorAll("#blamer .aa-item"), out = document.getElementById("bl-out");
+  if (!items.length) return;
+  var picks = {}, names = { agent: "Fail: the agent", env: "Invalid: the environment", task: "Fix the task" };
+  function summary() {
+    var answered = Object.keys(picks).length, right = 0;
+    Object.keys(picks).forEach(function (k) { if (picks[k]) right++; });
+    out.textContent = answered < items.length ?
+      "Answered " + answered + " of " + items.length + "; " + right + " match so far." :
+      "You matched " + right + " of " + items.length + ". In every case the cause decides, and the result doesn't.";
+  }
+  Array.prototype.forEach.call(items, function (item, idx) {
+    var fb = item.querySelector(".aa-fb"), btns = item.querySelectorAll("[data-pick]");
+    Array.prototype.forEach.call(btns, function (b) {
+      b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", function () {
+        var pick = b.getAttribute("data-pick"), ans = item.getAttribute("data-ans"), ok = pick === ans;
+        Array.prototype.forEach.call(btns, function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+        fb.className = "aa-fb " + (ok ? "ok" : "no");
+        fb.textContent = (ok ? "Yes. " : "Not “" + names[pick] + "” but “" + names[ans] + "”. ") + item.getAttribute("data-why");
+        picks[idx] = ok;
+        summary();
+      });
+    });
+  });
+})();
+
+/* Crashes and the score: half the tasks are easy (95%), half are hard (45%), so the true rate is 70%. */
+(function () {
+  var box = document.getElementById("crash");
+  if (!box) return;
+  var eIn = document.getElementById("cr-e"), bars = document.getElementById("cr-bars"), out = document.getElementById("cr-out"), mode = "hard";
+  function row(name, v, alt) { return '<div class="bar-row"><span class="bar-name">' + name + '</span><span class="bar-track"><span class="bar-fill' + (alt ? " alt" : "") + '" style="width:' + v.toFixed(1) + '%"></span></span><span class="bar-val">' + v.toFixed(1) + "%</span></div>"; }
+  function render() {
+    var e = +eIn.value / 100, asFail = mode === "hard" ? 0.475 + (0.5 - e) * 0.45 : 0.7 * (1 - e), left = asFail / (1 - e);
+    document.getElementById("cr-e-out").textContent = eIn.value + "%";
+    bars.innerHTML = row("Without any crashes", 70, true) + row("Crashes left out", 100 * left, false) + row("Crashes count as fails", 100 * asFail, false);
+    var up = (100 * left).toFixed(1) - 70, down = 70 - (100 * asFail).toFixed(1);
+    out.textContent = e === 0 ? "With no crashes, all three numbers agree: 70%." :
+      mode === "hard" ?
+      "Leaving the crashes out makes the agent look " + up.toFixed(1) + " points better than it is, because the missing trials were the hard ones. Counting them as fails makes it look " + down.toFixed(1) + " points worse." :
+      "If crashes hit every kind of task equally, leaving them out gives the right answer on average. Counting them as fails makes the agent look " + down.toFixed(1) + " points worse.";
+    Array.prototype.forEach.call(btns, function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-m") === mode ? "true" : "false"); });
+  }
+  var btns = box.querySelectorAll("[data-m]");
+  Array.prototype.forEach.call(btns, function (b) { b.addEventListener("click", function () { mode = b.getAttribute("data-m"); render(); }); });
+  eIn.addEventListener("input", render);
+  render();
+})();
+
+/* Parallel workers: 600 trials of 3 minutes with 8 model calls each, under a shared rate limit. */
+(function () {
+  var c = document.getElementById("pw-c"), l = document.getElementById("pw-l");
+  if (!c) return;
+  function render() {
+    var C = +c.value, L = +l.value, want = C * 8 / 3, mins = Math.max(1800 / C, 4800 / L), full = Math.floor(L * 3 / 8), over = want > L;
+    document.getElementById("pw-c-out").textContent = C;
+    document.getElementById("pw-l-out").textContent = L;
+    document.getElementById("pw-t").textContent = mins >= 60 ? (mins / 60).toFixed(1) + " h" : Math.round(mins) + " min";
+    document.getElementById("pw-w").textContent = Math.round(want);
+    document.getElementById("pw-r").textContent = over ? Math.round(100 * (1 - L / want)) + "%" : "0%";
+    document.getElementById("pw-out").textContent = over ?
+      "Too many workers. They want " + Math.round(want) + " calls a minute and only " + L + " are allowed, so the rest are refused and must wait. Anything above " + full + " workers adds errors and no speed." :
+      "Within the limit: " + Math.round(want) + " of " + L + " calls a minute. You could go up to about " + full + " workers before the rate limit takes over.";
+  }
+  c.addEventListener("input", render);
+  l.addEventListener("input", render);
+  render();
+})();
+
+/* Expiring-task chart: show the nightly pass rate at the nearest date. */
+(function () {
+  var wrap = document.getElementById("exp-chart");
+  if (!wrap) return;
+  var svg = wrap.querySelector("svg"), hit = document.getElementById("ex-hit"), tip = document.getElementById("ex-tip");
+  var xh = document.getElementById("ex-x"), dot = document.getElementById("ex-d");
+  /* [label, days since delivery, pass rate] */
+  var D = [["27 November", 7, 90], ["28 November", 8, 90], ["29 November", 9, 89], ["30 November", 10, 91], ["1 December", 11, 91], ["2 December", 12, 89], ["3 December", 13, 89], ["4 December", 14, 89], ["5 December", 15, 88], ["6 December", 16, 91], ["7 December", 17, 92], ["8 December", 18, 90], ["9 December", 19, 88], ["10 December", 20, 90], ["11 December", 21, 92], ["12 December", 22, 92], ["13 December", 23, 90], ["14 December", 24, 90], ["15 December", 25, 89], ["16 December", 26, 89], ["17 December", 27, 90], ["18 December", 28, 90], ["19 December", 29, 88], ["20 December", 30, 90], ["21 December", 31, 55], ["22 December", 32, 55], ["23 December", 33, 54], ["24 December", 34, 55], ["25 December", 35, 55], ["26 December", 36, 55], ["27 December", 37, 54], ["28 December", 38, 55], ["29 December", 39, 56], ["30 December", 40, 57], ["31 December", 41, 55]];
+  function show(evt) {
+    var m = svg.getScreenCTM();
+    if (!m) return;
+    var pt = svg.createSVGPoint(); pt.x = evt.clientX; pt.y = evt.clientY;
+    var i = Math.max(0, Math.min(D.length - 1, Math.round((pt.matrixTransform(m.inverse()).x - 80) / 16))), d = D[i], x = 80 + i * 16;
+    xh.setAttribute("x1", x); xh.setAttribute("x2", x); xh.setAttribute("visibility", "visible");
+    dot.setAttribute("cx", x); dot.setAttribute("cy", 230 - d[2] * 1.8); dot.setAttribute("visibility", "visible");
+    tip.innerHTML = "<b>" + d[0] + "</b><div>day " + d[1] + " after delivery</div><div>pass rate: <strong>" + d[2] + "%</strong></div>";
+    tip.hidden = false;
+    var wr = wrap.getBoundingClientRect(), left = evt.clientX - wr.left + wrap.scrollLeft + 14;
+    if (left + 180 > wrap.scrollLeft + wrap.clientWidth) left -= 210;
+    tip.style.left = Math.max(4, left) + "px";
+    tip.style.top = Math.max(8, evt.clientY - wr.top - 30) + "px";
+  }
+  function hide() { tip.hidden = true; xh.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); }
+  hit.addEventListener("pointermove", show);
+  hit.addEventListener("pointerdown", show);
+  hit.addEventListener("pointerleave", hide);
+})();
+</script>
+</body>
+</html>
