@@ -446,7 +446,8 @@
 
   /* ---------- chapter pages ---------- */
   function initChapter(main, n) {
-    var info = { file: location.pathname.split("/").pop(), title: "" };
+    /* Some hosts also serve a page without ".html" in its address. */
+    var info = { file: location.pathname.split("/").pop().replace(/\.html$/, "") + ".html", title: "" };
     var h1 = main.querySelector("h1");
     info.title = h1 ? h1.textContent : "Chapter " + n;
 

@@ -467,3 +467,5 @@ It has five interactives (length of a run, cost of a failure, fair or unfair com
 **Tested** in Chrome: `tools/hlcheck.html` on all 22 chapters, and one run with real mouse input and a browser restart. Not tested on a real phone or in Safari or Firefox.
 
 **Open.** Syncing between devices: options and effort still to be discussed.
+
+**Follow-up: does it work once the guide is online?** Yes. Tested on a local imitation of the web host (site in a subfolder, pages also reachable without `.html`). That turned up one bug, now fixed: adding a highlight on an address without `.html` lost that chapter's highlights. Highlights belong to the address they were made on, so ones made on the local copy need Export and Import to reach the online copy.
