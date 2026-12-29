@@ -469,3 +469,5 @@ It has five interactives (length of a run, cost of a failure, fair or unfair com
 **Open.** Syncing between devices: options and effort still to be discussed.
 
 **Follow-up: does it work once the guide is online?** Yes. Tested on a local imitation of the web host (site in a subfolder, pages also reachable without `.html`). That turned up one bug, now fixed: adding a highlight on an address without `.html` lost that chapter's highlights. Highlights belong to the address they were made on, so ones made on the local copy need Export and Import to reach the online copy.
+
+**Change: a small pen first.** The user selects text while reading, so the full colour bar popping up every time got in the way. Now a selection shows only a small round pen in the right margin, level with the last selected line, so it covers no text. Clicking it opens the colours under the text. The keys 1, 2 and 3 still work directly. On a phone there is no margin, so the pen sits just below the end of the selection. Tested with real mouse input and simulated touch in Chrome, and with `hlcheck` on all 22 chapters.

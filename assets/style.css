@@ -1073,6 +1073,25 @@ mark.hl.is-target { outline: 2px solid var(--accent); outline-offset: 2px; }
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
   line-height: 1.4;
 }
+.hl-pen {
+  position: absolute;
+  z-index: 8;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 0.14);
+  cursor: pointer;
+}
+.hl-pen:hover { border-color: var(--accent); background: var(--accent-soft); }
+.hl-pen svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+.hl-pen .hl-pen-line { stroke: var(--amber); stroke-width: 2.6; }
+@media (pointer: coarse) { .hl-pen { width: 40px; height: 40px; } .hl-pen svg { width: 21px; height: 21px; } }
 .hl-pop { width: 400px; padding: 12px; display: grid; gap: 8px; }
 .hl-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .hl-pick {
@@ -1132,4 +1151,4 @@ mark.hl.is-target { outline: 2px solid var(--accent); outline-offset: 2px; }
 .hl-text-btn { font: inherit; color: var(--muted); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .hl-text-btn:hover { color: var(--red); }
 
-@media print { .hl-bar, .hl-pop, .hl-toast { display: none; } }
+@media print { .hl-pen, .hl-bar, .hl-pop, .hl-toast { display: none; } }

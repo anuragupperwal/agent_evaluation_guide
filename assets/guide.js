@@ -336,7 +336,8 @@
 })();
 
 /* ---------- highlights: mark sentences like in a paper book ----------
-   Select text in a chapter, pick one of three colours, and it is still marked next time.
+   Select text in a chapter, click the small pen that appears in the margin, pick one of three
+   colours, and it is still marked next time.
    Stored in t2v-marks as {v, ch: {"22": {file, title, items: [...]}}}. An item keeps the exact
    text (q) with a little context before and after (pre, post). On every load that text is
    searched for again, so a mark survives edits elsewhere in the chapter. When the marked text
@@ -555,17 +556,18 @@
       return c ? c.items.filter(function (x) { return x.id === id; })[0] : null;
     }
 
-    /* Put a floating box under a rectangle, or above it when there's no room below. */
-    function place(box, r) {
+    /* Put a floating box under a rectangle, or above it when there's no room below.
+       Centred, or at the end of the text (the pen's side) with atEnd. */
+    function place(box, r, atEnd) {
       box.hidden = false;
       var w = box.offsetWidth, h = box.offsetHeight, vw = document.documentElement.clientWidth;
       var gap = touch ? 28 : 10, top = r.bottom + gap;   /* on touch screens, leave room for the selection handles */
       if (top + h > window.innerHeight - 8 && r.top - h - gap > 60) top = r.top - h - gap;
-      box.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, vw - w - 8)) + window.scrollX + "px";
+      box.style.left = Math.max(8, Math.min(atEnd ? Math.max(r.left, r.right - w) : r.left + r.width / 2 - w / 2, vw - w - 8)) + window.scrollX + "px";
       box.style.top = Math.max(60, Math.min(top, window.innerHeight - h - 8)) + window.scrollY + "px";
     }
 
-    /* ---------- bar shown next to a selection ---------- */
+    /* ---------- a small pen next to a selection; clicking it opens the bar with the colours ---------- */
     var bar = el("div", "hl-bar"), pick = null, held = false, down = false, touch = false, timer = 0;
     bar.hidden = true;
     bar.setAttribute("role", "toolbar");
@@ -579,11 +581,38 @@
     tools.appendChild(button("hl-pick", "+ Note", function () { create("important", true); }));
     bar.appendChild(tools);
     bar.appendChild(tooLong);
-    /* Pressing a button must not clear the selection first. */
-    bar.addEventListener("pointerdown", function (e) { held = true; e.preventDefault(); });
-    bar.addEventListener("mousedown", function (e) { e.preventDefault(); });
-    document.body.appendChild(bar);
-    function hideBar() { bar.hidden = true; pick = null; }
+    var pen = button("hl-pen", "", function (e) {
+      pen.hidden = true;
+      if (!pick) return;
+      place(bar, pick.rect, true);
+      if (e.detail === 0 && !tools.hidden) tools.firstChild.focus({ preventScroll: true });   /* opened with the keyboard */
+    });
+    pen.hidden = true;
+    pen.title = "Highlight (or press 1, 2 or 3)";
+    pen.setAttribute("aria-label", "Highlight the selected text");
+    pen.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 16.5 L6 12.5 L15.5 3 L19 6.5 L9.5 16 Z M13 5.5 L16.5 9"/><path class="hl-pen-line" d="M5 21 H19"/></svg>';
+    [pen, bar].forEach(function (x) {
+      /* Pressing a button must not clear the selection first. */
+      x.addEventListener("pointerdown", function (e) { held = true; e.preventDefault(); });
+      x.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      document.body.appendChild(x);
+    });
+    function hideBar() { pen.hidden = true; bar.hidden = true; pick = null; }
+
+    /* The pen sits in the margin, level with the last selected line, so it covers no text.
+       On a narrow screen there is no margin: it goes under the end of that line. */
+    function placePen(p) {
+      pen.hidden = false;
+      var size = pen.offsetWidth, vw = document.documentElement.clientWidth, block = p.end;
+      while (block.parentNode !== main) block = block.parentNode;
+      var left = (block.nodeType === 1 ? block : main).getBoundingClientRect().right + 6, top = p.last.top + p.last.height / 2 - size / 2;
+      if (left + size > vw - 2) {
+        left = Math.min(p.last.right, vw - size - 6);
+        top = p.last.bottom + (touch ? 28 : 4);
+      }
+      pen.style.left = left + window.scrollX + "px";
+      pen.style.top = Math.max(60, Math.min(top, window.innerHeight - size - 8)) + window.scrollY + "px";
+    }
 
     /* The selection as start and end in the text, widened to whole words. */
     function selected() {
@@ -606,17 +635,28 @@
       if (!WORD.test(ix.text.slice(a, b))) return null;
       while (a > 0 && WORD.test(ix.text[a - 1]) && WORD.test(ix.text[a])) a--;
       while (b < ix.text.length && WORD.test(ix.text[b]) && WORD.test(ix.text[b - 1])) b++;
-      return { a: a, b: b, text: ix.text, rect: r.getBoundingClientRect() };
+      var box = function (from) {
+        var x = document.createRange();
+        x.setStart(ix.nodes[ix.at[from]], ix.off[from]);
+        x.setEnd(ix.nodes[ix.at[b - 1]], ix.off[b - 1] + 1);
+        return x.getBoundingClientRect();
+      };
+      return { a: a, b: b, text: ix.text, rect: box(a), last: box(b - 1), end: ix.nodes[ix.at[b - 1]] };
     }
     function check() {
       if (down || held) return;
-      pick = selected();
-      if (!pick) { hideBar(); return; }
+      var now = selected();
+      /* Once open, the bar stays until a choice, a click elsewhere, Escape or a new selection:
+         some touch browsers drop the selection when a button is tapped. */
+      if (!bar.hidden && (!now || (now.a === pick.a && now.b === pick.b))) return;
+      hideBar();
+      pick = now;
+      if (!pick) return;
       var long = pick.b - pick.a > MAX;
       tools.hidden = long;
       tooLong.hidden = !long;
       closePop();
-      place(bar, pick.rect);
+      placePen(pick);
     }
 
     /* Highlights never overlap: one that touches an older one joins it and gives it the new colour. */
@@ -721,7 +761,7 @@
       timer = setTimeout(check, 200);
     });
     document.addEventListener("pointerdown", function (e) {
-      if (bar.contains(e.target) || pop.contains(e.target)) return;
+      if (pen.contains(e.target) || bar.contains(e.target) || pop.contains(e.target)) return;
       held = false;
       down = e.pointerType === "mouse";
       touch = e.pointerType === "touch";
@@ -745,7 +785,7 @@
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       var on = e.target;
       if ((e.key === "Enter" || e.key === " ") && on.matches && on.matches("mark.hl")) { e.preventDefault(); openPop(on, true); return; }
-      if (!bar.hidden && !tools.hidden && COLOURS[e.key - 1] && !/^(INPUT|TEXTAREA|SELECT)$/.test(on.nodeName)) {
+      if (pick && !tools.hidden && COLOURS[e.key - 1] && !/^(INPUT|TEXTAREA|SELECT)$/.test(on.nodeName)) {
         e.preventDefault();
         create(COLOURS[e.key - 1][0], false);
       }
@@ -818,7 +858,7 @@
         list.appendChild(sec);
       });
       exportBtn.disabled = !all;
-      sum.textContent = !all ? "Nothing highlighted yet. Open a chapter, select a sentence and pick a colour. It will appear here." :
+      sum.textContent = !all ? "Nothing highlighted yet. Open a chapter, select a sentence, click the pen next to it and pick a colour. It will appear here." :
         !shown ? "Nothing marked “" + label(filter) + "” yet." :
         shown + (shown === 1 ? " highlight" : " highlights") + (filter === "all" ? "" : " marked “" + label(filter) + "”") + ", in the order of the guide.";
     }

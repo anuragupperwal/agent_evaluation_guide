@@ -6,7 +6,7 @@
 <script>
 // hlcheck.html?page=<abs path of a chapter>. Tests highlighting: make, reload, join, recolour, note,
 // remove, undo, edited chapters, the "My highlights" page, export and import.
-// It puts back the reader's own highlights at the end. Use --virtual-time-budget=60000.
+// It puts back the reader's own highlights at the end. Use --virtual-time-budget=90000.
 var KEY = "t2v-marks", page = new URLSearchParams(location.search).get("page"), root = page.replace(/chapters\/[^/]*$/, "");
 var f = document.getElementById("f"), out = [], bad = 0, d, w, mine = localStorage.getItem(KEY);
 function ok(c, m) { out.push((c ? "ok   " : "FAIL ") + m); if (!c) bad++; }
@@ -33,6 +33,7 @@ async function select(r) {
   d.dispatchEvent(new w.PointerEvent("pointerup", { bubbles: true, pointerType: "mouse" }));
   await wait(400);
 }
+async function selectOpen(r) { await select(r); d.querySelector(".hl-pen").click(); await wait(400); }
 function texts(e) { var t = d.createTreeWalker(e, 4), o = [], x; while ((x = t.nextNode())) if (x.data.trim()) o.push(x); return o; }
 function bar() { return d.querySelector(".hl-bar"); }
 function pop() { return d.querySelector(".hl-pop"); }
@@ -50,8 +51,19 @@ function press(box, name) { var b = Array.prototype.filter.call(box.querySelecto
     // 1 one paragraph, starting and ending inside words, across bold or italic text
     var t = texts(mixed), last = t[Math.min(2, t.length - 1)];
     var inWord = t[0].data.search(/[a-z][a-z]/) + 1;   // between two letters of the first long word
+    mixed.scrollIntoView({ block: "center" });
     await select(range(t[0], inWord, last, Math.max(2, last.data.length - 3)));
-    ok(!bar().hidden, "bar appears for a selection");
+    var pen = d.querySelector(".hl-pen"), pb = pen.getBoundingClientRect(), mb = mixed.getBoundingClientRect();
+    ok(!pen.hidden && bar().hidden, "a selection shows only the pen");
+    ok(pb.width <= 40 && pb.left >= mb.right && pb.top < mb.bottom && pb.bottom > mb.top, "the pen is right of the text and covers none of it");
+    pen.click(); await wait(400);
+    ok(pen.hidden && !bar().hidden, "clicking the pen opens the colours, and they stay open");
+    w.getSelection().removeAllRanges(); await wait(400);
+    ok(!bar().hidden, "they stay open if the browser drops the selection");
+    d.body.dispatchEvent(new w.PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" }));
+    ok(bar().hidden && pen.hidden, "a click elsewhere closes them");
+    t = texts(mixed); last = t[Math.min(2, t.length - 1)];
+    await selectOpen(range(t[0], inWord, last, Math.max(2, last.data.length - 3)));
     press(bar(), "Important");
     var h = items()[0];
     ok(items().length === 1 && h.c === "important", "saved to storage");
@@ -70,12 +82,12 @@ function press(box, name) { var b = Array.prototype.filter.call(box.querySelecto
     var A = null, B;
     for (var i = 0; i < ps.length - 1 && !A; i++) if (!ps[i].querySelector("mark") && !ps[i + 1].querySelector("mark") && ps[i].nextElementSibling === ps[i + 1] && ps[i].textContent.length > 40 && ps[i + 1].textContent.length > 40) { A = ps[i]; B = ps[i + 1]; }
     var ta = texts(A), tb = texts(B), la = ta[ta.length - 1];
-    await select(range(la, Math.max(0, la.data.length - 15), tb[0], Math.min(12, tb[0].data.length)));
+    await selectOpen(range(la, Math.max(0, la.data.length - 15), tb[0], Math.min(12, tb[0].data.length)));
     press(bar(), "Revise");
     var two = items()[1];
     ok(two && two.c === "revise" && A.querySelector("mark") && B.querySelector("mark"), "one highlight across two paragraphs");
     tb = texts(B);
-    await select(range(tb[0], 1, tb[tb.length - 1], tb[tb.length - 1].data.length));
+    await selectOpen(range(tb[0], 1, tb[tb.length - 1], tb[tb.length - 1].data.length));
     press(bar(), "Don't");
     ok(items().length === 2 && items()[1].c === "unclear" && items()[1].q.length > two.q.length, "a touching highlight joins the old one");
     ok(/Joined/.test(toastText()), "joining is announced");
@@ -104,9 +116,9 @@ function press(box, name) { var b = Array.prototype.filter.call(box.querySelecto
     // 5 parts that can't be highlighted, and selections that are too long
     var q = d.querySelector(".mcq-q");
     await select(range(texts(q)[0], 0, texts(q)[texts(q).length - 1], 5));
-    ok(bar().hidden, "quiz text can't be highlighted");
+    ok(bar().hidden && d.querySelector(".hl-pen").hidden, "quiz text can't be highlighted");
     var all = d.createRange(); all.selectNodeContents(d.querySelector("main"));
-    await select(all);
+    await selectOpen(all);
     ok(!bar().hidden && /too long/.test(bar().textContent) && bar().querySelector(".hl-row").hidden, "too long: says so");
     w.getSelection().removeAllRanges();
 
@@ -125,7 +137,7 @@ function press(box, name) { var b = Array.prototype.filter.call(box.querySelecto
     var cand = Array.prototype.filter.call(d.querySelectorAll("main.chapter > p"), function (p) { return /\bthe\b/.test(texts(p)[0].data) && !p.querySelector("mark"); }).slice(-1)[0];
     var tn = texts(cand)[0], at = tn.data.search(/\bthe\b/);
     await select(range(tn, at, tn, at + 3));
-    press(bar(), "Important");
+    d.dispatchEvent(new w.KeyboardEvent("keydown", { key: "1", bubbles: true }));   // the shortcut works without opening the colours
     var the = items().slice(-1)[0], where = Array.prototype.indexOf.call(d.querySelectorAll("main p"), cand);
     await open_(page);
     ok(the.q === "the" && d.querySelectorAll("main p")[where].querySelector('mark[data-hl="' + the.id + '"]') && painted(the.id) === "the", "a repeated word is marked in the right place only");
@@ -151,7 +163,7 @@ function press(box, name) { var b = Array.prototype.filter.call(box.querySelecto
       var dt = new w.DataTransfer(); dt.items.add(new w.File([text], "h.json", { type: "application/json" }));
       var fi = d.getElementById("hl-file"); fi.files = dt.files; if (d.querySelector(".hl-toast")) d.querySelector(".hl-toast").hidden = true;
       fi.dispatchEvent(new w.Event("change"));
-      for (var k = 0; k < 40 && !toastText(); k++) await wait(100);
+      for (var k = 0; k < 150 && !toastText(); k++) await wait(100);
       return toastText();
     }
     ok(/3 added/.test(await imp(json)) && d.querySelectorAll(".hl-card").length === 3, "import restores all 3");
