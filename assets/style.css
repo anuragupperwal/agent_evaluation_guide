@@ -34,6 +34,9 @@
   --s1: #1D5FA8;
   --s2: #8F5500;
   --s3: #008C7E;
+  --hl-important: #FFEB99;
+  --hl-revise: #C8EDCD;
+  --hl-unclear: #FCD8E7;
 
   --radius: 6px;
   --measure: 68ch;
@@ -60,6 +63,9 @@
     --s1: #5B9BE0;
     --s2: #C2862E;
     --s3: #3FB0A6;
+    --hl-important: #443908;
+    --hl-revise: #153D27;
+    --hl-unclear: #4E1E3C;
     color-scheme: dark;
   }
 }
@@ -82,6 +88,9 @@
   --s1: #5B9BE0;
   --s2: #C2862E;
   --s3: #3FB0A6;
+  --hl-important: #443908;
+  --hl-revise: #153D27;
+  --hl-unclear: #4E1E3C;
   color-scheme: dark;
 }
 
@@ -1028,3 +1037,99 @@ pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Numbered list of tool calls inside a widget (Chapter 20). */
 .call-log { font-family: var(--font-mono); font-size: var(--step--1); min-height: 7.2em; margin: 12px 0; padding-left: 28px; overflow-wrap: anywhere; }
 .widget .call-log li { font-size: inherit; margin: 0 0 4px; }
+
+/* ---------- highlights (guide.js, second half) ----------
+   mark.hl is added around text the reader highlighted. Each meaning has its own colour and its
+   own underline (solid, dashed, dotted), so it can be told apart without seeing the colour. */
+.hl-important { --hl: var(--hl-important); --hl-line: solid; }
+.hl-revise { --hl: var(--hl-revise); --hl-line: dashed; }
+.hl-unclear { --hl: var(--hl-unclear); --hl-line: dotted; }
+mark.hl {
+  background: var(--hl);
+  color: inherit;
+  border-bottom: 2px var(--hl-line) var(--muted);
+  padding: 0.08em 0;
+  cursor: pointer;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+mark.hl code { background: transparent; border-color: transparent; }
+mark.hl.has-note::after { content: " \270E"; font-size: 0.8em; color: var(--muted); }
+mark.hl.is-target { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.hl-link { margin-left: auto; font-size: var(--step--1); color: var(--fg); text-decoration: none; white-space: nowrap; }
+.hl-link:hover { text-decoration: underline; }
+.hl-link b { font-family: var(--font-mono); font-weight: 600; color: var(--accent); }
+.hl-link + .theme-btn { margin-left: 0; }
+
+.hl-bar, .hl-pop {
+  position: absolute;
+  z-index: 8;
+  max-width: calc(100vw - 16px);
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+  line-height: 1.4;
+}
+.hl-pop { width: 400px; padding: 12px; display: grid; gap: 8px; }
+.hl-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.hl-pick {
+  font: inherit;
+  font-size: var(--step--1);
+  color: var(--fg);
+  background: var(--hl, var(--surface));
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+.hl-pick:hover, .hl-pick[aria-pressed="true"] { border-color: var(--fg); }
+.hl-pick[aria-pressed="true"] { font-weight: 600; box-shadow: inset 0 0 0 1px var(--fg); }
+.hl-pop textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  resize: vertical;
+}
+.hl-pop .hl-row:last-child { justify-content: space-between; }
+.hl-toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(20px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+  font-size: var(--step--1);
+}
+
+/* the "My highlights" page */
+.hl-tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; margin: 24px 0 16px; }
+.hl-tools .btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.home h2.hl-ch { font-size: var(--step-2); margin: 40px 0 12px; }
+.hl-cards { list-style: none; padding: 0; display: grid; gap: 10px; }
+.hl-card { margin: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line-soft); border-left: 8px solid var(--hl); border-radius: var(--radius); }
+.hl-card blockquote { margin: 0; max-width: var(--measure); overflow-wrap: anywhere; }
+.hl-card .hl-note { margin: 10px 0 0; padding: 8px 12px; max-width: var(--measure); background: var(--sunken); border-radius: var(--radius); font-size: 0.9375rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hl-card .hl-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 10px 0 0; font-size: var(--step--1); color: var(--muted); }
+.hl-meta b { font-weight: 600; color: var(--fg); background: var(--hl); border-radius: 4px; padding: 1px 7px; }
+.hl-lost { color: var(--red); font-weight: 600; }
+.hl-text-btn { font: inherit; color: var(--muted); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.hl-text-btn:hover { color: var(--red); }
+
+@media print { .hl-bar, .hl-pop, .hl-toast { display: none; } }

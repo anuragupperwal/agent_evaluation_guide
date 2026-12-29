@@ -407,3 +407,63 @@ It has five interactives (stand-ins, who gets the blame, crashes and the score, 
 **Checked online:** Anthropic on infrastructure noise and on agent evals, Fowler on test doubles, Thinking Machines on nondeterminism, ToolEmu, StableToolBench, OSWorld (abstracts), SWE-bench issue 465. The SWE-bench container results came from a search summary of the maintainers' notes.
 
 **Next:** Chapter 21, "Safety, security and robustness". Prompt: "build the next chapter".
+
+## 2026-12-29: Session 21, Chapter 21
+
+**Request.** "build the next chapter".
+
+**Built.** Chapter 21, "Safety, security and robustness" (L4, 90 min). It covers:
+- **Threat models:** who could cause harm, how text gets in, and how harm gets out.
+- **Prompt injection,** direct and indirect, and how to build tests for it.
+- **Three numbers, always together:** usefulness without attack, usefulness under attack, and how often attacks succeed.
+- **Repeated attempts and attackers who adapt:** why 1% isn't small, and why old attacks give false comfort.
+- **Four kinds of defence** and what each can promise.
+- **Policy rules, harmful requests and leaks.**
+- **Testing guardrails,** including why most alarms are false when attacks are rare.
+- **Red-teaming,** by hand and automated.
+- **Robustness** to messy requests and messy tool results.
+
+It has four interactives (order, information or attack; three attacks against three defences; how strict a filter should be; one weakness from start to finish) and a chart you can point at.
+
+**Checked online:** AgentDojo (paper and tables), Greshake et al., Nasr et al., CaMeL, AgentHarm, XSTest, Perez et al. (abstracts for the last five), Willison, Meta's Rule of Two, Anthropic on browser agents, the OWASP agentic list's release date. The OWASP LLM list's ranking came from secondary articles.
+
+**Next:** Chapter 22, "Cost, latency and efficiency". Prompt: "build the next chapter".
+
+## 2026-12-29: Session 22, Chapter 22
+
+**Request.** "build the next chapter".
+
+**Built.** Chapter 22, "Cost, latency and efficiency" (L4, 85 min). It covers:
+- **Where the tokens go:** one refund call by call, and why four times the steps cost seven times as much.
+- **Caching:** what it saves, what breaks it, and how it makes comparisons unfair.
+- **Cost per success,** and adding what a failure costs you.
+- **Waiting time:** p50 and p95 in place of the average, and why long runs have worse tails.
+- **Measuring time fairly:** how many runs you need, and why timeouts must stay in.
+- **The Pareto frontier,** and choosing by setting limits.
+- **Equal budgets,** and whether more reasoning helps.
+- **Cutting cost safely:** each lever, what it can break, what a guardrail costs, and how to prove that quality held.
+
+It has five interactives (length of a run, cost of a failure, fair or unfair comparisons, setting limits, one saving from start to finish) and a chart you can point at.
+
+**Checked online:** "AI Agents That Matter", Anthropic's caching and pricing pages, the Holistic Agent Leaderboard and FrugalGPT (abstracts only). The figure from "The Tail at Scale" came from a search result. The prices and OrderDesk numbers in the chapter are invented and marked as such.
+
+**Next:** Chapter 23, "The benchmark landscape". Prompt: "build the next chapter".
+
+## 2026-12-29: Highlights
+
+**Asked.** Can readers highlight sentences, as in a paper book, and find them again after reopening the page? First only an explanation, then: "three colours works. build this first. then we will talk about making it persistent for different devices and how much work is it going to be."
+
+**Built.** In all chapters, through the shared script:
+- **Marking:** select text, then choose *important* (yellow), *revise later* (green) or *don't understand yet* (pink), or press 1, 2 or 3. Each also has its own underline, so colour isn't the only sign.
+- **Notes:** click a highlight to add a note, change the colour or remove it. Removing can be undone.
+- **My highlights page** (`highlights.html`, linked in the top bar with a count): everything by chapter, filter by colour, link back to the place.
+- **Export and import:** a backup file, which can also carry highlights to another device by hand. Importing adds and never deletes.
+
+**Decisions.**
+- A highlight is saved as its text plus a little context, not as a position. It survives edits elsewhere, including new headings. If the sentence itself changes, it stays in the list, flagged "text has changed".
+- Highlights that touch are joined.
+- Widgets, steppers, quizzes and diagrams can't be highlighted, because their content changes.
+
+**Tested** in Chrome: `tools/hlcheck.html` on all 22 chapters, and one run with real mouse input and a browser restart. Not tested on a real phone or in Safari or Firefox.
+
+**Open.** Syncing between devices: options and effort still to be discussed.

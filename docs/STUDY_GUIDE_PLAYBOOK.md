@@ -259,13 +259,13 @@ Copy the latest finished chapter rather than this skeleton when one exists; this
 </html>
 ```
 
-The **home page** (`index.html`) has: hero with the guide's promise and a progress stat (`#progress-count`, chapters ticked as explained); the organising map as Figure 0.1 (`#lifecycle`); the level ladder L1–L5 (`#ladder`); "How to study a chapter" (`#how`: Triage, Predict, Read and pause, Play, Quiz, Explain it back, Review later); three reading paths (`#paths`); the chapter list by part (`#chapters`), one row per chapter: `<li class="ch-row" data-ch="NN"><a href="chapters/NN-name.html"><span class="ch-num">NN</span><span class="ch-name">Title</span><span class="ch-when">L3 · 55 min</span><span class="ch-desc">One line.</span></a></li>`. Unwritten chapters use `<div class="ch-link is-soon">` and `L3 · soon`. guide.js adds each chapter's quiz score and a done mark to its row.
+The **home page** (`index.html`) has: hero with the guide's promise and a progress stat (`#progress-count`, chapters ticked as explained); the organising map as Figure 0.1 (`#lifecycle`); the level ladder L1–L5 (`#ladder`); "How to study a chapter" (`#how`: Triage, Predict, Read and pause, Mark, Play, Quiz, Explain it back, Review later); three reading paths (`#paths`); the chapter list by part (`#chapters`), one row per chapter: `<li class="ch-row" data-ch="NN"><a href="chapters/NN-name.html"><span class="ch-num">NN</span><span class="ch-name">Title</span><span class="ch-when">L3 · 55 min</span><span class="ch-desc">One line.</span></a></li>`. Unwritten chapters use `<div class="ch-link is-soon">` and `L3 · soon`. guide.js adds each chapter's quiz score and a done mark to its row.
 
 ---
 
 ## 6. The design system
 
-All of it lives in `assets/style.css` (~1,000 lines) and `assets/guide.js` (~340 lines). Copy both from this repository; change the accent colour and the brand so sibling guides look related but distinct (Loop to Swarm → Evalcraft switched to a blue accent and a more purple violet).
+All of it lives in `assets/style.css` (~1,150 lines) and `assets/guide.js` (~900 lines). Copy both from this repository; change the accent colour and the brand so sibling guides look related but distinct (Loop to Swarm → Evalcraft switched to a blue accent and a more purple violet).
 
 ### 6.1 Tokens (light; dark versions are chosen, not inverted)
 ```
@@ -323,6 +323,7 @@ Dark mode is defined twice: under `@media (prefers-color-scheme: dark)` guarded 
 - **Is this chapter for you?:** ticks saved per chapter in `t2v-know`; the output paragraph is rewritten with links to the unticked sections, the quiz and the recall card; ticked sections get `.is-known` (✓) in the contents.
 - **Quizzes:** clicking an option locks the question, marks the right answer, shows "Correct."/"Not quite." plus the explanation, saves `{answers, total}` per chapter in `t2v-quiz`; Reset clears.
 - **Steppers:** one frame visible at a time; prev/next disabled at the ends; counter "⟨label⟩ i of n"; map cells light for the frame's `data-stage` and jump to the first matching frame when clicked. Without JS, all frames show stacked.
+- **Highlights** (second half of the file): select text in `main.chapter`, pick one of three meanings, optionally add a note. Saved in `t2v-marks` as text plus context, never as a position, and searched for on every load; vanished text is kept and flagged. `highlights.html` lists, filters, exports and imports. Parts whose content changes (widgets, steppers, quizzes, diagrams) are excluded by the `SKIP` selector: add any new interactive component to it. Notes and imported files are inserted as text only and validated.
 - **Done toggle and home page:** `t2v-done` list; home rows get `.is-done` and a quiz score; `#progress-count` shows the total.
 
 ---
@@ -367,6 +368,7 @@ A figure shows a mechanism, a comparison or a structure that prose can't hold at
 - Gridlines and reference lines must not run through labels: stop the line, or move the label to a free side. On a chart with several gridlines, put a two-line note between two of them.
 - Connector curves need about 55 px of horizontal room; with less they bunch into near-vertical lines.
 - In decision charts, route long arrows round the outside so that no two arrows cross and no label sits on a line.
+- On line and scatter charts, put a label on the side the line doesn't go to. The overlap checker compares text with text only, so look at the picture for labels that a line runs through.
 
 ### 7.3 Then look at it
 `svglint` (§12) catches overlaps and overflow; it does not catch "too close", crowding or bad composition. Screenshot every figure (light and dark, and at least the busiest one at phone width) and actually look. When a screenshot isn't possible (headless Chrome stalls), say which figures were checked only by the linter.
@@ -497,6 +499,7 @@ All tools are in `tools/`; copy them. Run from the guide's root. `C="/Applicatio
 | `svglint.html` | `"$C" --headless=new --allow-file-access-from-files --virtual-time-budget=4000 --dump-dom "file://$PWD/tools/svglint.html?page=$PWD/chapters/NN-x.html"` → read `<pre id="out">` | per figure: text overlapping text, text spilling out of the smallest rect containing its centre, text outside the viewBox |
 | `phone.html` | same with `tools/phone.html?page=…` | page `scrollWidth` at 375 px must be 375; lists elements overflowing outside a scroll container |
 | `jscheck.html` | same with `tools/jscheck.html?page=…` and `--virtual-time-budget=8000` | answers every quiz question (explanation shown, options locked, score, storage, reset), walks every stepper (one frame, ends disabled, map, counter text), moves every slider to both ends and presses every unpressed widget button expecting the text to change, ticks the "for you" box (partial/all/none paths, contents ✓, storage), probes the scroll-spy on two headings, the done toggle |
+| `hlcheck.html` | same with `tools/hlcheck.html?page=…` and `--virtual-time-budget=60000` | makes, joins, recolours, notes, removes and restores highlights; edited chapters; the My highlights page; export and import; puts the reader's own highlights back at the end |
 | `shot.html` | `"$C" --headless=new --hide-scrollbars --allow-file-access-from-files --window-size=1280,1300 --virtual-time-budget=3000 --screenshot=/tmp/x.png "file://$PWD/tools/shot.html?page=$P&sel=figure.fig&n=0&theme=light"` (or `&at=<id>`, `&theme=dark`, `&w=390` for phone, `&h=700`) | frames one region for a screenshot, then read the PNG and look |
 
 Headless Chrome quirks learned the hard way: don't use `#fragment` URLs or very tall windows (blank or hang); there is no `timeout` command on macOS; take screenshots one Chrome call per command (long loops sometimes stall and must be stopped); `requestAnimationFrame` doesn't fire, so testable page code shouldn't depend on it; `sel=…&n=` is zero-based.
@@ -586,10 +589,10 @@ Quizzes and content:
 
 ## 16. Bootstrapping a new guide: step by step
 
-1. **New project folder.** Copy from this repository (Evalcraft): `assets/style.css`, `assets/guide.js`, `tools/` (all six files), the latest finished chapter (as the markup template), `index.html` (as the home-page template) and this playbook.
+1. **New project folder.** Copy from this repository (Evalcraft): `assets/style.css`, `assets/guide.js`, `highlights.html`, `tools/` (all seven files), the latest finished chapter (as the markup template), `index.html` (as the home-page template) and this playbook.
 2. **Rebrand:**
    - Name, tagline and brand mark: the top-bar link on every page, the `<title>` suffix (`· Evalcraft`), the favicon `assets/icon.svg`, the home hero.
-   - Storage prefix `t2v-` → a new prefix in `guide.js` (`t2v-theme`, `t2v-done`, `t2v-quiz`, `t2v-know`) and in `tools/jscheck.html` (`t2v-quiz`, `t2v-done`, `t2v-know`), so two guides opened from disk don't share progress.
+   - Storage prefix `t2v-` → a new prefix in `guide.js` (`t2v-theme`, `t2v-done`, `t2v-quiz`, `t2v-know`, `t2v-marks`), in `tools/hlcheck.html` (`t2v-marks`) and in `tools/jscheck.html` (`t2v-quiz`, `t2v-done`, `t2v-know`), so two guides opened from disk don't share progress.
    - Accent colour (light and dark; and `--s1` if the chart blue should follow). Validate any new chart colours.
    - Comment headers in the CSS and JS.
 3. **Session 0** (§2): the four intake questions, then `docs/PLAN.md` and `docs/DISCUSSION_LOG.md`; confirm.
@@ -627,6 +630,7 @@ built as a static website (HTML/CSS/JS, no build step), one chapter per session.
   writing each file in several appended pieces.
 - Check every "Chapter NN" reference against the curriculum table before release; no tool catches a
   wrong number (two were swapped in the Chapter 19 draft).
+- When a paper's text and its tables disagree, quote the tables and say so in the source note.
 - Language: simple but technical; concepts first, code only as short sketches; teach every
   supporting concept in place; never invent facts; hedge and report numbers quoted from memory;
   label illustrative numbers.

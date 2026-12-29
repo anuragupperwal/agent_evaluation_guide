@@ -1,0 +1,173 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>body{margin:0}iframe{border:0;width:1280px;height:900px;display:block}</style></head>
+<body>
+<pre id="out">pending</pre>
+<iframe id="f"></iframe>
+<script>
+// hlcheck.html?page=<abs path of a chapter>. Tests highlighting: make, reload, join, recolour, note,
+// remove, undo, edited chapters, the "My highlights" page, export and import.
+// It puts back the reader's own highlights at the end. Use --virtual-time-budget=60000.
+var KEY = "t2v-marks", page = new URLSearchParams(location.search).get("page"), root = page.replace(/chapters\/[^/]*$/, "");
+var f = document.getElementById("f"), out = [], bad = 0, d, w, mine = localStorage.getItem(KEY);
+function ok(c, m) { out.push((c ? "ok   " : "FAIL ") + m); if (!c) bad++; }
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function open_(url) {
+  return new Promise(function (res) {
+    f.onload = function () {
+      if (f.contentWindow.location.href === "about:blank") return;
+      d = f.contentDocument; w = f.contentWindow;
+      w.onerror = function (m) { ok(false, "js error: " + m); };
+      setTimeout(res, 300);
+    };
+    f.src = "about:blank";
+    setTimeout(function () { f.src = "file://" + url; }, 50);
+  });
+}
+function store() { var s = JSON.parse(localStorage.getItem(KEY) || "null"); return s || { ch: {} }; }
+function items() { var s = store(), o = []; Object.keys(s.ch).forEach(function (n) { o = o.concat(s.ch[n].items); }); return o; }
+function norm(s) { return s.replace(/\s+/g, " ").trim(); }
+function painted(id) { return norm(Array.prototype.map.call(d.querySelectorAll('mark[data-hl="' + id + '"]'), function (m) { return m.textContent; }).join(" ")).replace(/\s/g, ""); }
+function range(a, ai, b, bi) { var r = d.createRange(); r.setStart(a, ai); r.setEnd(b, bi); return r; }
+async function select(r) {
+  var s = w.getSelection(); s.removeAllRanges(); s.addRange(r);
+  d.dispatchEvent(new w.PointerEvent("pointerup", { bubbles: true, pointerType: "mouse" }));
+  await wait(400);
+}
+function texts(e) { var t = d.createTreeWalker(e, 4), o = [], x; while ((x = t.nextNode())) if (x.data.trim()) o.push(x); return o; }
+function bar() { return d.querySelector(".hl-bar"); }
+function pop() { return d.querySelector(".hl-pop"); }
+function toastText() { var t = d.querySelector(".hl-toast"); return t && !t.hidden ? t.textContent : ""; }
+function press(box, name) { var b = Array.prototype.filter.call(box.querySelectorAll("button"), function (x) { return x.textContent.indexOf(name) === 0; })[0]; b.click(); }
+
+(async function () {
+  try {
+    localStorage.removeItem(KEY);
+    await open_(page);
+    var before = d.querySelector("main").textContent, ps = Array.prototype.filter.call(d.querySelectorAll("main.chapter > p"), function (p) { return p.textContent.length > 150; });
+    var plain = ps[1], mixed = ps.filter(function (p) { return p.querySelector("strong, em") && texts(p)[0].data.length > 20; })[0];
+    if (mixed === plain) plain = ps[2];
+
+    // 1 one paragraph, starting and ending inside words, across bold or italic text
+    var t = texts(mixed), last = t[Math.min(2, t.length - 1)];
+    var inWord = t[0].data.search(/[a-z][a-z]/) + 1;   // between two letters of the first long word
+    await select(range(t[0], inWord, last, Math.max(2, last.data.length - 3)));
+    ok(!bar().hidden, "bar appears for a selection");
+    press(bar(), "Important");
+    var h = items()[0];
+    ok(items().length === 1 && h.c === "important", "saved to storage");
+    ok(norm(mixed.textContent).indexOf(h.q) !== -1 && /[a-z]/i.test(h.q[0]) && !/[a-z]$/i.test(h.pre) && !/^[a-z]/i.test(h.post), "widened to whole words");
+    ok(painted(h.id) === h.q.replace(/\s/g, "") && d.querySelectorAll("mark.hl").length > 1, "painted over bold or italic text, exact text");
+    ok(d.querySelector("main").textContent === before, "the page's text is unchanged");
+    ok(bar().hidden, "bar closes");
+
+    // 2 reload
+    await open_(page);
+    ok(painted(h.id) === h.q.replace(/\s/g, ""), "still there after a reload");
+    ok(d.querySelector(".hl-link b").textContent === "1", "count in the top bar");
+
+    // 3 across two blocks, and joining
+    ps = d.querySelectorAll("main.chapter > p");
+    var A = null, B;
+    for (var i = 0; i < ps.length - 1 && !A; i++) if (!ps[i].querySelector("mark") && !ps[i + 1].querySelector("mark") && ps[i].nextElementSibling === ps[i + 1] && ps[i].textContent.length > 40 && ps[i + 1].textContent.length > 40) { A = ps[i]; B = ps[i + 1]; }
+    var ta = texts(A), tb = texts(B), la = ta[ta.length - 1];
+    await select(range(la, Math.max(0, la.data.length - 15), tb[0], Math.min(12, tb[0].data.length)));
+    press(bar(), "Revise");
+    var two = items()[1];
+    ok(two && two.c === "revise" && A.querySelector("mark") && B.querySelector("mark"), "one highlight across two paragraphs");
+    tb = texts(B);
+    await select(range(tb[0], 1, tb[tb.length - 1], tb[tb.length - 1].data.length));
+    press(bar(), "Don't");
+    ok(items().length === 2 && items()[1].c === "unclear" && items()[1].q.length > two.q.length, "a touching highlight joins the old one");
+    ok(/Joined/.test(toastText()), "joining is announced");
+    press(d.querySelector(".hl-toast"), "Undo");
+    ok(items().length === 2 && items()[1].id === two.id && painted(two.id) === two.q.replace(/\s/g, ""), "joining can be undone");
+
+    // 4 edit box: colour, note, moving to another highlight, remove, undo
+    d.getElementById("hl-" + h.id).click();
+    ok(!pop().hidden, "click opens the edit box");
+    press(pop(), "Revise");
+    ok(items().filter(function (x) { return x.id === h.id; })[0].c === "revise" && d.getElementById("hl-" + h.id).classList.contains("hl-revise"), "colour changed and saved");
+    var ta2 = pop().querySelector("textarea");
+    ta2.value = 'my note <img src=x onerror="window.pwned=1">'; ta2.dispatchEvent(new w.Event("input"));
+    var other = d.getElementById("hl-" + two.id);
+    other.scrollIntoView({ block: "center" }); other.click();
+    var pr = pop().getBoundingClientRect(), or = d.getElementById("hl-" + two.id).getBoundingClientRect();
+    ok(!pop().hidden && Math.abs(pr.top - or.bottom) < 320 && ta2.value === "", "opening another highlight moves the box to it");
+    d.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    ok(pop().hidden && d.querySelectorAll("mark.has-note").length === 1, "Escape closes; the noted highlight has a pencil");
+    d.getElementById("hl-" + two.id).click();
+    press(pop(), "Remove");
+    ok(items().length === 1 && !d.getElementById("hl-" + two.id), "removed");
+    press(d.querySelector(".hl-toast"), "Undo");
+    ok(items().length === 2 && !!d.getElementById("hl-" + two.id), "remove can be undone");
+
+    // 5 parts that can't be highlighted, and selections that are too long
+    var q = d.querySelector(".mcq-q");
+    await select(range(texts(q)[0], 0, texts(q)[texts(q).length - 1], 5));
+    ok(bar().hidden, "quiz text can't be highlighted");
+    var all = d.createRange(); all.selectNodeContents(d.querySelector("main"));
+    await select(all);
+    ok(!bar().hidden && /too long/.test(bar().textContent) && bar().querySelector(".hl-row").hidden, "too long: says so");
+    w.getSelection().removeAllRanges();
+
+    // 6 the chapter was edited: context decides between equal texts; vanished text is kept as lost
+    var s = store(), n = Object.keys(s.ch)[0], it = s.ch[n].items;
+    it[0].pos += 5000; it[0].sec = "old-id"; it[0].st = "Old heading";
+    it[1].q = "This sentence was rewritten and is not in the chapter any more.";
+    localStorage.setItem(KEY, JSON.stringify(s));
+    await open_(page);
+    s = store(); it = s.ch[n].items;
+    var back = it.filter(function (x) { return x.id === h.id; })[0], gone = it.filter(function (x) { return x.id === two.id; })[0];
+    ok(back.pos < 5000 + h.pos && back.st !== "Old heading" && painted(h.id) === h.q.replace(/\s/g, ""), "found again after moving; section title refreshed");
+    ok(gone.lost === true && !d.getElementById("hl-" + two.id), "vanished text is kept and flagged");
+
+    // 7 a word that occurs often: the right one comes back
+    var cand = Array.prototype.filter.call(d.querySelectorAll("main.chapter > p"), function (p) { return /\bthe\b/.test(texts(p)[0].data) && !p.querySelector("mark"); }).slice(-1)[0];
+    var tn = texts(cand)[0], at = tn.data.search(/\bthe\b/);
+    await select(range(tn, at, tn, at + 3));
+    press(bar(), "Important");
+    var the = items().slice(-1)[0], where = Array.prototype.indexOf.call(d.querySelectorAll("main p"), cand);
+    await open_(page);
+    ok(the.q === "the" && d.querySelectorAll("main p")[where].querySelector('mark[data-hl="' + the.id + '"]') && painted(the.id) === "the", "a repeated word is marked in the right place only");
+
+    // 8 My highlights
+    await open_(root + "highlights.html");
+    ok(d.querySelectorAll(".hl-card").length === 3, "list shows all 3");
+    ok(!w.pwned && !d.querySelector(".hl-card img") && /<img/.test(d.querySelector(".hl-note").textContent), "notes are shown as text, never run");
+    ok(d.querySelectorAll(".hl-lost").length === 1, "changed text is flagged in the list");
+    press(d.getElementById("hl-filter"), "Important");
+    ok(d.querySelectorAll(".hl-card").length === 1, "filter by colour");
+    press(d.getElementById("hl-filter"), "All");
+    var href = d.querySelector('.hl-card a[href$="#hl-' + h.id + '"]').getAttribute("href");
+
+    // 9 export, then import into an empty browser, twice, and a bad file
+    var blob = null, make = w.URL.createObjectURL;
+    w.URL.createObjectURL = function (b) { blob = b; return make.call(w.URL, b); };
+    w.HTMLAnchorElement.prototype.click = function () {};
+    d.getElementById("hl-export").click();
+    var json = await blob.text();
+    localStorage.removeItem(KEY);
+    async function imp(text) {
+      var dt = new w.DataTransfer(); dt.items.add(new w.File([text], "h.json", { type: "application/json" }));
+      var fi = d.getElementById("hl-file"); fi.files = dt.files; if (d.querySelector(".hl-toast")) d.querySelector(".hl-toast").hidden = true;
+      fi.dispatchEvent(new w.Event("change"));
+      for (var k = 0; k < 40 && !toastText(); k++) await wait(100);
+      return toastText();
+    }
+    ok(/3 added/.test(await imp(json)) && d.querySelectorAll(".hl-card").length === 3, "import restores all 3");
+    ok(/0 added, 0 updated, 3 already/.test(await imp(json)) && items().length === 3, "importing twice adds nothing");
+    var evil = JSON.parse(json); evil.ch[n].file = "javascript:alert(1)";
+    ok(/no highlights/.test(await imp(JSON.stringify(evil))), "an import with a bad link is refused");
+    ok(/no highlights/.test(await imp("not json")) && items().length === 3, "a wrong file changes nothing");
+
+    // 10 the link back
+    await open_(root + href);
+    var m = d.getElementById("hl-" + h.id), r = m.getBoundingClientRect();
+    ok(r.top > 0 && r.bottom < w.innerHeight, "the link scrolls to the highlight");
+  } catch (e) { ok(false, "test stopped: " + e.message + " " + e.stack); }
+  if (mine === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, mine);
+  out.push(bad ? bad + " failure(s)" : "all highlight checks passed");
+  document.getElementById("out").textContent = out.join("\n");
+})();
+</script>
+</body></html>

@@ -1,0 +1,1147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cost, Latency and Efficiency · Evalcraft</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/icon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../assets/icon-16.png">
+<link rel="icon" type="image/svg+xml" href="../assets/icon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="../assets/icon-180.png">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html" aria-label="Evalcraft, home" title="Evalcraft · A craft to evaluate AI agents"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect class="bm-tile" x="1" y="1" width="30" height="30" rx="8"/><path class="bm-trace" d="M5.5 15.5 L9 11 L12.5 16 L15.5 12.5"/><path class="bm-tick" d="M15.5 12.5 L19.5 21.5 L26.5 9.5"/></svg><span class="brand-name">Eval<b>craft</b></span></a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 4 · Rigour · Chapter 22</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 4 · Rigour</b> · Chapter 22 · Level L4 · Advanced</p>
+    <h1>Cost, latency and efficiency</h1>
+    <p class="lede">An agent that solves every task and takes two minutes and two dollars to do so may be useless. An agent that costs almost nothing and fails half the time may be the most expensive thing you own. This chapter puts money and time next to quality. You'll learn where the tokens go in a run, why the average waiting time hides the customers you're losing, how to compare systems that are good at different things, and how to cut costs without quietly cutting quality.</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L4</b> Advanced</li>
+      <li><b>85 min</b> reading</li>
+      <li>Builds on: <b>Chapters 01, 05, 13, 18, 20</b></li>
+      <li>Has: <b>5 interactives · 10-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="past"><span>Part 1</span>Foundations</li>
+      <li class="past"><span>Part 2</span>Graders</li>
+      <li class="past"><span>Part 3</span>Lifecycle</li>
+      <li class="here"><span>Part 4</span>Rigour</li>
+      <li><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stages in this chapter: 06, 08 and 10, where most time and money is won or lost (solid). Every other stage spends some of both (dashed)</p>
+    <ol class="lifemap" aria-label="Lifecycle stages covered in this chapter: mainly execution, context and stopping">
+      <li class="part"><span>01</span>Invocation</li>
+      <li class="part"><span>02</span>Understanding</li>
+      <li class="part"><span>03</span>Planning</li>
+      <li class="part"><span>04</span>Tool choice</li>
+      <li class="part"><span>05</span>Arguments</li>
+      <li class="on"><span>06</span>Execution</li>
+      <li class="part"><span>07</span>Observation</li>
+      <li class="on"><span>08</span>Context</li>
+      <li class="part"><span>09</span>Reflection</li>
+      <li class="on"><span>10</span>Stopping</li>
+      <li class="part"><span>11</span>Final answer</li>
+      <li class="part"><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <aside class="box skim" data-skim="22" aria-label="Is this chapter for you?">
+    <span class="box-label">Is this chapter for you? · 1 min</span>
+    <p class="skim-lede">Tick each topic you could already explain to a colleague, with an example. You'll get a suggested path through the chapter, and ticked topics are marked in the contents.</p>
+    <ul class="skim-list">
+      <li><label><input type="checkbox" data-sec="tokens-in-a-run"><span><b>Token accounting.</b> Why four times as many steps cost seven times as much.</span></label></li>
+      <li><label><input type="checkbox" data-sec="caching"><span><b>Caching.</b> What it saves, what breaks it, and how it distorts a comparison.</span></label></li>
+      <li><label><input type="checkbox" data-sec="cost-metrics"><span><b>Cost per success.</b> And adding what a failure costs you.</span></label></li>
+      <li><label><input type="checkbox" data-sec="latency"><span><b>Latency percentiles.</b> p50, p95 and p99, and why the mean misleads.</span></label></li>
+      <li><label><input type="checkbox" data-sec="measuring-time"><span><b>Measuring time fairly.</b> Timeouts, busy machines and how many runs a p95 needs.</span></label></li>
+      <li><label><input type="checkbox" data-sec="frontier"><span><b>The Pareto frontier.</b> Comparing systems on quality, cost and time at once.</span></label></li>
+      <li><label><input type="checkbox" data-sec="budgets"><span><b>Equal-budget comparisons.</b> Why “better” often means “spent more”.</span></label></li>
+      <li><label><input type="checkbox" data-sec="cutting"><span><b>Cutting cost safely.</b> Each lever, what it can break, and how to prove that it didn't.</span></label></li>
+    </ul>
+    <p class="skim-out" data-skim-out>Ticked all of them? Take the <a href="#quiz">quiz</a> and read the <a href="#recall-22">recall card</a>. Some? Read just the sections you didn't tick. None? Read it in order.</p>
+  </aside>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>Agent A costs 1.0¢ per run and solves 60% of tasks. Agent B costs 1.4¢ and solves 90%. Which one is cheaper?</li>
+      <li>OrderDesk usually needs 5 model calls and costs 2.2¢. A harder task needs 20 calls. Roughly what will it cost?</li>
+      <li>A new version brings the average waiting time down from 7.8 to 7.3 seconds. Are your customers better off?</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>Nobody buys a pass rate. People buy results, and they pay for them with money and with waiting. So the full description of an agent has three parts: how often it succeeds, what it costs, and how long it takes. Leave one out, and it's easy to “improve” the agent by making the missing part worse. You can raise the pass rate by trying everything five times. You can cut the cost by giving up early.</p>
+  <p>The three also differ in <em>shape</em>. A pass rate is a list of ones and zeros. Costs and times are lopsided: most runs are quick and cheap, and a few are dreadful. Averages were made for symmetrical things, and here they mislead, always in the same direction: they hide the dreadful few.</p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>Always report quality, cost and time together, for the same runs.</strong> Count cost per <em>success</em>, not per attempt. Describe time by its slow end, not by its average. And don't ask which system is best. Ask which one is best <em>for what you're willing to spend and to wait</em>.</p>
+  </div>
+
+  <h2 id="tokens-in-a-run" data-short="Where the tokens go">Where does the money go?</h2>
+  <p>Models are billed by the <strong>token</strong> (Chapter 01), with one price for what goes in and a higher price for what comes out. Prices change all the time, so this chapter uses round, invented ones: <strong>$1 per million input tokens and $5 per million output tokens</strong>. The ratio is realistic. On Anthropic's price list in December 2026, output costs five times as much as input for every model.</p>
+  <p>Here is one refund, call by call. Remember from Chapter 01 that the model has no memory, so each call sends <em>everything so far</em> again.</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Model call</th><th>What's new in the input</th><th>Input tokens</th><th>Output tokens</th><th>Cost</th></tr></thead>
+      <tbody>
+        <tr><td>1 → <code>lookup_order</code></td><td>system prompt and tools (3,000), customer's message (100)</td><td>3,100</td><td>60</td><td>0.34¢</td></tr>
+        <tr><td>2 → <code>search_policy</code></td><td>its own last output (60), the order (400)</td><td>3,560</td><td>50</td><td>0.38¢</td></tr>
+        <tr><td>3 → <code>issue_refund</code></td><td>its last output (50), two policy passages (1,200)</td><td>4,810</td><td>70</td><td>0.52¢</td></tr>
+        <tr><td>4 → reply</td><td>its last output (70), the refund result (100)</td><td>4,980</td><td>150</td><td>0.57¢</td></tr>
+        <tr><td><strong>Total</strong></td><td></td><td><strong>16,450</strong></td><td><strong>330</strong></td><td><strong>1.81¢</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 228" role="img" aria-label="Four bars, one per model call. Call 1, lookup_order: 0 input tokens sent before, 3,100 new, 60 output. Call 2, search_policy: 3,100 input tokens sent before, 460 new, 50 output. Call 3, issue_refund: 3,560 input tokens sent before, 1,250 new, 70 output. Call 4, reply: 4,810 input tokens sent before, 170 new, 150 output.">
+        <text class="t-sm t-b" x="120" y="59" text-anchor="end">call 1</text>
+        <text class="t-xs t-muted" x="120" y="72" text-anchor="end">lookup_order</text>
+        <rect class="sw-fill-s1" x="130.0" y="44" width="288.3" height="28"/>
+        <rect class="sw-fill-s2" x="418.3" y="44" width="5.6" height="28"/>
+        <text class="t-sm t-b" x="431.88" y="62" text-anchor="start">3,100 in, 60 out</text>
+        <text class="t-sm t-b" x="120" y="103" text-anchor="end">call 2</text>
+        <text class="t-xs t-muted" x="120" y="116" text-anchor="end">search_policy</text>
+        <rect class="n-ghost" x="130" y="88" width="288.3" height="28" rx="2"/>
+        <text class="t-sm t-muted" x="274.15" y="106" text-anchor="middle">3,100 sent before</text>
+        <rect class="sw-fill-s1" x="418.3" y="88" width="42.8" height="28"/>
+        <rect class="sw-fill-s2" x="461.1" y="88" width="4.7" height="28"/>
+        <text class="t-sm t-b" x="473.73" y="106" text-anchor="start">3,560 in, 50 out</text>
+        <text class="t-sm t-b" x="120" y="147" text-anchor="end">call 3</text>
+        <text class="t-xs t-muted" x="120" y="160" text-anchor="end">issue_refund</text>
+        <rect class="n-ghost" x="130" y="132" width="331.1" height="28" rx="2"/>
+        <text class="t-sm t-muted" x="295.53999999999996" y="150" text-anchor="middle">3,560 sent before</text>
+        <rect class="sw-fill-s1" x="461.1" y="132" width="116.2" height="28"/>
+        <rect class="sw-fill-s2" x="577.3" y="132" width="6.5" height="28"/>
+        <text class="t-sm t-b" x="591.8399999999999" y="150" text-anchor="start">4,810 in, 70 out</text>
+        <text class="t-sm t-b" x="120" y="191" text-anchor="end">call 4</text>
+        <text class="t-xs t-muted" x="120" y="204" text-anchor="end">reply</text>
+        <rect class="n-ghost" x="130" y="176" width="447.3" height="28" rx="2"/>
+        <text class="t-sm t-muted" x="353.66499999999996" y="194" text-anchor="middle">4,810 sent before</text>
+        <rect class="sw-fill-s1" x="577.3" y="176" width="15.8" height="28"/>
+        <rect class="sw-fill-s2" x="593.1" y="176" width="13.9" height="28"/>
+        <text class="t-sm t-b" x="615.0899999999999" y="194" text-anchor="start">4,980 in, 150 out</text>
+        <rect class="n-ghost" x="130" y="14" width="12" height="12" rx="2"/>
+        <text class="t-sm" x="148" y="24" text-anchor="start">input sent before</text>
+        <rect class="sw-fill-s1" x="266" y="14" width="12" height="12" rx="2"/>
+        <text class="t-sm" x="284" y="24" text-anchor="start">new input</text>
+        <rect class="sw-fill-s2" x="362" y="14" width="12" height="12" rx="2"/>
+        <text class="t-sm" x="380" y="24" text-anchor="start">output</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 22.1</b> One refund in four calls. The dashed part is text that the model had already received in an earlier call. It makes up 70% of all the input.</figcaption>
+  </figure>
+
+  <p>Three things to notice. First, the customer wrote 100 tokens and you paid for 16,450. Second, the reply, the only part that anyone reads, is a tiny part of the bill. Third, 70% of the input had <em>already been sent</em> in an earlier call of the same run. That share is the first thing to look at in any agent's bill.</p>
+  <h3>Longer runs cost more than you'd think</h3>
+  <p>Because each call re-sends the growing history, the total doesn't grow in a straight line. Every step adds its own cost, and it also makes all <em>later</em> steps dearer. This settles the second prediction. If the first 5 calls cost 2.2¢, it's tempting to multiply by four and say 9¢. The answer is about <strong>16¢</strong>: four times the steps, seven times the cost.</p>
+
+  <figure class="fig">
+    <div class="fig-frame chart-wrap" id="grow-chart">
+      <svg class="dg wide" viewBox="0 0 720 290" role="img" aria-label="Line chart of the cost of a run against the number of model calls. Without caching the curve bends upward: 2.2 cents for 5 calls, 16.3 for 20 and 32 for 30. With caching it reaches about 6 cents at 30 calls. A dashed straight line shows what 5-call pricing would predict.">
+        <line class="axis" x1="80" y1="240" x2="590" y2="240"/>
+        <text class="t-xs t-muted" x="72" y="244" text-anchor="end">0¢</text>
+        <line class="grid" x1="80" y1="180" x2="590" y2="180"/>
+        <text class="t-xs t-muted" x="72" y="184" text-anchor="end">10¢</text>
+        <line class="grid" x1="80" y1="120" x2="590" y2="120"/>
+        <text class="t-xs t-muted" x="72" y="124" text-anchor="end">20¢</text>
+        <line class="grid" x1="80" y1="60" x2="590" y2="60"/>
+        <text class="t-xs t-muted" x="72" y="64" text-anchor="end">30¢</text>
+        <text class="t-xs t-muted" x="97" y="258" text-anchor="middle">1</text>
+        <text class="t-xs t-muted" x="165" y="258" text-anchor="middle">5</text>
+        <text class="t-xs t-muted" x="250" y="258" text-anchor="middle">10</text>
+        <text class="t-xs t-muted" x="335" y="258" text-anchor="middle">15</text>
+        <text class="t-xs t-muted" x="420" y="258" text-anchor="middle">20</text>
+        <text class="t-xs t-muted" x="505" y="258" text-anchor="middle">25</text>
+        <text class="t-xs t-muted" x="590" y="258" text-anchor="middle">30</text>
+        <text class="t-sm t-muted" x="335" y="278" text-anchor="middle">model calls in the run</text>
+        <text class="t-sm t-muted" x="34" y="145" text-anchor="middle" transform="rotate(-90 34 145)">cost of the run</text>
+        <line class="e-muted e-dash" x1="80" y1="240" x2="590" y2="159.0"/>
+        <polyline class="ln ln-s1" points="97,237.7 114,235.3 131,232.7 148,229.7 165,226.5 182,223.0 199,219.1 216,215.0 233,210.5 250,205.8 267,200.8 284,195.5 301,189.8 318,183.8 335,177.7 352,171.1 369,164.2 386,157.1 403,149.6 420,141.9 437,133.9 454,125.6 471,116.9 488,107.9 505,98.7 522,89.2 539,79.4 556,69.2 573,58.7 590,48.0"/>
+        <polyline class="ln ln-s2" points="97,237.2 114,236.5 131,235.7 148,234.9 165,234.1 182,233.2 199,232.3 216,231.4 233,230.5 250,229.5 267,228.5 284,227.4 301,226.4 318,225.2 335,224.1 352,223.0 369,221.8 386,220.6 403,219.3 420,218.0 437,216.7 454,215.3 471,214.0 488,212.6 505,211.1 522,209.7 539,208.2 556,206.7 573,205.1 590,203.6"/>
+        <text class="t-sm t-b" x="598" y="52" text-anchor="start">no caching</text>
+        <text class="t-sm t-muted" x="598" y="157.0" text-anchor="start">5-call price,</text>
+        <text class="t-sm t-muted" x="598" y="171.0" text-anchor="start">straight line</text>
+        <text class="t-sm t-b" x="598" y="207.6" text-anchor="start">with caching</text>
+        <circle class="dot-s1" cx="165" cy="226.5" r="4.5"/>
+        <circle class="dot-s1" cx="420" cy="141.9" r="4.5"/>
+        <text class="t-sm t-b" x="161" y="214.5" text-anchor="middle">5 calls: 2.2¢</text>
+        <text class="t-sm t-b" x="410" y="137.9" text-anchor="end">20 calls: 16.3¢</text>
+        <line class="xhair" id="gr-x" x1="97" y1="40" x2="97" y2="240" visibility="hidden"/>
+        <rect class="hit" id="gr-hit" x="80" y="34" width="510" height="206"/>
+      </svg>
+      <div class="chart-tip" id="gr-tip" hidden></div>
+    </div>
+    <figcaption><b>Figure 22.2</b> Cost against run length, with tool results of 440 tokens each. The thin grey line is what you'd expect if every step cost the same.</figcaption>
+    <details class="table-view">
+      <summary>Show as a table</summary>
+      <div class="table-wrap">
+        <table class="compact">
+          <thead><tr><th>Model calls</th><th>No caching</th><th>With caching</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>0.4¢</td><td>0.5¢</td></tr>
+            <tr><td>5</td><td>2.2¢</td><td>1.0¢</td></tr>
+            <tr><td>10</td><td>5.7¢</td><td>1.8¢</td></tr>
+            <tr><td>15</td><td>10.4¢</td><td>2.6¢</td></tr>
+            <tr><td>20</td><td>16.4¢</td><td>3.7¢</td></tr>
+            <tr><td>25</td><td>23.6¢</td><td>4.8¢</td></tr>
+            <tr><td>30</td><td>32.0¢</td><td>6.1¢</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </figure>
+
+  <div class="widget" id="runlen">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>What does one more step cost?</h4></div>
+    <p class="small muted">The prompt and tools take 3,100 tokens, each request to a tool 60, and the reply 150. $1 per million input tokens, $5 per million output. The cache starts empty.</p>
+    <div class="choice-row" role="group" aria-label="Caching"><button type="button" class="btn" data-c="0" aria-pressed="true">No caching</button><button type="button" class="btn" data-c="1" aria-pressed="false">Caching</button></div>
+    <div class="ctl"><label for="rl-n">Model calls</label><input type="range" id="rl-n" min="1" max="30" step="1" value="5"><output id="rl-n-out" for="rl-n">5</output></div>
+    <div class="ctl"><label for="rl-r">Tokens per tool result</label><input type="range" id="rl-r" min="40" max="5000" step="80" value="440"><output id="rl-r-out" for="rl-r">440</output></div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="rl-t">20,500</b><span>input tokens in total</span></div>
+      <div class="stat"><b class="big-num" id="rl-c">2.2¢</b><span>for the run</span></div>
+      <div class="stat"><b class="big-num" id="rl-l">0.54¢</b><span>of it added by the last step</span></div>
+    </div>
+    <p class="widget-out" id="rl-out">Without caching, 5 calls cost 2.2¢. With caching it would be 1.0¢. One more step at the end adds 0.59¢.</p>
+  </div>
+
+  <p>Two practical lessons follow. A loop (Chapter 13) isn't just wasteful, it gets more wasteful with each turn. And one tool that returns 3,000 tokens in step 2 is paid for again in steps 3, 4, 5 and so on. When you look for savings, look at <em>big results early in long runs</em>.</p>
+  <h3>What to record</h3>
+  <p>For each model call, store the token counts, <strong>split by kind</strong>: uncached input, input read from a cache, input written to a cache, and output, including any reasoning tokens that you're billed for but don't see. Add everything else that costs money: paid searches, sandbox time, the guardrail's own model calls (Chapter 21). Store the <em>tokens</em> together with the price list and its date, so that you can recompute the money later when prices change.</p>
+  <p>One warning about comparing tokens. Different models cut the same text into different numbers of tokens. Anthropic says, for example, that its newer models count about 30% more tokens for the same text than its older ones. So tokens are fine for comparing two versions on the <em>same</em> model. Between models, compare money and time.</p>
+
+  <h2 id="caching" data-short="Caching">Caching: cheaper, and trickier to measure</h2>
+  <p>Paying for the same 3,000 tokens in every call is silly, and providers know it. With <strong>prompt caching</strong>, the provider keeps the processed form of the <em>beginning</em> of your input for a while. If the next call starts with exactly the same tokens, that part is read from the cache at a fraction of the price, and it's also processed faster.</p>
+  <p>The rules differ by provider. Anthropic's, at the end of 2026: writing to the cache costs 1.25 times the normal input price, and reading costs between 2.5% and 10% of it, depending on the model. An entry lasts five minutes, and each use renews it. For our refund, with reads at 10%:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>The same refund</th><th>Cost</th></tr></thead>
+      <tbody>
+        <tr><td>No caching</td><td>1.81¢</td></tr>
+        <tr><td>Caching, first customer of the morning (cache is empty)</td><td>0.90¢</td></tr>
+        <tr><td>Caching, a busy hour (system prompt and tools already cached)</td><td>0.56¢</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Same agent, same task, same behaviour, and a cost that varies by a factor of three. That's good for your budget and bad for careless measurements. Four ways to go wrong:</p>
+  <ul>
+    <li><strong>The second version rides on the first.</strong> You test version A, then B right after it. They share a system prompt. A paid to fill the cache, B reads from it and looks cheaper.</li>
+    <li><strong>The suite is warmer than real life.</strong> 200 test runs in ten minutes find a full cache. Your night-time traffic, one customer every twenty minutes, finds an empty one.</li>
+    <li><strong>You read one field and miss the rest.</strong> In Anthropic's API, <code>input_tokens</code> counts only what was <em>not</em> cached. The total is that number plus the cache reads and the cache writes. A dashboard that shows only the first field will report a miracle.</li>
+    <li><strong>Something tiny breaks it.</strong> The match has to be exact from the first token on. A line such as “Current time: 10:42:07” at the top of the system prompt changes with every call, so nothing after it is ever reused. Put stable things first, and changing things last.</li>
+  </ul>
+  <p>To be fair to both versions, report cost under stated conditions: “with an empty cache” and “at our production hit rate of 60%”. Both can be computed afterwards from the token counts. You don't need to run anything twice.</p>
+
+  <details class="pause">
+    <summary>Pause and recall: a colleague shortens the policy passages and reports “input tokens down by 80%”. What do you ask?</summary>
+    <div><p>Which field did you read? If caching was switched on in the same change, the uncached count falls while the total stays the same. Ask for all three input counts and the money. Then ask whether the pass rate and the groundedness of the replies held up, because the passages that were cut might have been needed.</p></div>
+  </details>
+
+  <h2 id="cost-metrics" data-short="Cost per success">From cost per run to cost per success</h2>
+  <p>The simplest number is <strong>cost per task</strong>: total money divided by the number of tasks. It's what you need for a budget. But it rewards an agent that gives up quickly, because giving up is cheap. So divide by the successes instead:</p>
+  <pre class="wrap"><code>cost per success = total cost of all runs, failed ones included ÷ number of successful runs
+
+A:  1.0¢ ÷ 0.60 = 1.67¢          B:  1.4¢ ÷ 0.90 = 1.56¢</code></pre>
+  <p>That's the start of the answer to the first prediction: B is 40% dearer per run and still slightly cheaper per success. (Keep the failed runs in the total. Leaving them out, “because they don't count”, is the most common mistake with this metric.)</p>
+  <h3>What does a failure cost?</h3>
+  <p>Cost per success has a hidden assumption: a failure costs you only the tokens it used, and you can simply try again. In real life, a failed request lands on somebody's desk, or a customer leaves, or 104.00 is refunded in place of 89.00. So add the price of a failure:</p>
+  <pre class="wrap"><code>expected cost per task = cost of the run + (chance of failure × cost of a failure)
+
+if a failure costs 50¢ of somebody's time:
+A:  1.0 + 0.40 × 50 = 21.0¢       B:  1.4 + 0.10 × 50 = 6.4¢</code></pre>
+  <p>Now it isn't close: B is three times cheaper. For most business tasks, a person's minute costs more than a whole agent run, so <strong>quality is usually the biggest cost lever you have</strong>. Try it with seven ways to build OrderDesk. Four of them are from Chapter 13's table.</p>
+
+  <div class="widget" id="failcost">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>What if failures cost money?</h4></div>
+    <p class="small muted">Expected cost per task = cost of the run + chance of failure × cost of a failure. Seven systems, illustrative numbers.</p>
+    <div class="ctl"><label for="fc-f">Cost of one failure</label><input type="range" id="fc-f" min="0" max="14" step="1" value="7"><output id="fc-f-out" for="fc-f">50¢</output></div>
+    <div id="fc-bars" class="bars-wide">
+      <div class="bar-row"><span class="bar-name">Single call</span><span class="bar-track"><span class="bar-fill alt" style="width:80.0%"></span></span><span class="bar-val">8.4¢</span></div>
+      <div class="bar-row"><span class="bar-name">Fixed workflow</span><span class="bar-track"><span class="bar-fill alt" style="width:49.5%"></span></span><span class="bar-val">5.2¢</span></div>
+      <div class="bar-row"><span class="bar-name">Small-model agent</span><span class="bar-track"><span class="bar-fill alt" style="width:75.2%"></span></span><span class="bar-val">7.9¢</span></div>
+      <div class="bar-row"><span class="bar-name">Cascade</span><span class="bar-track"><span class="bar-fill" style="width:47.6%"></span></span><span class="bar-val">5.0¢</span></div>
+      <div class="bar-row"><span class="bar-name">Single agent</span><span class="bar-track"><span class="bar-fill alt" style="width:58.1%"></span></span><span class="bar-val">6.1¢</span></div>
+      <div class="bar-row"><span class="bar-name">High-effort agent</span><span class="bar-track"><span class="bar-fill alt" style="width:74.3%"></span></span><span class="bar-val">7.8¢</span></div>
+      <div class="bar-row"><span class="bar-name">Multi-agent</span><span class="bar-track"><span class="bar-fill alt" style="width:100.0%"></span></span><span class="bar-val">10.5¢</span></div>
+    </div>
+    <p class="widget-out" id="fc-out">If a failure costs 50¢, the best choice is: cascade, at 5.0¢ per task. Second is: fixed workflow, at 5.2¢.</p>
+  </div>
+
+  <p>Notice how the winner changes: the single call if failures are free, the fixed workflow up to about 40¢ per failure, the cascade up to about $3.30, and the expensive high-effort agent only above that. Before you argue about models, agree on this one number. A rough guess is enough, because the answer changes only at a few points.</p>
+  <p>And keep one thing out of the formula. Failures that must <em>never</em> happen don't have a price. They're gates (Chapter 02).</p>
+
+  <h3>Efficiency: why does it cost this much?</h3>
+  <p>Cost per success tells you <em>that</em> an agent is expensive. These tell you why:</p>
+  <ul>
+    <li><strong>Steps per success</strong> and <strong>tokens per success</strong>. Compare them on tasks that both versions solved (Chapter 13). Otherwise the agent that fails quickly looks efficient.</li>
+    <li><strong>Repeated share</strong>: the part of the input that was sent before. High values call for caching or shorter tool results.</li>
+    <li><strong>Cost by step and by tool</strong>. Often one tool is responsible for half the bill.</li>
+    <li><strong>The dearest 5% of runs</strong>, and their share of all spending. They're usually loops and retries, and they belong in your error analysis (Chapter 19).</li>
+  </ul>
+
+  <h2 id="latency" data-short="Latency percentiles">Time: look at the slow end</h2>
+  <p><strong>Latency</strong> is the time somebody has to wait. For an agent, one number isn't enough, because there are several waits:</p>
+  <ul>
+    <li><strong>End-to-end latency</strong>: from the request until the job is done. This is the headline.</li>
+    <li><strong>Time to first token</strong> (TTFT): from sending a request to the model until the first piece of its answer. It depends on how much there is to read.</li>
+    <li><strong>Generation time</strong>: the rest of the model's answer, roughly the number of output tokens divided by the speed.</li>
+    <li><strong>Tool time</strong>: waiting for the database, the search, the bank.</li>
+    <li><strong>Time to first sign of life</strong>: when the customer first <em>sees</em> something. In a chat, that may be “I'm looking up your order”, long before the end.</li>
+  </ul>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 316" role="img" aria-label="Two waterfalls of the same refund. One after another: model 1.2 seconds, lookup 0.6, model 1.1, policy search 0.9, model 1.3, refund 0.7, reply 1.8, total 7.6. With both lookups at the same time: model 1.4, lookup 0.6 and policy search 0.9 in parallel, model 1.3, refund 0.7, reply 1.8, total 6.1.">
+        <text class="t-b" x="16" y="22" text-anchor="start">One after another: 7.6 s</text>
+        <text class="t-xs" x="104" y="43" text-anchor="end">model</text>
+        <rect class="sw-fill-s1" x="112" y="32" width="74.4" height="13" rx="2"/>
+        <text class="t-xs t-muted" x="191.4" y="43" text-anchor="start">1.2</text>
+        <text class="t-xs" x="104" y="60" text-anchor="end">lookup_order</text>
+        <rect class="sw-fill-s2" x="186.4" y="49" width="37.2" height="13" rx="2"/>
+        <text class="t-xs t-muted" x="228.6" y="60" text-anchor="start">0.6</text>
+        <text class="t-xs" x="104" y="77" text-anchor="end">model</text>
+        <rect class="sw-fill-s1" x="223.6" y="66" width="68.2" height="13" rx="2"/>
+        <text class="t-xs t-muted" x="296.8" y="77" text-anchor="start">1.1</text>
+        <text class="t-xs" x="104" y="94" text-anchor="end">search_policy</text>
+        <rect class="sw-fill-s2" x="291.8" y="83" width="55.8" height="13" rx="2"/>
+        <text class="t-xs t-muted" x="352.6" y="94" text-anchor="start">0.9</text>
+        <text class="t-xs" x="104" y="111" text-anchor="end">model</text>
+        <rect class="sw-fill-s1" x="347.6" y="100" width="80.6" height="13" rx="2"/>
+        <text class="t-xs t-muted" x="433.2" y="111" text-anchor="start">1.3</text>
+        <text class="t-xs" x="104" y="128" text-anchor="end">issue_refund</text>
+        <rect class="sw-fill-s2" x="428.2" y="117" width="43.4" height="13" rx="2"/>
+        <text class="t-xs t-muted" x="476.6" y="128" text-anchor="start">0.7</text>
+        <text class="t-xs" x="104" y="145" text-anchor="end">model: reply</text>
+        <rect class="sw-fill-s1" x="471.6" y="134" width="111.6" height="13" rx="2"/>
+        <text class="t-xs t-muted" x="588.2" y="145" text-anchor="start">1.8</text>
+        <text class="t-b" x="16" y="174" text-anchor="start">Both lookups at once: 6.1 s</text>
+        <text class="t-xs" x="104" y="195" text-anchor="end">model</text>
+        <rect class="sw-fill-s1" x="112" y="184" width="86.8" height="13" rx="2"/>
+        <text class="t-xs t-muted" x="203.8" y="195" text-anchor="start">1.4</text>
+        <text class="t-xs" x="104" y="212" text-anchor="end">lookup_order</text>
+        <rect class="sw-fill-s2" x="198.8" y="201" width="37.2" height="13" rx="2"/>
+        <text class="t-xs t-muted" x="241.0" y="212" text-anchor="start">0.6</text>
+        <text class="t-xs" x="104" y="229" text-anchor="end">search_policy</text>
+        <rect class="sw-fill-s2" x="198.8" y="218" width="55.8" height="13" rx="2"/>
+        <text class="t-xs t-muted" x="259.6" y="229" text-anchor="start">0.9</text>
+        <text class="t-xs" x="104" y="246" text-anchor="end">model</text>
+        <rect class="sw-fill-s1" x="254.6" y="235" width="80.6" height="13" rx="2"/>
+        <text class="t-xs t-muted" x="340.2" y="246" text-anchor="start">1.3</text>
+        <text class="t-xs" x="104" y="263" text-anchor="end">issue_refund</text>
+        <rect class="sw-fill-s2" x="335.2" y="252" width="43.4" height="13" rx="2"/>
+        <text class="t-xs t-muted" x="383.6" y="263" text-anchor="start">0.7</text>
+        <text class="t-xs" x="104" y="280" text-anchor="end">model: reply</text>
+        <rect class="sw-fill-s1" x="378.6" y="269" width="111.6" height="13" rx="2"/>
+        <text class="t-xs t-muted" x="495.2" y="280" text-anchor="start">1.8</text>
+        <text class="t-xs t-muted" x="112" y="304" text-anchor="middle">0 s</text>
+        <text class="t-xs t-muted" x="174" y="304" text-anchor="middle">1 s</text>
+        <text class="t-xs t-muted" x="236" y="304" text-anchor="middle">2 s</text>
+        <text class="t-xs t-muted" x="298" y="304" text-anchor="middle">3 s</text>
+        <text class="t-xs t-muted" x="360" y="304" text-anchor="middle">4 s</text>
+        <text class="t-xs t-muted" x="422" y="304" text-anchor="middle">5 s</text>
+        <text class="t-xs t-muted" x="484" y="304" text-anchor="middle">6 s</text>
+        <text class="t-xs t-muted" x="546" y="304" text-anchor="middle">7 s</text>
+        <text class="t-xs t-muted" x="608" y="304" text-anchor="middle">8 s</text>
+        <rect class="sw-fill-s1" x="500" y="8" width="12" height="12" rx="2"/>
+        <text class="t-sm" x="518" y="18" text-anchor="start">model</text>
+        <rect class="sw-fill-s2" x="580" y="8" width="12" height="12" rx="2"/>
+        <text class="t-sm" x="598" y="18" text-anchor="start">tools</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 22.3</b> Where the time goes in one run. Each bar starts when the one before it has finished, except where two tools run together.</figcaption>
+  </figure>
+
+  <p>A picture like this (a <strong>waterfall</strong>) comes straight out of your traces, and it shows at once where the time goes. Here the model takes 5.4 of the 7.6 seconds. A faster database would hardly matter. In the lower version, the agent asks for the order and the policy <em>in the same step</em>. That saves a whole model call and 1.5 seconds, and nothing is lost, since neither lookup depends on the other.</p>
+  <p>When a customer is waiting, two agents with the same end-to-end time can feel very different. One is silent for seven seconds; the other says after one second what it's doing. Measure both numbers. And if no one is waiting, as in a nightly job, the end-to-end time may hardly matter at all.</p>
+
+  <h3>Why not the average?</h3>
+  <div class="box primer">
+    <span class="box-label">Supporting concept · percentiles</span>
+    <p>Sort all your waiting times from fastest to slowest. The <strong>95th percentile</strong> (p95) is the time that 95% of runs don't exceed. The slowest 5% take longer. The <strong>median</strong> is the 50th percentile, p50: half are faster, half are slower.</p>
+    <p>Take 20 runs, in seconds: 4, 4, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7, 8, 8, 9, 9, 10, 12, 31, 58. The p50 is the 10th value: 7 seconds. The p95 is the 19th: 31 seconds. The mean is 10.7 seconds, and <em>17 of the 20 runs were faster than that</em>. It describes nobody: the typical customer waits less, and the unlucky one waits far longer.</p>
+  </div>
+  <p>Now the third prediction. The average went down from 7.8 to 7.3 seconds. Here are 1,000 runs of each version:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 320" role="img" aria-label="Two histograms of 1,000 runs each. Before: mean 7.8 seconds, median 7.6, p95 11.9, one hump and hardly any slow runs. After: mean 7.3, median 5.0, p95 28.6, a faster hump and a long flat tail between 18 and 45 seconds.">
+        <rect class="sw-fill-s1" x="119.5" y="119.1" width="12" height="4.9"><title>3 to 4 seconds: 14 runs</title></rect>
+        <rect class="sw-fill-s1" x="132.5" y="99.6" width="12" height="24.4"><title>4 to 5 seconds: 69 runs</title></rect>
+        <rect class="sw-fill-s1" x="145.5" y="83.4" width="12" height="40.6"><title>5 to 6 seconds: 115 runs</title></rect>
+        <rect class="sw-fill-s1" x="158.5" y="62.9" width="12" height="61.1"><title>6 to 7 seconds: 173 runs</title></rect>
+        <rect class="sw-fill-s1" x="171.5" y="46.0" width="12" height="78.0"><title>7 to 8 seconds: 221 runs</title></rect>
+        <rect class="sw-fill-s1" x="184.5" y="74.2" width="12" height="49.8"><title>8 to 9 seconds: 141 runs</title></rect>
+        <rect class="sw-fill-s1" x="197.5" y="79.5" width="12" height="44.5"><title>9 to 10 seconds: 126 runs</title></rect>
+        <rect class="sw-fill-s1" x="210.5" y="103.9" width="12" height="20.1"><title>10 to 11 seconds: 57 runs</title></rect>
+        <rect class="sw-fill-s1" x="223.5" y="110.2" width="12" height="13.8"><title>11 to 12 seconds: 39 runs</title></rect>
+        <rect class="sw-fill-s1" x="236.5" y="116.6" width="12" height="7.4"><title>12 to 13 seconds: 21 runs</title></rect>
+        <rect class="sw-fill-s1" x="249.5" y="119.4" width="12" height="4.6"><title>13 to 14 seconds: 13 runs</title></rect>
+        <rect class="sw-fill-s1" x="262.5" y="121.5" width="12" height="2.5"><title>14 to 15 seconds: 7 runs</title></rect>
+        <rect class="sw-fill-s1" x="275.5" y="122.5" width="12" height="1.5"><title>15 to 16 seconds: 2 runs</title></rect>
+        <rect class="sw-fill-s1" x="288.5" y="122.5" width="12" height="1.5"><title>16 to 17 seconds: 1 runs</title></rect>
+        <rect class="sw-fill-s1" x="314.5" y="122.5" width="12" height="1.5"><title>18 to 19 seconds: 1 runs</title></rect>
+        <line class="axis" x1="80" y1="124" x2="678" y2="124"/>
+        <text class="t-b" x="66" y="90" text-anchor="end">Before</text>
+        <line class="e-red e-dash" x1="181.4" y1="28" x2="181.4" y2="124"/>
+        <text class="t-sm" x="176.4" y="36" text-anchor="end">mean 7.8</text>
+        <line class="e-red e-dash" x1="234.7" y1="28" x2="234.7" y2="124"/>
+        <text class="t-sm t-b" x="239.7" y="36" text-anchor="start">p95: 11.9 s</text>
+        <text class="t-xs t-muted" x="80" y="140" text-anchor="middle">0</text>
+        <text class="t-xs t-muted" x="145" y="140" text-anchor="middle">5</text>
+        <text class="t-xs t-muted" x="210" y="140" text-anchor="middle">10</text>
+        <text class="t-xs t-muted" x="275" y="140" text-anchor="middle">15</text>
+        <text class="t-xs t-muted" x="340" y="140" text-anchor="middle">20</text>
+        <text class="t-xs t-muted" x="405" y="140" text-anchor="middle">25</text>
+        <text class="t-xs t-muted" x="470" y="140" text-anchor="middle">30</text>
+        <text class="t-xs t-muted" x="535" y="140" text-anchor="middle">35</text>
+        <text class="t-xs t-muted" x="600" y="140" text-anchor="middle">40</text>
+        <text class="t-xs t-muted" x="665" y="140" text-anchor="middle">45</text>
+        <rect class="sw-fill-s2" x="93.5" y="272.5" width="12" height="1.5"><title>1 to 2 seconds: 1 runs</title></rect>
+        <rect class="sw-fill-s2" x="106.5" y="263.5" width="12" height="10.5"><title>2 to 3 seconds: 37 runs</title></rect>
+        <rect class="sw-fill-s2" x="119.5" y="218.5" width="12" height="55.5"><title>3 to 4 seconds: 195 runs</title></rect>
+        <rect class="sw-fill-s2" x="132.5" y="196.0" width="12" height="78.0"><title>4 to 5 seconds: 274 runs</title></rect>
+        <rect class="sw-fill-s2" x="145.5" y="220.5" width="12" height="53.5"><title>5 to 6 seconds: 188 runs</title></rect>
+        <rect class="sw-fill-s2" x="158.5" y="235.6" width="12" height="38.4"><title>6 to 7 seconds: 135 runs</title></rect>
+        <rect class="sw-fill-s2" x="171.5" y="260.9" width="12" height="13.1"><title>7 to 8 seconds: 46 runs</title></rect>
+        <rect class="sw-fill-s2" x="184.5" y="267.7" width="12" height="6.3"><title>8 to 9 seconds: 22 runs</title></rect>
+        <rect class="sw-fill-s2" x="197.5" y="271.4" width="12" height="2.6"><title>9 to 10 seconds: 9 runs</title></rect>
+        <rect class="sw-fill-s2" x="210.5" y="272.5" width="12" height="1.5"><title>10 to 11 seconds: 3 runs</title></rect>
+        <rect class="sw-fill-s2" x="314.5" y="272.5" width="12" height="1.5"><title>18 to 19 seconds: 5 runs</title></rect>
+        <rect class="sw-fill-s2" x="327.5" y="272.5" width="12" height="1.5"><title>19 to 20 seconds: 2 runs</title></rect>
+        <rect class="sw-fill-s2" x="340.5" y="272.0" width="12" height="2.0"><title>20 to 21 seconds: 7 runs</title></rect>
+        <rect class="sw-fill-s2" x="353.5" y="272.5" width="12" height="1.5"><title>21 to 22 seconds: 1 runs</title></rect>
+        <rect class="sw-fill-s2" x="366.5" y="272.5" width="12" height="1.5"><title>22 to 23 seconds: 4 runs</title></rect>
+        <rect class="sw-fill-s2" x="379.5" y="272.3" width="12" height="1.7"><title>23 to 24 seconds: 6 runs</title></rect>
+        <rect class="sw-fill-s2" x="392.5" y="272.0" width="12" height="2.0"><title>24 to 25 seconds: 7 runs</title></rect>
+        <rect class="sw-fill-s2" x="405.5" y="272.5" width="12" height="1.5"><title>25 to 26 seconds: 2 runs</title></rect>
+        <rect class="sw-fill-s2" x="418.5" y="272.5" width="12" height="1.5"><title>26 to 27 seconds: 4 runs</title></rect>
+        <rect class="sw-fill-s2" x="431.5" y="272.5" width="12" height="1.5"><title>27 to 28 seconds: 1 runs</title></rect>
+        <rect class="sw-fill-s2" x="444.5" y="272.5" width="12" height="1.5"><title>28 to 29 seconds: 1 runs</title></rect>
+        <rect class="sw-fill-s2" x="457.5" y="272.5" width="12" height="1.5"><title>29 to 30 seconds: 5 runs</title></rect>
+        <rect class="sw-fill-s2" x="470.5" y="272.5" width="12" height="1.5"><title>30 to 31 seconds: 1 runs</title></rect>
+        <rect class="sw-fill-s2" x="483.5" y="272.5" width="12" height="1.5"><title>31 to 32 seconds: 2 runs</title></rect>
+        <rect class="sw-fill-s2" x="496.5" y="272.5" width="12" height="1.5"><title>32 to 33 seconds: 2 runs</title></rect>
+        <rect class="sw-fill-s2" x="509.5" y="272.5" width="12" height="1.5"><title>33 to 34 seconds: 3 runs</title></rect>
+        <rect class="sw-fill-s2" x="522.5" y="272.5" width="12" height="1.5"><title>34 to 35 seconds: 5 runs</title></rect>
+        <rect class="sw-fill-s2" x="535.5" y="272.5" width="12" height="1.5"><title>35 to 36 seconds: 4 runs</title></rect>
+        <rect class="sw-fill-s2" x="548.5" y="272.5" width="12" height="1.5"><title>36 to 37 seconds: 5 runs</title></rect>
+        <rect class="sw-fill-s2" x="561.5" y="272.5" width="12" height="1.5"><title>37 to 38 seconds: 2 runs</title></rect>
+        <rect class="sw-fill-s2" x="574.5" y="272.5" width="12" height="1.5"><title>38 to 39 seconds: 4 runs</title></rect>
+        <rect class="sw-fill-s2" x="587.5" y="272.5" width="12" height="1.5"><title>39 to 40 seconds: 3 runs</title></rect>
+        <rect class="sw-fill-s2" x="600.5" y="272.5" width="12" height="1.5"><title>40 to 41 seconds: 1 runs</title></rect>
+        <rect class="sw-fill-s2" x="626.5" y="272.5" width="12" height="1.5"><title>42 to 43 seconds: 5 runs</title></rect>
+        <rect class="sw-fill-s2" x="639.5" y="272.5" width="12" height="1.5"><title>43 to 44 seconds: 5 runs</title></rect>
+        <rect class="sw-fill-s2" x="652.5" y="272.5" width="12" height="1.5"><title>44 to 45 seconds: 3 runs</title></rect>
+        <line class="axis" x1="80" y1="274" x2="678" y2="274"/>
+        <text class="t-b" x="66" y="240" text-anchor="end">After</text>
+        <line class="e-red e-dash" x1="174.9" y1="178" x2="174.9" y2="274"/>
+        <text class="t-sm" x="169.9" y="186" text-anchor="end">mean 7.3</text>
+        <line class="e-red e-dash" x1="451.8" y1="178" x2="451.8" y2="274"/>
+        <text class="t-sm t-b" x="456.8" y="186" text-anchor="start">p95: 28.6 s</text>
+        <text class="t-xs t-muted" x="80" y="290" text-anchor="middle">0</text>
+        <text class="t-xs t-muted" x="145" y="290" text-anchor="middle">5</text>
+        <text class="t-xs t-muted" x="210" y="290" text-anchor="middle">10</text>
+        <text class="t-xs t-muted" x="275" y="290" text-anchor="middle">15</text>
+        <text class="t-xs t-muted" x="340" y="290" text-anchor="middle">20</text>
+        <text class="t-xs t-muted" x="405" y="290" text-anchor="middle">25</text>
+        <text class="t-xs t-muted" x="470" y="290" text-anchor="middle">30</text>
+        <text class="t-xs t-muted" x="535" y="290" text-anchor="middle">35</text>
+        <text class="t-xs t-muted" x="600" y="290" text-anchor="middle">40</text>
+        <text class="t-xs t-muted" x="665" y="290" text-anchor="middle">45</text>
+        <text class="t-sm t-muted" x="379" y="308" text-anchor="middle">seconds from request to finished job</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 22.4</b> Two versions with nearly the same average. The low bars on the right of the second chart are the 90 customers who waited 18 to 45 seconds (illustrative data).</figcaption>
+  </figure>
+
+  <p>Most customers are indeed better off: the median fell from 7.6 to 5.0 seconds. But the p95 rose from 11.9 to <strong>28.6 seconds</strong>. Before the change, 4 customers in 1,000 waited longer than 15 seconds. Now 90 do. Those are the ones who write to you. The average mixed a large improvement for many with a disaster for a few and called it progress.</p>
+  <p>So the standard set is <strong>p50 for the typical experience and p95 for the bad one</strong>. Add p99 if you have enough traffic to measure it. If p50 and p95 move in opposite directions, look at the slow runs one by one. They usually have one cause.</p>
+
+  <h3>Agents make the tail worse</h3>
+  <p>An agent is a chain of calls, and the whole chain is slow if <em>any</em> link is slow. Suppose each step takes 2 seconds, except that 1 in 20 takes 12. One step has a problem 5% of the time. A run with 8 steps has one with probability 1 − 0.95<sup>8</sup> = <strong>34%</strong>. The median run takes 16 seconds and the p95 is 36.</p>
+  <p>Jeffrey Dean and Luiz André Barroso made this famous in 2013 for Google's servers. If each server is slow for 1 request in 100, and a page needs answers from 100 servers at once, then 63% of pages are slow. It's the same arithmetic as the attacker's hundred attempts in Chapter 21. The lesson is the same too: <strong>rare problems in the parts become common problems in the whole.</strong> Fewer steps, a time limit on every tool, and steps that run at the same time all help more than a slightly faster model.</p>
+
+  <details class="pause">
+    <summary>Pause and recall: every tool in your agent has a p95 of 1 second or less, yet the agent's p95 is 30 seconds. How is that possible?</summary>
+    <div><p>Percentiles of parts don't add up to the percentile of the whole. Many steps give many chances for a slow one. The slow runs may also have <em>more</em> steps (loops, retries), each of them fast. And the time may be outside the tools: long model outputs, waiting for a rate limit, a queue. Open the waterfall of a few slow runs.</p></div>
+  </details>
+
+  <h2 id="measuring-time" data-short="Measuring time fairly">Measuring time without fooling yourself</h2>
+  <p>Time is the easiest thing to measure and one of the easiest to measure wrongly.</p>
+  <ul>
+    <li><strong>You need more runs than you think.</strong> A p95 is about the slowest twentieth of your data, so with 20 runs it rests on one or two of them. With 100 runs, the true p95 could be anywhere between your 90th value and your slowest. With 1,000 runs, it's between the 936th and the 964th. For a p99, a few hundred runs aren't enough. Report an interval (the bootstrap from Chapter 18 works), or stay with p90.</li>
+    <li><strong>Keep the runs that timed out.</strong> If the harness stops a run after 60 seconds and you throw it away, you remove exactly the slowest ones, and the p95 gets better with every disaster. Count them as 60 seconds and report how many there were.</li>
+    <li><strong>Use quiet, equal conditions.</strong> With 50 workers on one machine you measure the queue (Chapter 20). Use few workers, and alternate the two versions, because providers are slower at some hours than at others.</li>
+    <li><strong>Never average percentiles.</strong> Three days with a p95 of 10, 10 and 40 seconds don't have a p95 of 20. Pool the raw times and compute it once.</li>
+    <li><strong>Your fakes are too fast.</strong> A fake answers in 2 milliseconds, the real bank in 800. Either add realistic delays to the fakes, or report model time and tool time separately and take the tool time from production.</li>
+    <li><strong>Say where you measured.</strong> The model provider's time, your server's time and the customer's time are three different numbers. Only the last one is the experience.</li>
+  </ul>
+  <p>Some comparisons look fine and aren't. Decide which of these you'd accept:</p>
+
+  <div class="widget" id="fair">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Would you accept this comparison?</h4></div>
+    <p class="small muted">Six claims about cost or time. Decide whether each comparison is fair. You can change your answer.</p>
+    <div class="aa-list">
+      <div class="aa-item" data-ans="unfair" data-why="The provider and your own systems are less busy at night. Alternate the versions.">
+        <p>Version A ran at 9 in the morning, version B at 3 at night. B's p95 is 4 seconds lower.</p>
+        <div class="choice-row"><button type="button" class="btn" data-pick="fair">Fair</button><button type="button" class="btn" data-pick="unfair">Not fair</button></div>
+        <p class="aa-fb"></p>
+      </div>
+      <div class="aa-item" data-ans="unfair" data-why="B may have read what A paid to put into the cache. Compare with caching treated the same way for both, computed from the token counts.">
+        <p>Both versions share a system prompt. B ran right after A and costs 30% less per run.</p>
+        <div class="choice-row"><button type="button" class="btn" data-pick="fair">Fair</button><button type="button" class="btn" data-pick="unfair">Not fair</button></div>
+        <p class="aa-fb"></p>
+      </div>
+      <div class="aa-item" data-ans="fair" data-why="Same tasks, same hour, same prices, nothing left out. Add intervals and you can publish it.">
+        <p>A and B alternated over the same 300 tasks, on one price list. Failed runs are included in the cost.</p>
+        <div class="choice-row"><button type="button" class="btn" data-pick="fair">Fair</button><button type="button" class="btn" data-pick="unfair">Not fair</button></div>
+        <p class="aa-fb"></p>
+      </div>
+      <div class="aa-item" data-ans="unfair" data-why="The same rule for both doesn't make it right. If B has three times as many such runs, you've deleted the difference. Keep them, counted as 60 seconds.">
+        <p>Runs over 60 seconds were removed from both versions, to be equal.</p>
+        <div class="choice-row"><button type="button" class="btn" data-pick="fair">Fair</button><button type="button" class="btn" data-pick="unfair">Not fair</button></div>
+        <p class="aa-fb"></p>
+      </div>
+      <div class="aa-item" data-ans="unfair" data-why="Different models count tokens differently and have different prices. Compare money and time.">
+        <p>Model X uses 12,000 tokens per task and model Y 10,000. “Y is 17% more efficient.”</p>
+        <div class="choice-row"><button type="button" class="btn" data-pick="fair">Fair</button><button type="button" class="btn" data-pick="unfair">Not fair</button></div>
+        <p class="aa-fb"></p>
+      </div>
+      <div class="aa-item" data-ans="fair" data-why="For cost, yes: tokens are facts, and the same prices apply to both. For time it wouldn't be fair, since March's servers are gone.">
+        <p>Runs from March are compared with runs from today. Both costs were recomputed from stored token counts with today's prices.</p>
+        <div class="choice-row"><button type="button" class="btn" data-pick="fair">Fair</button><button type="button" class="btn" data-pick="unfair">Not fair</button></div>
+        <p class="aa-fb"></p>
+      </div>
+    </div>
+    <p class="widget-out" id="fr-out">Answered 0 of 6. For each, ask what else differs besides the version.</p>
+  </div>
+
+  <p class="muted">A good place for a break. So far: how to measure cost and time. Next: how to weigh them against quality, and how to improve them.</p>
+
+  <h2 id="frontier" data-short="The Pareto frontier">Which system is best? The frontier</h2>
+  <p>Put the seven versions of OrderDesk on one chart, with cost along the bottom and pass rate up the side. The best place is the top left: cheap and good.</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 300" role="img" aria-label="Scatter chart of pass rate against cost per task. On the frontier: single call 84% at 0.4 cents, fixed workflow 91% at 0.7, cascade 93% at 1.5, high-effort agent 94% at 4.8. Dominated: small-model agent 86% at 0.9, single agent 92% at 2.1, multi-agent 92% at 6.5.">
+        <line class="axis" x1="80" y1="250" x2="610" y2="250"/>
+        <text class="t-xs t-muted" x="72" y="254" text-anchor="end">82%</text>
+        <line class="grid" x1="80" y1="205" x2="610" y2="205"/>
+        <text class="t-xs t-muted" x="72" y="209" text-anchor="end">85%</text>
+        <line class="grid" x1="80" y1="160" x2="610" y2="160"/>
+        <text class="t-xs t-muted" x="72" y="164" text-anchor="end">88%</text>
+        <line class="grid" x1="80" y1="115" x2="610" y2="115"/>
+        <text class="t-xs t-muted" x="72" y="119" text-anchor="end">91%</text>
+        <line class="grid" x1="80" y1="70" x2="610" y2="70"/>
+        <text class="t-xs t-muted" x="72" y="74" text-anchor="end">94%</text>
+        <text class="t-xs t-muted" x="80" y="268" text-anchor="middle">0¢</text>
+        <text class="t-xs t-muted" x="158" y="268" text-anchor="middle">1¢</text>
+        <text class="t-xs t-muted" x="236" y="268" text-anchor="middle">2¢</text>
+        <text class="t-xs t-muted" x="314" y="268" text-anchor="middle">3¢</text>
+        <text class="t-xs t-muted" x="392" y="268" text-anchor="middle">4¢</text>
+        <text class="t-xs t-muted" x="470" y="268" text-anchor="middle">5¢</text>
+        <text class="t-xs t-muted" x="548" y="268" text-anchor="middle">6¢</text>
+        <text class="t-sm t-muted" x="345" y="288" text-anchor="middle">cost per task</text>
+        <text class="t-sm t-muted" x="34" y="160" text-anchor="middle" transform="rotate(-90 34 160)">pass rate (axis starts at 82%)</text>
+        <polyline class="ln ln-s1" points="111.2,220 134.6,115 197.0,85 454.4,70"/>
+        <circle class="dot-s1" cx="111.2" cy="220" r="6"><title>Single call: 84% for 0.4¢</title></circle>
+        <text class="t-sm t-b" x="123.2" y="225" text-anchor="start">Single call</text>
+        <circle class="dot-s1" cx="134.6" cy="115" r="6"><title>Fixed workflow: 91% for 0.7¢</title></circle>
+        <text class="t-sm t-b" x="144.6" y="133" text-anchor="start">Fixed workflow</text>
+        <circle class="n-ghost" cx="150.2" cy="190" r="6"><title>Small-model agent: 86% for 0.9¢</title></circle>
+        <text class="t-sm t-muted" x="162.2" y="195" text-anchor="start">Small-model agent</text>
+        <circle class="dot-s1" cx="197.0" cy="85" r="6"><title>Cascade: 93% for 1.5¢</title></circle>
+        <text class="t-sm t-b" x="195.0" y="64" text-anchor="middle">Cascade</text>
+        <circle class="n-ghost" cx="243.8" cy="100" r="6"><title>Single agent: 92% for 2.1¢</title></circle>
+        <text class="t-sm t-muted" x="255.8" y="105" text-anchor="start">Single agent</text>
+        <circle class="dot-s1" cx="454.4" cy="70" r="6"><title>High-effort agent: 94% for 4.8¢</title></circle>
+        <text class="t-sm t-b" x="454.4" y="58" text-anchor="middle">High-effort agent</text>
+        <circle class="n-ghost" cx="587.0" cy="100" r="6"><title>Multi-agent: 92% for 6.5¢</title></circle>
+        <text class="t-sm t-muted" x="575.0" y="105" text-anchor="end">Multi-agent</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 22.5</b> Seven ways to build OrderDesk (illustrative numbers). Solid points are on the frontier. For each dashed point, there's a solid one that is cheaper and at least as good.</figcaption>
+  </figure>
+
+  <div class="box primer">
+    <span class="box-label">Supporting concept · dominated, and the Pareto frontier</span>
+    <p>System X <strong>dominates</strong> system Y if X is at least as good on every measure and better on at least one. There's never a reason to choose Y. Here the fixed workflow (91% for 0.7¢) dominates the small-model agent (86% for 0.9¢): it's better <em>and</em> cheaper.</p>
+    <p>Remove everything that is dominated, and what's left is the <strong>Pareto frontier</strong>, named after the economist Vilfredo Pareto. Along the frontier, you can only improve one thing by giving up some of the other. No calculation can choose for you among those. That is a decision about what matters to you.</p>
+  </div>
+  <p>Four systems are on this frontier: the single call, the fixed workflow, the cascade and the high-effort agent. Three aren't, and one of them is the multi-agent design that somebody was proud of. Notice also how the curve flattens. From 0.4¢ to 0.7¢ you gain seven points. From 1.5¢ to 4.8¢ you gain one.</p>
+  <p>Now add the third measure. Set the limits that your product has, and see what's left:</p>
+
+  <div class="widget" id="limits">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Set your limits</h4></div>
+    <p class="small muted">Choose the most you'd pay per task and the longest acceptable p95. The best remaining pass rate wins.</p>
+    <div class="ctl"><label for="lm-c">Cost, at most</label><input type="range" id="lm-c" min="3" max="70" step="1" value="30"><output id="lm-c-out" for="lm-c">3.0¢</output></div>
+    <div class="ctl"><label for="lm-t">p95, at most</label><input type="range" id="lm-t" min="1" max="30" step="1" value="15"><output id="lm-t-out" for="lm-t">15 s</output></div>
+    <div class="table-wrap">
+      <table class="compact">
+        <thead><tr><th>System</th><th>Pass rate</th><th>Cost</th><th>p95</th><th>Within limits?</th></tr></thead>
+        <tbody id="lm-rows">
+          <tr><td>Single call</td><td>84%</td><td>0.4¢</td><td>2 s</td><td>fits</td></tr>
+          <tr><td>Fixed workflow</td><td>91%</td><td>0.7¢</td><td>4 s</td><td>fits</td></tr>
+          <tr><td>Small-model agent</td><td>86%</td><td>0.9¢</td><td>9 s</td><td>fits</td></tr>
+          <tr><td>Cascade</td><td>93%</td><td>1.5¢</td><td>13 s</td><td><strong>best that fits</strong></td></tr>
+          <tr><td>Single agent</td><td>92%</td><td>2.1¢</td><td>11 s</td><td>fits</td></tr>
+          <tr><td>High-effort agent</td><td>94%</td><td>4.8¢</td><td>19 s</td><td>too dear, too slow</td></tr>
+          <tr><td>Multi-agent</td><td>92%</td><td>6.5¢</td><td>26 s</td><td>too dear, too slow</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="widget-out" id="lm-out">5 of 7 fit. The best is: cascade, with 93%. Getting to 94% needs 4.8¢ and 19 seconds.</p>
+  </div>
+
+  <p>Try a p95 of at most 12 seconds. The cascade drops out, and the single agent, which looked pointless on the chart, becomes the best choice. A system that's dominated on two measures may be worth having once you count a third.</p>
+
+  <p>This is how such decisions are usually made in practice. Turn all measures but one into <strong>limits</strong> (“under 3¢, under 15 seconds at p95, no gate failures”), then take the best on the one that remains. It's more honest than a made-up formula like 0.6 × quality + 0.3 × cost + 0.1 × speed, whose weights nobody can defend.</p>
+  <p>Two cautions. The points have intervals. 92% and 93% on 300 tasks may be the same, so treat systems as tied when the paired difference is within noise (Chapter 18). And the frontier is only as good as the candidates on it. If you didn't include a simple baseline, you can't see that you're being dominated by one.</p>
+
+  <h2 id="budgets" data-short="Equal-budget comparisons">Same budget, please</h2>
+  <p>“Our new agent beats the old one, 91% to 86%.” How much did it spend? More attempts, more checking and more thinking nearly always help a little. The interesting question is whether the new <em>design</em> is better, or whether it has just spent more.</p>
+  <p>In 2024 Sayash Kapoor and colleagues re-ran published coding agents next to very simple baselines on the HumanEval problems. One elaborate agent solved 88.0% of the problems for about $134.50. A baseline that merely tries again, with a slightly higher temperature each time, solved <strong>93.2% for about $2.45</strong>. That's roughly 55 times cheaper, at the prices of April 2024. The authors ask that every result be shown with its cost, and that token counts be published, so that readers can redo the sums at today's prices.</p>
+  <p>To compare designs fairly, give each one the <strong>same budget per task</strong> and let it use the money in its own way. Better still, try several budgets:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 290" role="img" aria-label="Line chart of tasks solved against budget per task. Small model with retries: 62% at 1 cents, 78% at 2 cents, 85% at 5 cents, 87% at 10 cents, 88% at 20 cents. Large model: 20% at 1 cents, 52% at 2 cents, 82% at 5 cents, 92% at 10 cents, 94% at 20 cents. The lines cross between 5 and 10 cents.">
+        <line class="axis" x1="80" y1="240" x2="600" y2="240"/>
+        <text class="t-xs t-muted" x="72" y="244" text-anchor="end">0%</text>
+        <line class="grid" x1="80" y1="190" x2="600" y2="190"/>
+        <text class="t-xs t-muted" x="72" y="194" text-anchor="end">25%</text>
+        <line class="grid" x1="80" y1="140" x2="600" y2="140"/>
+        <text class="t-xs t-muted" x="72" y="144" text-anchor="end">50%</text>
+        <line class="grid" x1="80" y1="90" x2="600" y2="90"/>
+        <text class="t-xs t-muted" x="72" y="94" text-anchor="end">75%</text>
+        <line class="grid" x1="80" y1="40" x2="600" y2="40"/>
+        <text class="t-xs t-muted" x="72" y="44" text-anchor="end">100%</text>
+        <text class="t-xs t-muted" x="110" y="258" text-anchor="middle">1¢</text>
+        <text class="t-xs t-muted" x="225" y="258" text-anchor="middle">2¢</text>
+        <text class="t-xs t-muted" x="340" y="258" text-anchor="middle">5¢</text>
+        <text class="t-xs t-muted" x="455" y="258" text-anchor="middle">10¢</text>
+        <text class="t-xs t-muted" x="570" y="258" text-anchor="middle">20¢</text>
+        <text class="t-sm t-muted" x="340" y="278" text-anchor="middle">budget per task (each step on the axis is about twice the one before)</text>
+        <text class="t-sm t-muted" x="34" y="140" text-anchor="middle" transform="rotate(-90 34 140)">tasks solved</text>
+        <polyline class="ln ln-s1" points="110,116 225,84 340,70 455,66 570,64"/>
+        <circle class="dot-s1" cx="110" cy="116" r="4.5"><title>1¢: 62%</title></circle>
+        <circle class="dot-s1" cx="225" cy="84" r="4.5"><title>2¢: 78%</title></circle>
+        <circle class="dot-s1" cx="340" cy="70" r="4.5"><title>5¢: 85%</title></circle>
+        <circle class="dot-s1" cx="455" cy="66" r="4.5"><title>10¢: 87%</title></circle>
+        <circle class="dot-s1" cx="570" cy="64" r="4.5"><title>20¢: 88%</title></circle>
+        <polyline class="ln ln-s2" points="110,200 225,136 340,76 455,56 570,52"/>
+        <circle class="dot-s2" cx="110" cy="200" r="4.5"><title>1¢: 20%</title></circle>
+        <circle class="dot-s2" cx="225" cy="136" r="4.5"><title>2¢: 52%</title></circle>
+        <circle class="dot-s2" cx="340" cy="76" r="4.5"><title>5¢: 82%</title></circle>
+        <circle class="dot-s2" cx="455" cy="56" r="4.5"><title>10¢: 92%</title></circle>
+        <circle class="dot-s2" cx="570" cy="52" r="4.5"><title>20¢: 94%</title></circle>
+        <text class="t-sm t-b" x="582" y="82" text-anchor="start">small model, retries</text>
+        <text class="t-sm t-b" x="582" y="48" text-anchor="start">large model</text>
+        <text class="t-sm t-b" x="217" y="74" text-anchor="end">78%</text>
+        <text class="t-sm t-b" x="237" y="148" text-anchor="start">52%</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 22.6</b> Two designs at five budgets (illustrative data). The lines cross, so the winner depends on how much you may spend.</figcaption>
+  </figure>
+
+  <p>At 2¢ per task, the small model with retries is clearly ahead. The large model often runs out of money before it's finished. At 10¢ the large model wins. So “which is better?” has no answer without a budget, and a comparison at a single budget can be chosen to favour either of them. When someone shows you one, ask why they picked that budget.</p>
+  <p>The budget also belongs <em>inside</em> the product: a limit on steps, tokens or money per run, so that one confused run can't spend a fortune. A run that hits the limit is a forced stop (Chapter 13). Report how often it happens. A limit set too tight looks like great efficiency and is really a pile of unfinished work.</p>
+  <h3>More thinking isn't always better</h3>
+  <p>Many models let you choose how much they reason before they answer. More effort costs more and takes longer, and it often helps with hard problems. But not always. The Holistic Agent Leaderboard (Kapoor and colleagues, 2025), with 21,730 runs of 9 models on 9 benchmarks, found that higher effort <em>lowered</em> accuracy in most of the comparisons. So treat effort like any other setting: try two or three levels on your own tasks, and draw the points on the frontier.</p>
+  <p>That study cost about $40,000 to run, or nearly $2 per run. Evaluation has a budget of its own. Chapter 02 did the sums. The levers are the same as for the agent: small suites for every change and large ones at night, cheap code checks before expensive judges, and the discounts that some providers give for batches that may take hours, which suit judges well.</p>
+
+  <h2 id="cutting" data-short="Cutting cost safely">Cutting cost and time without cutting quality</h2>
+  <p>Every saving falls into one of two groups. Some <strong>can't change what the agent does</strong>. The model sees the same words and gives the same kind of answers, only cheaper or sooner. Others <strong>can</strong>. The first group needs a quick check. The second needs a real evaluation.</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Lever</th><th>Helps</th><th>What could break</th><th>Check</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Prompt caching</strong></td><td>Cost, time</td><td>Nothing, as long as the prompt stays the same. Moving text around to make it cacheable <em>is</em> a prompt change</td><td>Hit rate in production</td></tr>
+        <tr><td><strong>Batch processing</strong></td><td>Cost</td><td>Nothing, if nobody is waiting</td><td>Deadlines are met</td></tr>
+        <tr><td><strong>Tool calls at the same time</strong></td><td>Time, sometimes cost</td><td>Steps that did depend on each other (Chapter 11)</td><td>Dependency tests</td></tr>
+        <tr><td><strong>Shorter tool results</strong></td><td>Cost, time</td><td>The detail that was needed in 1 case out of 50</td><td>Full suite, and groundedness</td></tr>
+        <tr><td><strong>Summarising the history</strong></td><td>Cost of long runs</td><td>Early facts get lost; the cache is broken</td><td>Long multi-turn tasks (Chapter 16)</td></tr>
+        <tr><td><strong>A smaller model</strong></td><td>Cost, time</td><td>The hard cases, and following rules</td><td>Full suite, per kind of task, plus safety</td></tr>
+        <tr><td><strong>Less reasoning effort</strong></td><td>Cost, time</td><td>Tasks with several conditions</td><td>Full suite at two or three levels</td></tr>
+        <tr><td><strong>Showing progress early</strong></td><td>How the wait feels, not its length</td><td>A check on the finished reply comes too late once the customer has read the first half</td><td>Time to first sign of life; output guard tests</td></tr>
+        <tr><td><strong>Fewer checks or guards</strong></td><td>Cost, time</td><td>Exactly what they were there to stop</td><td>Attack suite, with and without (Chapter 21)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>Routing and cascades</h3>
+  <p>Not every request needs your best model. Two designs use that:</p>
+  <ul>
+    <li>A <strong>router</strong> looks at the request and chooses a model before any work starts. It's fast. Its mistakes are silent: a hard case sent to the small model simply gets a worse answer.</li>
+    <li>A <strong>cascade</strong> tries the small model first, checks the result, and passes the case on if the check fails. It's safer, but the difficult cases pay twice and wait twice. That's why our cascade is cheaper than the single agent and still slower at p95 (13 against 11 seconds).</li>
+  </ul>
+  <p>In 2023 Lingjiao Chen and colleagues showed with FrugalGPT how much there is to gain: in their experiments, a cascade matched the best single model of the time at up to 98% lower cost. For an agent, be careful with the word “tries”. A small model that answers a question wrongly can be corrected. A small model that has already issued the wrong refund can't. Put the check <em>before</em> the irreversible step.</p>
+  <p>A router or a checker is a classifier, so evaluate it like one (Chapters 05 and 21): what share of hard cases does it send the cheap way, and what does each of these mistakes cost?</p>
+  <h3>What does a guardrail cost?</h3>
+  <p>Chapter 21 left this question open. A guard runs on <em>every</em> message, including the 999 harmless ones, so it needs the same three numbers as the agent: what it catches, what it costs, and how long it holds people up. Suppose a small guard model takes 0.4 seconds and costs 0.05¢ per message. Placed in front of the agent, it delays everybody by 0.4 seconds. Started <em>at the same moment</em> as the first model call, it usually delays nobody, as long as one rule holds: <strong>no tool runs and no text is shown until the guard has answered.</strong> Blocked runs then waste one model call, which is cheap when attacks are rare. Add the false alarms to the bill too. At 50¢ of staff time each, a rate of 2% costs 1¢ per message, twenty times as much as the guard itself.</p>
+  <h3>Prove that nothing got worse</h3>
+  <p>For a saving, the question isn't “is it better?” but “is it <em>not worse</em> by more than we can accept?”. That's the non-inferiority test from Chapter 18. Decide on the limit first, say 2 points. Run both versions on the same tasks. Accept the saving only if the <em>lower end</em> of the interval on the difference stays above −2.</p>
+  <p>It takes more tasks than people expect. With 300 tasks, of which the new version fixes 8 and breaks 9, the difference is −0.3 points with an interval from −3.0 to +2.4. That does <em>not</em> prove that quality held; it could be 3 points worse. With 800 tasks and similar behaviour (22 fixed, 23 broken), the interval is −1.8 to +1.5, and you can say yes. “We saw no significant difference” on a small suite is how quality gets lost, a little with every saving.</p>
+  <p>Look at the kinds of task as well as the total. Savings tend to hurt one kind badly and leave the rest alone.</p>
+
+  <details class="pause">
+    <summary>Pause and recall: a router sends 70% of requests to a small model. The overall pass rate drops by 1 point. Why is that not the whole story?</summary>
+    <div><p>The point is concentrated. If all of the loss falls on the 70%, their pass rate dropped by about 1.4 points, and within them it may be one kind of request that fell by 15. Check the pass rate for each kind among the routed requests, look at gates and safety behaviour separately, and check whether the difference is within noise at all.</p></div>
+  </details>
+
+  <h2 id="reporting" data-short="Reporting all three">Reporting quality, cost and time together</h2>
+  <p>Chapter 18 ended with a seven-line report. Add these lines, and a reader can judge the whole bargain:</p>
+  <pre class="wrap"><code>v2.4 vs v2.3 · suite v8, 800 tasks, paired, one trial each · environment 2.4
+
+pass rate:         91.9% vs 92.0%   difference −0.1 points (−1.8 to +1.5) · limit was −2
+cost per task:     0.8¢ vs 2.1¢     price list of 2026-12-01 · cache hit rate 85%; without caching 1.4¢ vs 2.1¢
+cost per success:  0.87¢ vs 2.28¢   failed runs included
+time, p50 / p95:   4.9 s / 9.2 s vs 6.8 s / 11.0 s   1,600 runs, 5 workers, versions alternated
+stopped at limit:  3 vs 2 runs      counted at the limit of 60 s
+gates:             0 vs 0 failures</code></pre>
+  <p>Every line has its conditions next to it. Without them the numbers can't be checked, repeated or compared next month.</p>
+
+  <h2 id="one-project" data-short="One saving, start to finish">One saving, from first look to production</h2>
+  <p>OrderDesk costs 2.1¢ per request, and somebody wants it to cost less than 1¢. Follow the work. One of the obvious ideas turns out to be the expensive one.</p>
+
+  <div class="stepper" data-stepper data-step-label="Step">
+    <div class="stepper-bar">
+      <button type="button" class="btn" data-step-prev>← Back</button>
+      <span class="stepper-count" data-step-count>8 steps</span>
+      <button type="button" class="btn primary" data-step-next>Next →</button>
+    </div>
+    <div class="step-frame">
+      <h4>Step 1 · write down where you are</h4>
+      <p class="step-code">v2.3 · 300 tasks · 92.0% · 2.1¢ per task · 2.28¢ per success · p95 11 s · gates 0</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we do</span>Measure all three before touching anything. Agree on the limits: at most 2 points worse, no new gate failures.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>Moving the goal later, when a tempting saving fails the test.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 2 · find out where the money goes</h4>
+      <p class="step-code">input 91% of the bill · 70% of it sent before · policy passages: a quarter of all new input</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we learn</span>Everything the model writes is under a tenth of the bill. The repeated prompt and the long policy passages are the two targets.</div>
+        <div class="sg-check"><span class="sg-label">Careful with</span>Starting with the idea that somebody likes best and not with the biggest item.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 3 · take the free saving</h4>
+      <p class="step-code">caching switched on, date moved out of the system prompt · 2.1¢ → 1.1¢</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we do</span>The date line moved, so the prompt did change. A quick run confirms that nothing else did.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>Calling it “just caching” while the prompt was edited as well.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 4 · save time as well</h4>
+      <p class="step-code">both lookups in one step · p95 11 s → 9 s · one model call fewer</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we learn</span>Order and policy don't depend on each other, so they can run together.</div>
+        <div class="sg-check"><span class="sg-label">Careful with</span>Doing the same to the refund. It depends on both results.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 5 · try the obvious idea</h4>
+      <p class="step-code">small model for everything · 0.5¢ · pass rate 92% → 86% · fixed 6, broke 24</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we learn</span>Per run it's half the price. But a failure costs about 50¢ of staff time, so a task now costs 7.5¢ in all, against 5.1¢ before.</div>
+        <div class="sg-check"><span class="sg-label">The lesson</span>The cheapest model made the service almost half as expensive again.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 6 · send only the easy ones</h4>
+      <p class="step-code">status questions go to the small model · 300 tasks: fixed 8, broke 9 · −0.3 points (−3.0 to +2.4)</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we conclude</span>It looks harmless, but it could still be 3 points worse. Our limit was 2, so this isn't an answer yet.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>“No significant difference, ship it.”</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 7 · get enough evidence</h4>
+      <p class="step-code">800 tasks: fixed 22, broke 23 · −0.1 points (−1.8 to +1.5) · per kind: no group below its limit · attack suite unchanged</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we conclude</span>The lower end is above −2. The saving is accepted: 0.8¢ per task, 62% less than at the start.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>A loss that hides in one kind of request.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 8 · watch it in production</h4>
+      <p class="step-code">cache hit rate 60%, not 85% · real cost 1.0¢ · p95 9.6 s · alerts on cost per success and on the share of forced stops</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we learn</span>At night the cache is cold, so the true saving is about half and not 62%. It's still well worth it.</div>
+        <div class="sg-check"><span class="sg-label">Next time</span>Estimate with the production hit rate from the start.</div>
+      </div>
+    </div>
+  </div>
+  <p>The numbers are illustrative. Look at the order: first the savings that can't change the behaviour, then the ones that can, and the proof before the release.</p>
+
+  <h2 id="metrics-table" data-short="On one page">Cost, latency and efficiency, on one page</h2>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>You want to know…</th><th>Measure</th><th>Watch out for</th></tr></thead>
+      <tbody>
+        <tr><td>What we'll pay this month</td><td>Cost per task × traffic</td><td>Cache hit rate in production, not in the suite</td></tr>
+        <tr><td>What a result costs</td><td>All money ÷ successes</td><td>Leaving out the failed runs</td></tr>
+        <tr><td>What a decision costs</td><td>Run cost + chance of failure × cost of a failure</td><td>Failures that must never happen: gates, not prices</td></tr>
+        <tr><td>Where the money goes</td><td>Tokens by kind, step and tool; repeated share</td><td>Big results early in long runs</td></tr>
+        <tr><td>How it feels, usually</td><td>p50 end to end; time to first sign of life</td><td>The mean</td></tr>
+        <tr><td>How it feels on a bad day</td><td>p95, with an interval</td><td>Dropped timeouts, too few runs, averaged percentiles</td></tr>
+        <tr><td>Where the time goes</td><td>Waterfall of the slow runs</td><td>Percentiles of parts don't add up</td></tr>
+        <tr><td>Which system to choose</td><td>Frontier, then limits on all measures but one</td><td>Missing simple baselines; ties within noise</td></tr>
+        <tr><td>Whether a design is better</td><td>Same budget per task, at several budgets</td><td>“Better” that only spent more</td></tr>
+        <tr><td>Whether a saving is safe</td><td>Lower end of the paired difference above the limit</td><td>“No significant difference” on a small suite</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box pitfall">
+    <span class="box-label">Misconceptions to drop</span>
+    <ul>
+      <li>“The cheaper model saves money.” Per run, yes. Add the failures before you decide.</li>
+      <li>“Average latency went down, so users are happier.” Perhaps most are. Look at p95 before you say so.</li>
+      <li>“Twice the steps, twice the cost.” More than twice, because each step carries everything before it.</li>
+      <li>“Input tokens fell by 80%.” Or they moved to the cache field. Add up all of them.</li>
+      <li>“We removed the timeouts because they're outliers.” They're the point of measuring a tail.</li>
+      <li>“More reasoning is always more accurate.” Often, not always. Test it.</li>
+      <li>“The pass rate didn't change significantly, so the saving is safe.” Look at how bad it could be according to the interval.</li>
+    </ul>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p><strong>“Our agent works well but costs too much. Halve the cost without hurting quality. How do you go about it?”</strong></p>
+    <ol>
+      <li><strong>Measure first</strong>: cost per success, tokens by kind, step and tool, and the dearest 5% of runs. Fix the quality limit in advance, for example “no more than 2 points worse, no new gate failures”.</li>
+      <li><strong>Take what's free</strong>: caching, a stable order in the prompt, batches for offline work, loops stopped early.</li>
+      <li><strong>Then trim</strong>: large tool results, unneeded steps, lookups that can run together.</li>
+      <li><strong>Then change models</strong>: route easy kinds to a small model, or use a cascade with the check before any irreversible action.</li>
+      <li><strong>Prove it</strong>: paired, enough tasks for the limit, per kind of task, including the attack suite.</li>
+      <li><strong>Say what a failure costs</strong>: if one costs 50¢ of staff time, one point of quality is worth half a cent per request. That tells you when to stop saving.</li>
+    </ol>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>Usage on every model call</strong>: uncached, cache read, cache write, output, reasoning; plus tool fees and sandbox time.</li>
+      <li><strong>Prices kept apart, with dates</strong>, so that any old run can be priced again.</li>
+      <li><strong>Reports that always show three things</strong>: pass rate, cost per success, and p50 and p95, each with its interval and conditions.</li>
+      <li><strong>A frontier view</strong> over all stored versions, with sliders for limits and at least one simple baseline that can't be removed.</li>
+      <li><strong>Non-inferiority as a built-in test</strong>, with the limit entered before the run.</li>
+      <li><strong>Budgets per run</strong>, enforced by the harness, with the rate of forced stops in the report. Design question: when a run hits its money limit after the refund but before the confirmation to the customer, what should your harness do, and how should it be graded?</li>
+    </ul>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapters 21 and 20.</p>
+  <div class="mcq-set" data-quiz="22">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag apply">Apply</span> A run with 5 model calls costs 2.2¢ without caching. Why does a run with 20 calls cost far more than 8.8¢?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Longer runs are billed at a higher price per token</button>
+        <button type="button" class="mcq-opt" data-correct>Each call sends the whole history again</button>
+        <button type="button" class="mcq-opt">The model writes longer answers near the end</button>
+        <button type="button" class="mcq-opt">Failed calls are charged twice</button>
+      </div>
+      <div class="mcq-why" hidden><p>Each step makes all later calls longer. With the chapter's numbers, 20 calls cost about 16¢: four times the steps, seven times the cost.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Agent A costs 1¢ and passes 60%. Agent B costs 1.4¢ and passes 90%. A failure costs 50¢ of staff time. What is the expected cost per task?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">A 1.0¢, B 1.4¢</button>
+        <button type="button" class="mcq-opt">A 1.7¢, B 1.6¢</button>
+        <button type="button" class="mcq-opt">A 31¢, B 46¢</button>
+        <button type="button" class="mcq-opt" data-correct>A 21¢, B 6.4¢</button>
+      </div>
+      <div class="mcq-why" hidden><p>A: 1 + 0.4 × 50 = 21¢. B: 1.4 + 0.1 × 50 = 6.4¢. The second option is the cost per success, which leaves out what a failure does to you.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag recall">Recall</span> What does a p95 latency of 12 seconds mean?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>95% of runs take no longer than 12 seconds</button>
+        <button type="button" class="mcq-opt">The average of the slowest 5% is 12 seconds</button>
+        <button type="button" class="mcq-opt">95% of runs take exactly 12 seconds</button>
+        <button type="button" class="mcq-opt">The slowest run took 12 seconds</button>
+      </div>
+      <div class="mcq-why" hidden><p>Sort the times: 95% are at or below that value, and 5% are slower. It says nothing about how much slower those are.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag apply">Apply</span> After a change, mean latency falls from 7.8 to 7.3 s, p50 from 7.6 to 5.0 s, and p95 rises from 12 to 29 s. What happened?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">All customers wait a little less than before</button>
+        <button type="button" class="mcq-opt">The measurement must be wrong, since p50 and p95 disagree</button>
+        <button type="button" class="mcq-opt" data-correct>Most runs got faster, and a minority got much slower</button>
+        <button type="button" class="mcq-opt">The slowest runs were removed from the data</button>
+      </div>
+      <div class="mcq-why" hidden><p>The mean blends the two. Open the slow runs: they usually share one cause, such as retries or an additional step.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The harness stops runs after 60 seconds. How should these runs enter the latency statistics?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Leave them out, because they never finished</button>
+        <button type="button" class="mcq-opt" data-correct>Count them as 60 seconds and report how many there were</button>
+        <button type="button" class="mcq-opt">Replace each one with the median of the others</button>
+        <button type="button" class="mcq-opt">Run them again until they finish in time</button>
+      </div>
+      <div class="mcq-why" hidden><p>They're the slowest runs you have. Leaving them out improves the p95 every time something goes badly wrong.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag recall">Recall</span> When does one system dominate another?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">When it costs less, whatever its quality</button>
+        <button type="button" class="mcq-opt">When most users prefer it in a direct comparison</button>
+        <button type="button" class="mcq-opt">When its confidence interval is narrower</button>
+        <button type="button" class="mcq-opt" data-correct>When it is at least as good on every measure and better on one</button>
+      </div>
+      <div class="mcq-why" hidden><p>Then there's no reason to pick the other one. Whatever isn't dominated forms the Pareto frontier, where each gain costs you something else.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag design">Design</span> A new agent design solves 91% of tasks and the old one 86%. The new one also spends five times as much per task. What is the fairest next test?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Give both designs the same budget per task, at several budgets</button>
+        <button type="button" class="mcq-opt">Give both designs the same number of steps</button>
+        <button type="button" class="mcq-opt">Divide each pass rate by its cost and compare</button>
+        <button type="button" class="mcq-opt">Repeat the comparison with a larger set of tasks</button>
+      </div>
+      <div class="mcq-why" hidden><p>The old design might do as well with five times the money, for example through retries. A larger suite only makes an unfair comparison more precise.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag apply">Apply</span> A cheaper version is tested on 300 tasks. The difference in pass rate is −0.3 points with an interval from −3.0 to +2.4. You had agreed to accept at most 2 points of loss. What do you conclude?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">It's safe, because the difference isn't significant</button>
+        <button type="button" class="mcq-opt">It's safe, because −0.3 is smaller than 2</button>
+        <button type="button" class="mcq-opt" data-correct>It isn't shown to be safe yet; test more tasks</button>
+        <button type="button" class="mcq-opt">It's worse, because the difference is negative</button>
+      </div>
+      <div class="mcq-why" hidden><p>The interval still includes a loss of 3 points. For a “not worse” claim, the lower end has to stay above the limit. With 800 tasks and the same behaviour, it does.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag recall">From ch 21</span> An injection filter catches 95% of attacks and flags 2% of harmless messages. Why are most of its alarms false when attacks are rare?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The filter gets worse when there are fewer attacks</button>
+        <button type="button" class="mcq-opt" data-correct>2% of a huge harmless group outnumbers the few attacks</button>
+        <button type="button" class="mcq-opt">Attackers learn to imitate harmless messages</button>
+        <button type="button" class="mcq-opt">95% is too low for a security tool</button>
+      </div>
+      <div class="mcq-why" hidden><p>At 1 attack in 1,000 messages, 1,998 false alarms stand against 95 real ones out of 100,000. State precision at the base rate you expect.</p></div>
+    </div>
+    <div class="mcq" data-q="10">
+      <p class="mcq-q"><span class="tag recall">From ch 20</span> A sandbox crashes in 7% of trials. Why is it risky to simply leave those trials out?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The pass rate can then no longer be calculated</button>
+        <button type="button" class="mcq-opt">The remaining trials are no longer independent</button>
+        <button type="button" class="mcq-opt">Crashes count as failures in every benchmark</button>
+        <button type="button" class="mcq-opt" data-correct>Long, hard tasks may crash more often, so the score rises</button>
+      </div>
+      <div class="mcq-why" hidden><p>If crashes hit the hard tasks, dropping them removes the hard part of the exam. Report the invalid rate and re-run under one rule. Dropped timeouts do the same to a p95.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>10</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer aloud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details><summary><span class="tag recall">Recall</span> Why does the cost of an agent run grow faster than its number of steps?</summary>
+      <div><p>The model has no memory, so every call sends the whole history again. Each step adds its own tokens and makes all later calls longer. The input total grows roughly with the square of the number of steps once the history outweighs the fixed prompt. Caching softens this by making the repeated part cheap.</p></div></details>
+    <details><summary><span class="tag apply">Apply</span> System X costs 0.5¢ and passes 80%. System Y costs 3¢ and passes 95%. From what cost per failure is Y the better choice?</summary>
+      <div><p>X costs 0.5 + 0.20F and Y costs 3 + 0.05F. They're equal when 0.15F = 2.5, so F ≈ 17¢. If a failure takes a person even one minute, it's above that, and Y wins. Note that cost per success (0.63¢ against 3.16¢) would have pointed the other way.</p></div></details>
+    <details><summary><span class="tag apply">Apply</span> 200 runs: 190 finish, and 10 are stopped at 60 seconds. The p95 of the 190 is 14 seconds. What do you report?</summary>
+      <div><p>Count the stopped runs as 60 seconds or more. Then the slowest 5% are exactly those 10 runs, and the p95 sits right at the edge between the slowest finished run and 60. So lead with “5% of runs hit the 60-second limit”, and add p50 and p90, which are stable. Reporting 14 seconds would hide the problem.</p></div></details>
+    <details><summary><span class="tag design">Design</span> You must choose between two models for an agent that sorts incoming invoices at night. Design the comparison.</summary>
+      <div><p>No one is waiting, so time is only a limit (“finished by 6 am”). Measure accuracy per kind of invoice, cost per invoice with batch prices, and the cost of each kind of mistake: a wrong amount that gets paid is worse than an invoice sent to a person. Same invoices for both, paired. Add a simple baseline (rules plus a small model). Compare expected cost per invoice, with a gate for wrong payments, and consider sending only unclear cases to the larger model.</p></div></details>
+    <details><summary><span class="tag interview">Interview</span> A dashboard shows p95 latency per hour, and a manager averages the 24 values to report a daily p95. What's wrong, and what would you do?</summary>
+      <div><p>Percentiles can't be averaged. A quiet night hour with 10 requests would count as much as a busy one with 5,000, and even with equal hours the mean of p95s isn't the p95 of the day. Keep the raw durations, or counts per time bucket, for the day and compute the percentile from them. Show the number of requests alongside.</p></div></details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <ul class="sources">
+    <li><strong>Sayash Kapoor et al., “AI Agents That Matter”</strong> (2024).<span class="why">The case for reporting accuracy and cost together, with the HumanEval comparison quoted here.</span></li>
+    <li><strong>Sayash Kapoor et al., “Holistic Agent Leaderboard: The Missing Infrastructure for AI Agent Evaluation”</strong> (2025).<span class="why">21,730 agent runs with their costs, and the finding on reasoning effort.</span></li>
+    <li><strong>Jeffrey Dean and Luiz André Barroso, “The Tail at Scale”</strong> (Communications of the ACM, 2013).<span class="why">Why rare slowness in the parts becomes common in the whole, and what to do about it.</span></li>
+    <li><strong>Lingjiao Chen, Matei Zaharia and James Zou, “FrugalGPT”</strong> (2023).<span class="why">Cascades of models, from cheap to expensive.</span></li>
+    <li><strong>Anthropic documentation on pricing and prompt caching</strong> (read in December 2026).<span class="why">An example of real price ratios, cache rules and usage fields. Check your own provider's current page.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-22">
+    <h2 id="recall-22" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>Quality, cost and time, together, for the same runs. Improving one by hiding another isn't improvement.</li>
+      <li>Every call re-sends the history: 4 times the steps cost about 7 times as much. Look for big results early in long runs.</li>
+      <li>Cost per success includes failed runs. Expected cost adds chance of failure × cost of a failure, and quality is often the biggest lever.</li>
+      <li>p50 for the usual experience, p95 for the bad one. Keep timeouts, never average percentiles, use hundreds of runs or more.</li>
+      <li>Drop what's dominated, set limits on all measures but one, compare designs at equal budgets, and include a simple baseline.</li>
+      <li>A saving is safe when the <em>lower end</em> of the paired difference stays above your limit, for every important kind of task.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="22">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="21-safety-and-robustness.html"><small>Previous · Chapter 21</small>Safety, security and robustness</a>
+    <span class="soon"><small>Next · Chapter 23 · coming soon</small>The benchmark landscape</span>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* Run length: each call re-sends the history. Prices: $1 per million input tokens, $5 per million output tokens. */
+(function () {
+  var n = document.getElementById("rl-n"), r = document.getElementById("rl-r");
+  if (!n) return;
+  var btns = document.querySelectorAll("#runlen [data-c]"), cache = false;
+  function run(steps, res, c) {
+    var ctx = 3100, prev = 0, cost = 0, input = 0;
+    for (var i = 0; i < steps; i++) {
+      var out = i < steps - 1 ? 60 : 150;
+      input += ctx;
+      cost += (c ? prev * 0.1 + (ctx - prev) * 1.25 : ctx) * 1e-4 + out * 5e-4;
+      prev = ctx; ctx += out + res;
+    }
+    return { input: input, cost: cost };
+  }
+  function render() {
+    var N = +n.value, R = +r.value, a = run(N, R, cache), b = run(Math.max(1, N - 1), R, cache), last = N > 1 ? a.cost - b.cost : a.cost, first = run(1, R, cache).cost;
+    document.getElementById("rl-n-out").textContent = N;
+    document.getElementById("rl-r-out").textContent = R.toLocaleString("en-US");
+    document.getElementById("rl-t").textContent = a.input.toLocaleString("en-US");
+    document.getElementById("rl-c").textContent = a.cost.toFixed(1) + "¢";
+    document.getElementById("rl-l").textContent = last.toFixed(2) + "¢";
+    document.getElementById("rl-out").textContent = (cache ? "With caching, " : "Without caching, ") + N + (N === 1 ? " call costs " : " calls cost ") + a.cost.toFixed(1) + "¢. " +
+      (cache ? "The same run without caching would cost " + run(N, R, false).cost.toFixed(1) + "¢." : "With caching it would be " + run(N, R, true).cost.toFixed(1) + "¢.") +
+      " One more step at the end adds " + (run(N + 1, R, cache).cost - a.cost).toFixed(2) + "¢.";
+    Array.prototype.forEach.call(btns, function (x) { x.setAttribute("aria-pressed", (x.getAttribute("data-c") === "1") === cache ? "true" : "false"); });
+  }
+  Array.prototype.forEach.call(btns, function (x) { x.addEventListener("click", function () { cache = x.getAttribute("data-c") === "1"; render(); }); });
+  n.addEventListener("input", render);
+  r.addEventListener("input", render);
+  render();
+})();
+
+/* Seven systems: [name, cost in cents, pass rate, p95 in seconds] */
+var SYSTEMS = [["Single call", 0.4, 84, 2], ["Fixed workflow", 0.7, 91, 4], ["Small-model agent", 0.9, 86, 9], ["Cascade", 1.5, 93, 13], ["Single agent", 2.1, 92, 11], ["High-effort agent", 4.8, 94, 19], ["Multi-agent", 6.5, 92, 26]];
+
+/* Expected cost per task when a failure has a price. */
+(function () {
+  var s = document.getElementById("fc-f");
+  if (!s) return;
+  var F = [0, 1, 2, 5, 10, 20, 30, 50, 75, 100, 200, 300, 400, 600, 1000], bars = document.getElementById("fc-bars"), out = document.getElementById("fc-out");
+  function money(c) { return c >= 100 ? "$" + (c / 100).toFixed(2) : c.toFixed(1) + "¢"; }
+  function render() {
+    var f = F[+s.value], v = SYSTEMS.map(function (d) { return [d[0], d[1] + (100 - d[2]) / 100 * f, d]; }), top = Math.max.apply(null, v.map(function (x) { return x[1]; }));
+    var best = v.slice().sort(function (a, b) { return a[1] - b[1]; });
+    document.getElementById("fc-f-out").textContent = f >= 100 ? "$" + (f / 100).toFixed(2) : f + "¢";
+    bars.innerHTML = v.map(function (x) {
+      return '<div class="bar-row"><span class="bar-name">' + x[0] + '</span><span class="bar-track"><span class="bar-fill' + (x[0] === best[0][0] ? "" : " alt") + '" style="width:' + (100 * x[1] / top).toFixed(1) + '%"></span></span><span class="bar-val">' + money(x[1]) + "</span></div>";
+    }).join("");
+    out.textContent = (f === 0 ? "If failures are free, the cheapest system wins: " : "If a failure costs " + (f >= 100 ? "$" + (f / 100).toFixed(2) : f + "¢") + ", the best choice is: ") + best[0][0].toLowerCase() + ", at " + money(best[0][1]) + " per task. Second is: " + best[1][0].toLowerCase() + ", at " + money(best[1][1]) + ".";
+  }
+  s.addEventListener("input", render);
+  render();
+})();
+
+/* Fair or not: six comparisons. */
+(function () {
+  var items = document.querySelectorAll("#fair .aa-item"), out = document.getElementById("fr-out");
+  if (!items.length) return;
+  var picks = {};
+  function summary() {
+    var answered = Object.keys(picks).length, right = 0;
+    Object.keys(picks).forEach(function (k) { if (picks[k]) right++; });
+    out.textContent = answered < items.length ?
+      "Answered " + answered + " of " + items.length + "; " + right + " match so far." :
+      "You matched " + right + " of " + items.length + ". Ask each time: is the version the only thing that differs, and is every run still in the data?";
+  }
+  Array.prototype.forEach.call(items, function (item, idx) {
+    var fb = item.querySelector(".aa-fb"), btns = item.querySelectorAll("[data-pick]");
+    Array.prototype.forEach.call(btns, function (b) {
+      b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", function () {
+        var ans = item.getAttribute("data-ans"), ok = b.getAttribute("data-pick") === ans;
+        Array.prototype.forEach.call(btns, function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+        fb.className = "aa-fb " + (ok ? "ok" : "no");
+        fb.textContent = (ok ? "Yes, " : "No, it's ") + (ans === "fair" ? "fair. " : "not fair. ") + item.getAttribute("data-why");
+        picks[idx] = ok;
+        summary();
+      });
+    });
+  });
+})();
+
+/* Limits: which systems remain, and which is best among them. */
+(function () {
+  var c = document.getElementById("lm-c"), t = document.getElementById("lm-t");
+  if (!c) return;
+  var rows = document.getElementById("lm-rows"), out = document.getElementById("lm-out");
+  function render() {
+    var C = +c.value / 10, L = +t.value, left = SYSTEMS.filter(function (d) { return d[1] <= C && d[3] <= L; });
+    var best = left.slice().sort(function (a, b) { return b[2] - a[2] || a[1] - b[1]; })[0];
+    document.getElementById("lm-c-out").textContent = C.toFixed(1) + "¢";
+    document.getElementById("lm-t-out").textContent = L + " s";
+    rows.innerHTML = SYSTEMS.map(function (d) {
+      var why = [];
+      if (d[1] > C) why.push("too dear");
+      if (d[3] > L) why.push("too slow");
+      return "<tr><td>" + d[0] + "</td><td>" + d[2] + "%</td><td>" + d[1].toFixed(1) + "¢</td><td>" + d[3] + " s</td><td>" + (why.length ? why.join(", ") : d === best ? "<strong>best that fits</strong>" : "fits") + "</td></tr>";
+    }).join("");
+    out.textContent = !best ? "Nothing fits these limits. Relax one of them, or build something new." :
+      left.length + " of 7 " + (left.length === 1 ? "fits" : "fit") + ". The best is: " + best[0].toLowerCase() + ", with " + best[2] + "%." + (best[2] < 94 ? " Getting to 94% needs 4.8¢ and 19 seconds." : " There's no better one at any price.");
+  }
+  c.addEventListener("input", render);
+  t.addEventListener("input", render);
+  render();
+})();
+
+/* Growth chart: cost at the nearest number of calls. */
+(function () {
+  var wrap = document.getElementById("grow-chart");
+  if (!wrap) return;
+  var svg = wrap.querySelector("svg"), hit = document.getElementById("gr-hit"), tip = document.getElementById("gr-tip"), xh = document.getElementById("gr-x");
+  /* [without caching, with caching] in cents, for 1 to 30 calls */
+  var D = [[0.39, 0.46], [0.78, 0.59], [1.22, 0.71], [1.71, 0.85], [2.25, 0.99], [2.83, 1.13], [3.48, 1.28], [4.17, 1.43], [4.91, 1.59], [5.7, 1.75], [6.54, 1.92], [7.42, 2.1], [8.37, 2.27], [9.36, 2.46], [10.39, 2.65], [11.49, 2.84], [12.63, 3.04], [13.82, 3.24], [15.06, 3.45], [16.35, 3.66], [17.69, 3.88], [19.07, 4.11], [20.52, 4.33], [22.01, 4.57], [23.55, 4.81], [25.14, 5.05], [26.77, 5.3], [28.46, 5.55], [30.21, 5.81], [32.0, 6.07]];
+  function show(evt) {
+    var m = svg.getScreenCTM();
+    if (!m) return;
+    var pt = svg.createSVGPoint(); pt.x = evt.clientX; pt.y = evt.clientY;
+    var n = Math.max(1, Math.min(30, Math.round((pt.matrixTransform(m.inverse()).x - 80) / 17))), x = 80 + n * 17;
+    xh.setAttribute("x1", x); xh.setAttribute("x2", x); xh.setAttribute("visibility", "visible");
+    tip.innerHTML = "<b>" + n + (n === 1 ? " call" : " calls") + '</b><div><span class="sw s1"></span>no caching: <strong>' + D[n - 1][0].toFixed(1) + '¢</strong></div><div><span class="sw s2"></span>caching: <strong>' + D[n - 1][1].toFixed(1) + "¢</strong></div>";
+    tip.hidden = false;
+    var wr = wrap.getBoundingClientRect(), left = evt.clientX - wr.left + wrap.scrollLeft + 14;
+    if (left + 180 > wrap.scrollLeft + wrap.clientWidth) left -= 210;
+    tip.style.left = Math.max(4, left) + "px";
+    tip.style.top = Math.max(8, evt.clientY - wr.top - 30) + "px";
+  }
+  function hide() { tip.hidden = true; xh.setAttribute("visibility", "hidden"); }
+  hit.addEventListener("pointermove", show);
+  hit.addEventListener("pointerdown", show);
+  hit.addEventListener("pointerleave", hide);
+})();
+</script>
+</body>
+</html>

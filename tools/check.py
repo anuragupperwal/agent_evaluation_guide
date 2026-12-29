@@ -185,9 +185,10 @@ def main():
     files = sys.argv[2:]
     if not files:
         files = [os.path.join(guide, "index.html")]
-        g = os.path.join(guide, "glossary.html")
-        if os.path.exists(g):
-            files.append(g)
+        for extra in ("highlights.html", "glossary.html"):
+            g = os.path.join(guide, extra)
+            if os.path.exists(g):
+                files.append(g)
         chd = os.path.join(guide, "chapters")
         files += sorted(os.path.join(chd, f) for f in os.listdir(chd) if f.endswith(".html"))
     bad = 0
