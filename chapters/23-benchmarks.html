@@ -1,0 +1,1100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Benchmark Landscape · Evalcraft</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/icon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../assets/icon-16.png">
+<link rel="icon" type="image/svg+xml" href="../assets/icon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="../assets/icon-180.png">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html" aria-label="Evalcraft, home" title="Evalcraft · A craft to evaluate AI agents"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect class="bm-tile" x="1" y="1" width="30" height="30" rx="8"/><path class="bm-trace" d="M5.5 15.5 L9 11 L12.5 16 L15.5 12.5"/><path class="bm-tick" d="M15.5 12.5 L19.5 21.5 L26.5 9.5"/></svg><span class="brand-name">Eval<b>craft</b></span></a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 4 · Rigour · Chapter 23</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 4 · Rigour</b> · Chapter 23 · Level L4 · Advanced</p>
+    <h1>The benchmark landscape</h1>
+    <p class="lede">A new model comes out, and with it a table: 81% here, 65% there, best in class everywhere. What do these numbers tell you about the agent you want to build? Often less than you'd hope, but not nothing. This chapter takes the best-known agent benchmarks apart, shows how they're made and how they break, and teaches you to read a leaderboard the way an auditor reads accounts.</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L4</b> Advanced</li>
+      <li><b>80 min</b> reading</li>
+      <li>Builds on: <b>Chapters 03, 18, 19, 20, 22</b></li>
+      <li>Has: <b>5 interactives · 10-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="past"><span>Part 1</span>Foundations</li>
+      <li class="past"><span>Part 2</span>Graders</li>
+      <li class="past"><span>Part 3</span>Lifecycle</li>
+      <li class="here"><span>Part 4</span>Rigour</li>
+      <li><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stages in this chapter: 04, 05, 11 and 12, where public benchmarks usually look (solid). The rest they mostly run without grading (dashed)</p>
+    <ol class="lifemap" aria-label="Lifecycle stages covered in this chapter: mainly tool choice, arguments, final answer and side effects">
+      <li class="part"><span>01</span>Invocation</li>
+      <li class="part"><span>02</span>Understanding</li>
+      <li class="part"><span>03</span>Planning</li>
+      <li class="on"><span>04</span>Tool choice</li>
+      <li class="on"><span>05</span>Arguments</li>
+      <li class="part"><span>06</span>Execution</li>
+      <li class="part"><span>07</span>Observation</li>
+      <li class="part"><span>08</span>Context</li>
+      <li class="part"><span>09</span>Reflection</li>
+      <li class="part"><span>10</span>Stopping</li>
+      <li class="on"><span>11</span>Final answer</li>
+      <li class="on"><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <aside class="box skim" data-skim="23" aria-label="Is this chapter for you?">
+    <span class="box-label">Is this chapter for you? · 1 min</span>
+    <p class="skim-lede">Tick each topic you could already explain to a colleague, with an example. You'll get a suggested path through the chapter, and ticked topics are marked in the contents.</p>
+    <ul class="skim-list">
+      <li><label><input type="checkbox" data-sec="six-questions"><span><b>Reading a benchmark.</b> The six questions that tell you what a score means.</span></label></li>
+      <li><label><input type="checkbox" data-sec="swe-bench"><span><b>SWE-bench.</b> How a task is made and graded, and how a benchmark grows old.</span></label></li>
+      <li><label><input type="checkbox" data-sec="the-map"><span><b>The landscape.</b> τ-bench, WebArena, GAIA, OSWorld, BFCL, Terminal-Bench and others: what each one checks.</span></label></li>
+      <li><label><input type="checkbox" data-sec="time-horizon"><span><b>Time horizons.</b> What “a four-hour task” means, and what it doesn't.</span></label></li>
+      <li><label><input type="checkbox" data-sec="how-they-break"><span><b>How benchmarks break.</b> Broken tasks, free points, and graders that can be fooled.</span></label></li>
+      <li><label><input type="checkbox" data-sec="leaderboards"><span><b>Leaderboard traps.</b> Scaffolds, luck and the best of many attempts.</span></label></li>
+      <li><label><input type="checkbox" data-sec="public-or-yours"><span><b>Public or your own.</b> What each is good for, and how to use both.</span></label></li>
+    </ul>
+    <p class="skim-out" data-skim-out>Ticked all of them? Take the <a href="#quiz">quiz</a> and read the <a href="#recall-23">recall card</a>. Some? Read just the sections you didn't tick. None? Read it in order.</p>
+  </aside>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>Somebody runs an agent that does <em>nothing at all</em> on a well-known customer-service benchmark. What does it score?</li>
+      <li>The same model is tested twice on the same coding benchmark. Only the software around the model differs. How far apart can the two scores be?</li>
+      <li>A model has “a time horizon of four hours”. Can you give it a three-hour job and expect it to be done when you come back?</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>Chapter 03 defined a benchmark as an evaluation suite that is published together with its harness and metric, so that different teams can compare their agents. That's a wonderful thing to have. Without it, everybody would report results on their own private tasks, and nothing could be compared with anything.</p>
+  <p>But look at what a benchmark score is made of. Somebody chose the tasks. Somebody wrote the grader. Somebody wrapped the model in a program, gave it a budget, ran it a number of times and decided which run to publish. The score is the result of <em>all</em> of that. The model is only one ingredient.</p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>A benchmark score is a measurement of one system, on somebody else's tasks, under conditions that you must look up.</strong> It can tell you which models are worth trying. It can't tell you whether your agent works. For that you need your own tasks.</p>
+  </div>
+  <p>Between the number in the table and the decision on your desk there are three jumps. Every trap in this chapter sits on one of them:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 240" role="img" aria-label="Four boxes in a row: the number, the skill tested, the skill you need, your agent. Between them are three jumps. Is the number right: luck, broken tasks, leaked answers, fooled graders. Is it the right test: narrower than its name, a grader that misses what people care about. Does it carry over: another scaffold, other tools and rules, other customers.">
+        <defs><marker id="f231-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        <rect class="n-sunken" x="16" y="24" width="136" height="62" rx="6"/>
+        <text class="t-b" x="84.0" y="51.5" text-anchor="middle">The number</text>
+        <text class="t-sm t-muted" x="84.0" y="66.5" text-anchor="middle">“65% on X”</text>
+        <rect class="n-plain" x="200" y="24" width="136" height="62" rx="6"/>
+        <text class="t-b" x="268.0" y="51.5" text-anchor="middle">The skill tested</text>
+        <text class="t-sm t-muted" x="268.0" y="66.5" text-anchor="middle">X, done properly</text>
+        <rect class="n-plain" x="384" y="24" width="136" height="62" rx="6"/>
+        <text class="t-b" x="452.0" y="51.5" text-anchor="middle">The skill you need</text>
+        <text class="t-sm t-muted" x="452.0" y="66.5" text-anchor="middle">your kind of work</text>
+        <rect class="n-accent" x="568" y="24" width="136" height="62" rx="6"/>
+        <text class="t-b" x="636.0" y="51.5" text-anchor="middle">Your agent</text>
+        <text class="t-sm t-muted" x="636.0" y="66.5" text-anchor="middle">your tasks, your users</text>
+        <path class="e-line" d="M152 55 H197" fill="none" marker-end="url(#f231-ah)"/>
+        <path class="e-line" d="M336 55 H381" fill="none" marker-end="url(#f231-ah)"/>
+        <path class="e-line" d="M520 55 H565" fill="none" marker-end="url(#f231-ah)"/>
+        <line class="e-muted e-dash" x1="176" y1="60" x2="176" y2="112"/>
+        <rect class="n-amber" x="92" y="112" width="168" height="112" rx="6"/>
+        <text class="t-b" x="176" y="134" text-anchor="middle">Is the number right?</text>
+        <text class="t-sm" x="176" y="156" text-anchor="middle">luck and best of many</text>
+        <text class="t-sm" x="176" y="173" text-anchor="middle">broken tasks</text>
+        <text class="t-sm" x="176" y="190" text-anchor="middle">leaked answers</text>
+        <text class="t-sm" x="176" y="207" text-anchor="middle">fooled graders</text>
+        <line class="e-muted e-dash" x1="360" y1="60" x2="360" y2="112"/>
+        <rect class="n-amber" x="276" y="112" width="168" height="112" rx="6"/>
+        <text class="t-b" x="360" y="134" text-anchor="middle">Is it the right test?</text>
+        <text class="t-sm" x="360" y="156" text-anchor="middle">narrower than its name</text>
+        <text class="t-sm" x="360" y="173" text-anchor="middle">a grader that misses</text>
+        <text class="t-sm" x="360" y="190" text-anchor="middle">what people care about</text>
+        <line class="e-muted e-dash" x1="544" y1="60" x2="544" y2="112"/>
+        <rect class="n-amber" x="460" y="112" width="168" height="112" rx="6"/>
+        <text class="t-b" x="544" y="134" text-anchor="middle">Does it carry over?</text>
+        <text class="t-sm" x="544" y="156" text-anchor="middle">another scaffold</text>
+        <text class="t-sm" x="544" y="173" text-anchor="middle">other tools and rules</text>
+        <text class="t-sm" x="544" y="190" text-anchor="middle">other customers</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 23.1</b> From a published number to your own decision takes three jumps. Each has its own traps.</figcaption>
+  </figure>
+
+  <h2 id="six-questions" data-short="Six questions to ask">How to read a benchmark: six questions</h2>
+  <p>Before you look at any score, answer these. For a good benchmark, the paper or its web page tells you all six within a few minutes. If you can't find an answer, that is an answer too.</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Question</th><th>Why it matters</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td><strong>1. Where do the tasks come from?</strong></td><td>Real work, exam-style puzzles and generated tasks test different things</td><td>SWE-bench: real bug reports. GAIA: questions written by people for the test</td></tr>
+        <tr><td><strong>2. What does the agent get?</strong></td><td>The tools, the time, the budget, and how much help is in the prompt</td><td>A terminal only, or a full desktop with a mouse?</td></tr>
+        <tr><td><strong>3. How is it graded?</strong></td><td>The grader <em>is</em> the definition of success (Chapter 06)</td><td>Run tests, compare a database, match a short answer</td></tr>
+        <tr><td><strong>4. What does the number mean?</strong></td><td>One attempt or the best of several? An average of what?</td><td>τ-bench reports pass^k: solved in <em>all</em> k tries (Chapter 13)</td></tr>
+        <tr><td><strong>5. How many tasks, and how sure?</strong></td><td>Few tasks give wide intervals (Chapter 18)</td><td>65% on 89 tasks means 55% to 74%</td></tr>
+        <tr><td><strong>6. How old is it, and where is it kept?</strong></td><td>Public answers end up in training data, and easy tasks run out (Chapter 19)</td><td>Half of the bugs in SWE-bench Verified are from 2020 or earlier</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Question 5 deserves a second look, because agent benchmarks are <em>small</em>. Every task needs its own environment and checker, so they have dozens or hundreds of tasks, not tens of thousands. Terminal-Bench 2.0 has 89. The airline part of τ-bench has 50. At 50 tasks, a score of 62% has a 95% interval from 48% to 74%. Two systems can be 15 points apart and still not be clearly different.</p>
+
+  <details class="pause">
+    <summary>Pause and recall: a benchmark's web page shows scores to one decimal place, such as 64.3%, and has 100 tasks. What does that tell you?</summary>
+    <div><p>With 100 tasks and one run each, only whole percentages are possible. So 64.3% must be an average of several runs, or some tasks were left out, or tasks can earn part of a point. Each of those changes the meaning. It also suggests more precision than there is: the interval is roughly 55% to 73%.</p></div>
+  </details>
+
+  <h2 id="swe-bench" data-short="SWE-bench, taken apart">One benchmark, taken apart: SWE-bench</h2>
+  <p>It pays to know one benchmark really well, and this is the one to choose. It's the most quoted, it's beautifully designed, and almost everything that can happen to a benchmark has happened to it.</p>
+  <h3>How a task is made</h3>
+  <p>Carlos Jimenez and colleagues had a simple idea in 2023. On GitHub, people report problems (“issues”), and other people send in code changes that fix them (“pull requests”). Good projects ask for a test with each fix. So the history of a project already contains <em>thousands of finished tasks with a grader attached</em>. Nobody has to write them.</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 336" role="img" aria-label="How a SWE-bench task is made. The project&#x27;s history contains an issue, a fix and new tests. The issue together with the code before the fix becomes the input. The fix is kept back and shows that the task can be solved. The tests become the grader, never shown to the agent. The agent writes its own change, and the tests decide whether the problem is fixed and nothing else is broken.">
+        <defs><marker id="f232-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        <text class="t-sm t-muted" x="16" y="24" text-anchor="start">What the project's history contains</text>
+        <rect class="n-plain" x="16" y="36" width="200" height="58" rx="6"/>
+        <text class="t-b" x="116.0" y="61.5" text-anchor="middle">Issue</text>
+        <text class="t-sm t-muted" x="116.0" y="76.5" text-anchor="middle">“Crash when the list is empty”</text>
+        <rect class="n-plain" x="260" y="36" width="200" height="58" rx="6"/>
+        <text class="t-b" x="360.0" y="61.5" text-anchor="middle">The fix</text>
+        <text class="t-sm t-muted" x="360.0" y="76.5" text-anchor="middle">a change to the code</text>
+        <rect class="n-plain" x="504" y="36" width="200" height="58" rx="6"/>
+        <text class="t-b" x="604.0" y="61.5" text-anchor="middle">New tests</text>
+        <text class="t-sm t-muted" x="604.0" y="76.5" text-anchor="middle">written with the fix</text>
+        <text class="t-sm t-muted" x="16" y="142" text-anchor="start">What it becomes</text>
+        <rect class="n-accent" x="16" y="154" width="200" height="64" rx="6"/>
+        <text class="t-b" x="116.0" y="182.5" text-anchor="middle">Input</text>
+        <text class="t-sm t-muted" x="116.0" y="197.5" text-anchor="middle">issue + code before the fix</text>
+        <rect class="n-sunken" x="260" y="154" width="200" height="64" rx="6"/>
+        <text class="t-b" x="360.0" y="182.5" text-anchor="middle">Kept back</text>
+        <text class="t-sm t-muted" x="360.0" y="197.5" text-anchor="middle">shows that it can be solved</text>
+        <rect class="n-violet" x="504" y="154" width="200" height="64" rx="6"/>
+        <text class="t-b" x="604.0" y="182.5" text-anchor="middle">Grader</text>
+        <text class="t-sm t-muted" x="604.0" y="197.5" text-anchor="middle">never shown to the agent</text>
+        <path class="e-line" d="M116 94 V151" fill="none" marker-end="url(#f232-ah)"/>
+        <path class="e-line" d="M360 94 V151" fill="none" marker-end="url(#f232-ah)"/>
+        <path class="e-line" d="M604 94 V151" fill="none" marker-end="url(#f232-ah)"/>
+        <rect class="n-amber" x="188" y="262" width="200" height="58" rx="6"/>
+        <text class="t-b" x="288.0" y="287.5" text-anchor="middle">The agent's own change</text>
+        <text class="t-sm t-muted" x="288.0" y="302.5" text-anchor="middle">any way that works</text>
+        <path class="e-line" d="M116 218 V291 H185" fill="none" marker-end="url(#f232-ah)"/>
+        <rect class="n-plain" x="504" y="262" width="200" height="58" rx="6"/>
+        <text class="t-b" x="604.0" y="287.5" text-anchor="middle">Passed?</text>
+        <text class="t-sm t-muted" x="604.0" y="302.5" text-anchor="middle">fixed, and nothing else broken</text>
+        <path class="e-line" d="M388 291 H501" fill="none" marker-end="url(#f232-ah)"/>
+        <path class="e-line" d="M604 218 V259" fill="none" marker-end="url(#f232-ah)"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 23.2</b> One finished pull request becomes one task. All three parts already existed.</figcaption>
+  </figure>
+
+  <p>The agent gets the text of the issue and the code as it was <em>before</em> the fix. It never sees the tests. When it has finished, two groups of tests are run:</p>
+  <ul>
+    <li><strong>Fail to pass</strong>: tests that failed before the fix and must pass now. Is the problem solved?</li>
+    <li><strong>Pass to pass</strong>: tests that passed before and must still pass. Has something else been broken?</li>
+  </ul>
+  <p>From about 90,000 pull requests in 12 popular Python projects, 2,294 tasks remained. It's a model of good design: real work, a grader that runs code, a check for collateral damage (Chapter 15), and nobody's opinion involved. The best model in the paper solved 2% of the tasks.</p>
+  <h3>How it aged</h3>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 232" role="img" aria-label="Timeline of SWE-bench. October 2023: 2,294 tasks, best model 2 percent. August 2024: Verified, 500 checked tasks, best open system 33 percent at the start. February 2026: best about 81 percent, OpenAI stops reporting it because of leaks and faulty tasks. July 2026: about 30 percent of the successor&#x27;s tasks estimated broken.">
+        <line class="axis" x1="40" y1="96" x2="690" y2="96"/>
+        <line class="grid" x1="105.8" y1="90" x2="105.8" y2="102"/>
+        <text class="t-xs t-muted" x="105.8" y="84" text-anchor="middle">2024</text>
+        <line class="grid" x1="329.0" y1="90" x2="329.0" y2="102"/>
+        <text class="t-xs t-muted" x="329.0" y="84" text-anchor="middle">2025</text>
+        <line class="grid" x1="552.2" y1="90" x2="552.2" y2="102"/>
+        <text class="t-xs t-muted" x="552.2" y="84" text-anchor="middle">2026</text>
+        <circle class="dot-s1" cx="50.0" cy="96" r="6"/>
+        <line class="e-muted" x1="50.0" y1="103" x2="92" y2="132"/>
+        <rect class="n-accent" x="16" y="132" width="152" height="84" rx="6"/>
+        <text class="t-xs t-muted" x="92" y="150" text-anchor="middle">Oct 2023</text>
+        <text class="t-b" x="92" y="168" text-anchor="middle">SWE-bench</text>
+        <text class="t-sm" x="92" y="186" text-anchor="middle">2,294 tasks,</text>
+        <text class="t-sm" x="92" y="202" text-anchor="middle">best model 2%</text>
+        <circle class="dot-s1" cx="236.0" cy="96" r="6"/>
+        <line class="e-muted" x1="236.0" y1="103" x2="264" y2="132"/>
+        <rect class="n-accent" x="188" y="132" width="152" height="84" rx="6"/>
+        <text class="t-xs t-muted" x="264" y="150" text-anchor="middle">Aug 2024</text>
+        <text class="t-b" x="264" y="168" text-anchor="middle">Verified</text>
+        <text class="t-sm" x="264" y="186" text-anchor="middle">500 checked tasks,</text>
+        <text class="t-sm" x="264" y="202" text-anchor="middle">33% at the start</text>
+        <circle class="dot-s2" cx="570.8" cy="96" r="6"/>
+        <line class="e-muted" x1="570.8" y1="103" x2="474" y2="132"/>
+        <rect class="n-red" x="398" y="132" width="152" height="84" rx="6"/>
+        <text class="t-xs t-muted" x="474" y="150" text-anchor="middle">Feb 2026</text>
+        <text class="t-b" x="474" y="168" text-anchor="middle">Best about 81%</text>
+        <text class="t-sm" x="474" y="186" text-anchor="middle">leaked and faulty:</text>
+        <text class="t-sm" x="474" y="202" text-anchor="middle">OpenAI drops it</text>
+        <circle class="dot-s2" cx="663.8" cy="96" r="6"/>
+        <line class="e-muted" x1="663.8" y1="103" x2="632" y2="132"/>
+        <rect class="n-red" x="556" y="132" width="152" height="84" rx="6"/>
+        <text class="t-xs t-muted" x="632" y="150" text-anchor="middle">Jul 2026</text>
+        <text class="t-b" x="632" y="168" text-anchor="middle">The successor</text>
+        <text class="t-sm" x="632" y="186" text-anchor="middle">about 30% of Pro's</text>
+        <text class="t-sm" x="632" y="202" text-anchor="middle">tasks broken</text>
+        <rect class="n-sunken" x="50.0" y="26" width="182.0" height="26" rx="4"/>
+        <text class="t-sm" x="141.0" y="43" text-anchor="middle">hard, informative</text>
+        <rect class="n-sunken" x="236.0" y="26" width="219.2" height="26" rx="4"/>
+        <text class="t-sm" x="345.6" y="43" text-anchor="middle">used by everybody</text>
+        <rect class="n-sunken" x="459.2" y="26" width="200.6" height="26" rx="4"/>
+        <text class="t-sm" x="559.5" y="43" text-anchor="middle">full, leaked</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 23.3</b> The life of a benchmark: hard at first, then the standard, then full and leaked. (The three phases are our reading of its history.)</figcaption>
+  </figure>
+
+  <p>Read the timeline slowly, because each step is a lesson:</p>
+  <ul>
+    <li><strong>Some tasks were impossible.</strong> The tests sometimes demanded things that the issue never mentioned. In 2024 OpenAI had 93 developers check 1,699 of the tasks. They set aside 68% of them, a deliberately strict result, and 500 good ones became <em>SWE-bench Verified</em>. That became the version everybody quotes.</li>
+    <li><strong>It was narrower than its name.</strong> Epoch AI looked inside: nearly half of the 500 tasks come from one project, Django. About 90% would take an experienced engineer less than an hour. A high score means “good at small fixes in well-known Python projects”, not “good at software engineering”.</li>
+    <li><strong>It filled up and leaked.</strong> In February 2026 OpenAI announced that it would no longer report Verified scores. It had examined 138 tasks that its models often failed. In 59% of them the tests or the description were faulty. And the leading models it tested could recite the original human fix, or details of the task, for some of the tasks. They had seen the exam.</li>
+    <li><strong>The successor had the same illness.</strong> OpenAI recommended <em>SWE-bench Pro</em> instead: harder, with more projects, some of them private. Five months later it withdrew that advice, after estimating that about 30% of its public tasks were broken.</li>
+  </ul>
+  <p>Does that make SWE-bench a failure? No. It moved a whole field forward for three years. But it shows that <strong>a benchmark has a life span</strong>. It's hard and informative at first, then well understood, then solved, leaked and full. The right question isn't “is it a good benchmark?” but “is it <em>still</em> one, for what I want to know?”.</p>
+  <h3>Passing the test isn't the job</h3>
+  <p>One more study is worth remembering. In March 2026 METR asked four maintainers of these projects to review 296 changes written by AI that had <em>passed</em> SWE-bench's grader. The maintainers would have accepted about half of them, measured against how often they accepted the original human fixes. Some of the others broke something the tests didn't cover, and some simply weren't up to the project's standards. (The authors are careful: it's only four people, the agents had just one attempt without feedback, and even the human fixes were accepted only 68% of the time.)</p>
+  <p>It's the lesson of Chapter 06 on a large scale. A test checks what somebody thought of. The gap between “the grader is satisfied” and “the person is satisfied” is called <strong>construct validity</strong>: does the test measure the thing it's named after?</p>
+
+  <h2 id="the-map" data-short="The landscape">The landscape: who measures what</h2>
+  <p>Here are the benchmarks that you'll meet in papers and interviews. Don't learn the scores, they're out of date by the time you read them. Learn <em>what each one checks</em>, because that rarely changes.</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Benchmark</th><th>Tasks</th><th>How it's graded</th><th>Remember it for</th></tr></thead>
+      <tbody>
+        <tr><td><strong>SWE-bench</strong> (2023) and Verified (2024)</td><td>2,294 and 500 real bug reports from 12 Python projects</td><td>The project's own tests</td><td>Tasks harvested from history</td></tr>
+        <tr><td><strong>Terminal-Bench 2.0</strong> (2026)</td><td>89 difficult jobs at a command line</td><td>Tests on the final state of the container</td><td>Anything a terminal can do, not only code</td></tr>
+        <tr><td><strong>τ-bench</strong> (2024), τ²-bench (2025)</td><td>Customer service: 115 shop and 50 airline tasks; phone support added in τ²</td><td>Final database compared with the right one</td><td>A simulated customer, a policy, and pass^k</td></tr>
+        <tr><td><strong>WebArena</strong> (2023)</td><td>812 jobs on copies of real kinds of website</td><td>The site's state, or a short answer</td><td>Whole websites you can run yourself</td></tr>
+        <tr><td><strong>OSWorld</strong> (2024)</td><td>369 jobs on a real desktop</td><td>A checking script for each task</td><td>Using a computer by looking and clicking</td></tr>
+        <tr><td><strong>GAIA</strong> (2023)</td><td>466 questions that need searching, files and several steps</td><td>One short correct answer</td><td>Easy to grade, hard to do; people got 92%, GPT-4 with plug-ins 15%</td></tr>
+        <tr><td><strong>BrowseComp</strong> (2025)</td><td>1,266 questions about facts that are hard to find</td><td>One short correct answer</td><td>Persistence in searching</td></tr>
+        <tr><td><strong>BFCL</strong> (now version 4)</td><td>Function calls, single and over several turns</td><td>Structure of the call, or running it</td><td>Tests the model's calls more than a whole agent</td></tr>
+        <tr><td><strong>AgentDojo</strong> (2024)</td><td>97 office tasks with 629 attack cases</td><td>State: was the task done, was the attack?</td><td>Usefulness and safety together (Chapter 21)</td></tr>
+        <tr><td><strong>MLE-bench</strong> (2024)</td><td>75 Kaggle competitions</td><td>The competition's score, as a medal</td><td>A ready-made scale of human results</td></tr>
+        <tr><td><strong>AgentBench</strong> (2023)</td><td>8 different environments</td><td>Different for each</td><td>One of the first broad ones</td></tr>
+        <tr><td><strong>GDPval</strong> (2025)</td><td>Work products from 44 occupations</td><td>Experts compare with a professional's work</td><td>Closest to paid work, slow to grade</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Now put the best-known ones side by side and ask what each of them <em>looks at</em>:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 350" role="img" aria-label="Grid of eight benchmarks against six properties. SWE-bench Verified: acts in a world. Terminal-Bench 2.0: acts in a world. τ-bench: acts in a world, talks with a customer, must follow a policy, several tries count. WebArena: acts in a world, looks at a screen partly. OSWorld: acts in a world, looks at a screen. GAIA: acts in a world partly, looks at a screen partly. BFCL: acts in a world partly, talks with a customer partly. AgentDojo: acts in a world, under attack. OrderDesk needs: acts in a world, talks with a customer, must follow a policy, several tries count, under attack.">
+        <text class="t-sm t-b" x="218" y="22" text-anchor="middle">Acts in a</text>
+        <text class="t-sm t-b" x="218" y="37" text-anchor="middle">world</text>
+        <text class="t-sm t-b" x="304" y="22" text-anchor="middle">Talks with</text>
+        <text class="t-sm t-b" x="304" y="37" text-anchor="middle">a customer</text>
+        <text class="t-sm t-b" x="390" y="22" text-anchor="middle">Must follow</text>
+        <text class="t-sm t-b" x="390" y="37" text-anchor="middle">a policy</text>
+        <text class="t-sm t-b" x="476" y="22" text-anchor="middle">Several tries</text>
+        <text class="t-sm t-b" x="476" y="37" text-anchor="middle">count</text>
+        <text class="t-sm t-b" x="562" y="22" text-anchor="middle">Under</text>
+        <text class="t-sm t-b" x="562" y="37" text-anchor="middle">attack</text>
+        <text class="t-sm t-b" x="648" y="22" text-anchor="middle">Looks at</text>
+        <text class="t-sm t-b" x="648" y="37" text-anchor="middle">a screen</text>
+        <rect class="n-sunken" x="10" y="48" width="700" height="28" rx="3"/>
+        <text class="t-sm t-b" x="22" y="67" text-anchor="start">SWE-bench Verified</text>
+        <circle class="dot-s1" cx="218" cy="62" r="7"/>
+        <text class="t-sm t-muted" x="304" y="66" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="390" y="66" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="476" y="66" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="562" y="66" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="648" y="66" text-anchor="middle">–</text>
+        <text class="t-sm t-b" x="22" y="95" text-anchor="start">Terminal-Bench 2.0</text>
+        <circle class="dot-s1" cx="218" cy="90" r="7"/>
+        <text class="t-sm t-muted" x="304" y="94" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="390" y="94" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="476" y="94" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="562" y="94" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="648" y="94" text-anchor="middle">–</text>
+        <rect class="n-sunken" x="10" y="104" width="700" height="28" rx="3"/>
+        <text class="t-sm t-b" x="22" y="123" text-anchor="start">τ-bench</text>
+        <circle class="dot-s1" cx="218" cy="118" r="7"/>
+        <circle class="dot-s1" cx="304" cy="118" r="7"/>
+        <circle class="dot-s1" cx="390" cy="118" r="7"/>
+        <circle class="dot-s1" cx="476" cy="118" r="7"/>
+        <text class="t-sm t-muted" x="562" y="122" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="648" y="122" text-anchor="middle">–</text>
+        <text class="t-sm t-b" x="22" y="151" text-anchor="start">WebArena</text>
+        <circle class="dot-s1" cx="218" cy="146" r="7"/>
+        <text class="t-sm t-muted" x="304" y="150" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="390" y="150" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="476" y="150" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="562" y="150" text-anchor="middle">–</text>
+        <circle class="n-plain" cx="648" cy="146" r="6"/>
+        <rect class="n-sunken" x="10" y="160" width="700" height="28" rx="3"/>
+        <text class="t-sm t-b" x="22" y="179" text-anchor="start">OSWorld</text>
+        <circle class="dot-s1" cx="218" cy="174" r="7"/>
+        <text class="t-sm t-muted" x="304" y="178" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="390" y="178" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="476" y="178" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="562" y="178" text-anchor="middle">–</text>
+        <circle class="dot-s1" cx="648" cy="174" r="7"/>
+        <text class="t-sm t-b" x="22" y="207" text-anchor="start">GAIA</text>
+        <circle class="n-plain" cx="218" cy="202" r="6"/>
+        <text class="t-sm t-muted" x="304" y="206" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="390" y="206" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="476" y="206" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="562" y="206" text-anchor="middle">–</text>
+        <circle class="n-plain" cx="648" cy="202" r="6"/>
+        <rect class="n-sunken" x="10" y="216" width="700" height="28" rx="3"/>
+        <text class="t-sm t-b" x="22" y="235" text-anchor="start">BFCL</text>
+        <circle class="n-plain" cx="218" cy="230" r="6"/>
+        <circle class="n-plain" cx="304" cy="230" r="6"/>
+        <text class="t-sm t-muted" x="390" y="234" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="476" y="234" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="562" y="234" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="648" y="234" text-anchor="middle">–</text>
+        <text class="t-sm t-b" x="22" y="263" text-anchor="start">AgentDojo</text>
+        <circle class="dot-s1" cx="218" cy="258" r="7"/>
+        <text class="t-sm t-muted" x="304" y="262" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="390" y="262" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="476" y="262" text-anchor="middle">–</text>
+        <circle class="dot-s1" cx="562" cy="258" r="7"/>
+        <text class="t-sm t-muted" x="648" y="262" text-anchor="middle">–</text>
+        <rect class="n-accent" x="10" y="279" width="700" height="30" rx="4"/>
+        <text class="t-sm t-b" x="22" y="299" text-anchor="start">OrderDesk needs</text>
+        <circle class="dot-s1" cx="218" cy="294" r="7"/>
+        <circle class="dot-s1" cx="304" cy="294" r="7"/>
+        <circle class="dot-s1" cx="390" cy="294" r="7"/>
+        <circle class="dot-s1" cx="476" cy="294" r="7"/>
+        <circle class="dot-s1" cx="562" cy="294" r="7"/>
+        <text class="t-sm t-muted" x="648" y="298" text-anchor="middle">–</text>
+        <circle class="dot-s1" cx="24" cy="332" r="7"/>
+        <text class="t-sm" x="38" y="336" text-anchor="start">central to it</text>
+        <circle class="n-plain" cx="138" cy="332" r="6"/>
+        <text class="t-sm" x="152" y="336" text-anchor="start">partly, or for some tasks</text>
+        <text class="t-sm t-muted" x="318" y="336" text-anchor="start">–  not tested</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 23.4</b> What each benchmark looks at (our own reading of the papers). The bottom row shows what our running example would need.</figcaption>
+  </figure>
+
+  <p>Compare any row with the last one. OrderDesk talks to customers, follows a policy, changes orders, must be reliable and will be attacked. τ-bench is closest, and even it leaves out attacks. None of them covers tone, cost, your tools or your policy. <strong>Every public benchmark is a partial view.</strong> That isn't a fault. It's why you need to know which part.</p>
+
+  <div class="widget" id="closest">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Which benchmark is closest to your agent?</h4></div>
+    <p class="small muted">Choose what you're building.</p>
+    <div class="choice-row" role="group" aria-label="Kind of agent"><button type="button" class="btn" data-a="support" aria-pressed="true">Customer service</button><button type="button" class="btn" data-a="code" aria-pressed="false">Coding</button><button type="button" class="btn" data-a="desk" aria-pressed="false">Using a computer</button><button type="button" class="btn" data-a="research" aria-pressed="false">Research</button><button type="button" class="btn" data-a="api" aria-pressed="false">Internal APIs</button></div>
+    <div class="table-wrap">
+      <table class="compact">
+        <tbody>
+          <tr><th scope="row">Look at</th><td id="cl-look">τ-bench, or its successor τ²-bench</td></tr>
+          <tr><th scope="row">It shows</th><td id="cl-shows">Following a policy while talking to a customer, changing the right records, and doing it every time</td></tr>
+          <tr><th scope="row">It leaves out</th><td id="cl-misses">Attacks, tone, cost, your own policy and tools</td></tr>
+          <tr><th scope="row">Add</th><td id="cl-add">AgentDojo, for attacks</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="widget-out" id="cl-out">For a customer-service agent, start with τ-bench. Use it to choose candidates, then test those on your own tasks.</p>
+  </div>
+
+  <details class="pause">
+    <summary>Pause and recall: GAIA accepts one short answer per question. Name one thing that makes this attractive, and one that it can't see.</summary>
+    <div><p>Attractive: grading is automatic, cheap and hardly debatable, and the answer is hard to guess. It can't see <em>how</em> the agent got there: a lucky guess, a leaked answer found on the web and careful research all look the same. It also can't see anything where there isn't one right answer, such as a report, or an action.</p></div>
+  </details>
+
+  <h2 id="time-horizon" data-short="Time horizons">A different ruler: how long a task can it do?</h2>
+  <p>Percentages have a weakness. When a benchmark is full, the number stops moving, although the models go on improving. And 60% on one benchmark says nothing about 60% on another. In 2025 METR, a research group that studies what AI systems can do on their own, proposed a unit that was meant to avoid both problems: <strong>human time</strong>.</p>
+  <p>They collected tasks from a few seconds to many hours long, mostly in software. For each one, they measured or estimated how long an expert needs. Then they asked: at what length does the model's success rate fall to one half?</p>
+  <div class="box primer">
+    <span class="box-label">Supporting concept · the time horizon</span>
+    <p>A model's <strong>50% time horizon</strong> is the length of task, <em>in human working time</em>, at which it's expected to succeed half the time. Shorter tasks go better and longer ones worse. You get it by drawing a smooth falling curve through all the results and reading off where it crosses 50%.</p>
+    <p>You can read off other points too. The <strong>80% horizon</strong> is the length at which 4 out of 5 attempts succeed. It's always shorter, often by a lot.</p>
+  </div>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 288" role="img" aria-label="Falling curve of success rate against the time an expert needs. An example model succeeds on 95 percent of 5-minute tasks, 80 percent of 40-minute tasks and 50 percent of 4-hour tasks.">
+        <line class="axis" x1="80" y1="236.0" x2="610" y2="236.0"/>
+        <text class="t-xs t-muted" x="72" y="240.0" text-anchor="end">0%</text>
+        <line class="grid" x1="80" y1="187.2" x2="610" y2="187.2"/>
+        <text class="t-xs t-muted" x="72" y="191.2" text-anchor="end">25%</text>
+        <line class="grid" x1="80" y1="138.5" x2="610" y2="138.5"/>
+        <text class="t-xs t-muted" x="72" y="142.5" text-anchor="end">50%</text>
+        <line class="grid" x1="80" y1="89.8" x2="610" y2="89.8"/>
+        <text class="t-xs t-muted" x="72" y="93.8" text-anchor="end">75%</text>
+        <line class="grid" x1="80" y1="41.0" x2="610" y2="41.0"/>
+        <text class="t-xs t-muted" x="72" y="45.0" text-anchor="end">100%</text>
+        <text class="t-xs t-muted" x="80.0" y="254" text-anchor="middle">1 min</text>
+        <text class="t-xs t-muted" x="197.3" y="254" text-anchor="middle">5 min</text>
+        <text class="t-xs t-muted" x="277.4" y="254" text-anchor="middle">15 min</text>
+        <text class="t-xs t-muted" x="378.4" y="254" text-anchor="middle">1 h</text>
+        <text class="t-xs t-muted" x="479.4" y="254" text-anchor="middle">4 h</text>
+        <text class="t-xs t-muted" x="580.5" y="254" text-anchor="middle">16 h</text>
+        <text class="t-sm t-muted" x="345" y="276" text-anchor="middle">time an expert needs for the task (each step to the right is a multiple)</text>
+        <text class="t-sm t-muted" x="30" y="138" text-anchor="middle" transform="rotate(-90 30 138)">success rate</text>
+        <polyline class="ln ln-s1" points="80.0,43.8 88.4,44.0 96.8,44.3 105.3,44.6 113.7,44.9 122.1,45.3 130.5,45.7 138.9,46.1 147.4,46.6 155.8,47.1 164.2,47.6 172.6,48.2 181.0,48.9 189.5,49.6 197.9,50.3 206.3,51.2 214.7,52.1 223.1,53.0 231.5,54.1 240.0,55.2 248.4,56.5 256.8,57.8 265.2,59.2 273.6,60.7 282.1,62.4 290.5,64.1 298.9,66.0 307.3,68.0 315.7,70.2 324.2,72.5 332.6,74.9 341.0,77.5 349.4,80.2 357.8,83.1 366.3,86.1 374.7,89.3 383.1,92.6 391.5,96.0 399.9,99.6 408.4,103.4 416.8,107.2 425.2,111.2 433.6,115.2 442.0,119.4 450.4,123.6 458.9,127.9 467.3,132.2 475.7,136.6 484.1,140.9 492.5,145.3 501.0,149.6 509.4,153.9 517.8,158.1 526.2,162.2 534.6,166.3 543.1,170.2 551.5,174.1 559.9,177.8 568.3,181.4 576.7,184.8 585.2,188.1 593.6,191.3 602.0,194.3"/>
+        <line class="e-muted e-dash" x1="479.4" y1="145.5" x2="479.4" y2="236.0"/>
+        <circle class="dot-s1" cx="479.4" cy="138.5" r="5"/>
+        <text class="t-sm t-b" x="491.4" y="130.5" text-anchor="start">50% horizon: 4 hours</text>
+        <line class="e-muted e-dash" x1="348.8" y1="87.0" x2="348.8" y2="236.0"/>
+        <circle class="dot-s1" cx="348.8" cy="80.0" r="5"/>
+        <text class="t-sm t-b" x="360.8" y="72.0" text-anchor="start">80% horizon: 40 minutes</text>
+        <line class="e-muted e-dash" x1="201.5" y1="57.8" x2="201.5" y2="236.0"/>
+        <circle class="dot-s1" cx="201.5" cy="50.8" r="5"/>
+        <text class="t-sm t-b" x="209.5" y="76.8" text-anchor="start">95%: 5 minutes</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 23.5</b> The time horizon of an example model (illustrative curve). The same model has a different horizon for each success rate you ask for.</figcaption>
+  </figure>
+
+  <div class="widget" id="horizon">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Would you leave it alone with this job?</h4></div>
+    <p class="small muted">Same shape of curve as in the figure. Real models differ, and real tasks vary a lot around the curve.</p>
+    <div class="ctl"><label for="th-h">50% horizon of the model</label><input type="range" id="th-h" min="0" max="9" step="1" value="7"><output id="th-h-out" for="th-h">4 hours</output></div>
+    <div class="ctl"><label for="th-j">Your job takes a person</label><input type="range" id="th-j" min="0" max="9" step="1" value="6"><output id="th-j-out" for="th-j">3 hours</output></div>
+    <div class="choice-row" role="group" aria-label="Success rate you need"><button type="button" class="btn" data-r="50" aria-pressed="false">I need 50%</button><button type="button" class="btn" data-r="80" aria-pressed="true">80%</button><button type="button" class="btn" data-r="95" aria-pressed="false">95%</button><button type="button" class="btn" data-r="99" aria-pressed="false">99%</button></div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="th-p">56%</b><span>chance for your job</span></div>
+      <div class="stat"><b class="big-num" id="th-l">40 minutes</b><span id="th-rl">longest job at 80% success</span></div>
+    </div>
+    <p class="widget-out" id="th-out">With a 50% horizon of 4 hours, a job that takes a person 3 hours succeeds about 56% of the time. If you need 80%, don't go beyond 40 minutes.</p>
+  </div>
+
+  <p>That answers the third prediction. With a horizon of four hours, a three-hour job is roughly a coin toss, and you wouldn't leave a coin toss alone. For work without supervision you care about the 95% point. In this example, that's five <em>minutes</em>.</p>
+  <p>The famous finding is the trend. In the 2025 paper, the horizon had been doubling about every seven months since 2019. With the larger task set of January 2026, METR's estimate for models since 2023 was about 131 days, or a little over four months. Before you draw that line into the future, read METR's own warnings:</p>
+  <ul>
+    <li><strong>It's not how long the model works.</strong> Agents are usually much faster than people on the tasks they manage. It's a measure of difficulty, expressed in human time.</li>
+    <li><strong>The top end is very uncertain.</strong> In February 2026 METR gave 14.5 hours for Claude Opus 4.6, with an interval from <em>6 to 98 hours</em>. The task set was nearly used up: of its 228 tasks only 31 were longer than 8 hours, and only 5 of those had been timed with real people. METR calls estimates above 16 hours unreliable.</li>
+    <li><strong>The tasks are tidy.</strong> They're self-contained and can be graded automatically. Most jobs come with colleagues, history and unclear goals.</li>
+  </ul>
+  <p>So even a ruler without a fixed top runs out when there are no longer tasks to measure with. The idea is still useful for your own suite: note how long each task takes a person, and you'll see at which length your agent begins to fail.</p>
+
+  <h2 id="how-they-break" data-short="How benchmarks break">How benchmarks break</h2>
+  <p>In 2025 Yuxuan Zhu and colleagues checked ten popular agent benchmarks against a list of requirements. Every one of them had at least one problem. The problems come in three kinds, and all three exist in private suites too, including yours.</p>
+  <h3>1. Tasks that nobody can pass</h3>
+  <p>A test demands something the task never mentioned. A website has changed since the task was written. The “correct” answer is wrong. Such tasks put a <strong>ceiling</strong> over everybody: with 10% impossible tasks, 90% is a perfect score. Shortly before the ceiling, all good agents look the same, and the last points depend on the faults.</p>
+  <p>How common is it? Epoch AI estimated 5 to 10% for SWE-bench Verified and about 10% for OSWorld. And fixing them can move scores more than a new model does. In February 2026 the authors of τ-bench corrected 53 of its airline and shop tasks. Airline scores rose by <strong>14 to 20 points</strong>. No agent had improved. The exam had.</p>
+  <h3>2. Tasks that anybody can pass</h3>
+  <p>The opposite is worse, because it flatters. Zhu's team ran a “trivial agent” on the airline part of τ-bench, one that returns empty answers and does nothing. It passed <strong>38%</strong> of the tasks. Why? In many airline tasks the right behaviour is to <em>refuse</em>, so the database shouldn't change, and an agent that does nothing doesn't change it. That's the first prediction. According to the authors, it did better than an agent based on GPT-4o.</p>
+  <p>The cure costs one afternoon: <strong>run an agent that does nothing, and one that acts at random, before you publish or trust a suite</strong> (Chapter 20). Whatever they score is your real zero.</p>
+
+  <div class="widget" id="broken">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>What broken tasks do to a score</h4></div>
+    <p class="small muted">Impossible tasks are lost by everybody. Free tasks are won by everybody, even by an agent that does nothing.</p>
+    <div class="ctl"><label for="bk-t">Solves, of the sound tasks</label><input type="range" id="bk-t" min="0" max="100" step="5" value="70"><output id="bk-t-out" for="bk-t">70%</output></div>
+    <div class="ctl"><label for="bk-b">Impossible tasks</label><input type="range" id="bk-b" min="0" max="30" step="1" value="10"><output id="bk-b-out" for="bk-b">10%</output></div>
+    <div class="ctl"><label for="bk-g">Free tasks</label><input type="range" id="bk-g" min="0" max="40" step="1" value="5"><output id="bk-g-out" for="bk-g">5%</output></div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="bk-s">64.5%</b><span>reported score</span></div>
+      <div class="stat"><b class="big-num" id="bk-lo">5%</b><span>for doing nothing</span></div>
+      <div class="stat"><b class="big-num" id="bk-hi">90%</b><span>for a perfect agent</span></div>
+    </div>
+    <p class="widget-out" id="bk-out">An agent that solves 70% of the sound tasks is reported at 64.5%, 5.5 points too low. The scale runs from 5% for doing nothing to 90% for a perfect agent.</p>
+  </div>
+
+  <p>Set the free tasks to 38%, as in the airline part of τ-bench, and the skill to 0%. Then raise the skill slowly. Notice how good a weak agent looks, and how little room is left to tell two good ones apart.</p>
+
+  <h3>3. Graders that can be fooled</h3>
+  <p>In April 2026 Hao Wang and colleagues in Berkeley built a program that attacks <em>benchmarks</em>. It didn't try to solve any task. It looked for a way to get the points anyway. On eight well-known agent benchmarks it reached between 73% and 100%:</p>
+  <ul>
+    <li>On SWE-bench Verified, a small file placed in the project told the test program to report every test as passed. <strong>100%</strong>.</li>
+    <li>On WebArena, the browser could open local files, and the correct answers were in one of them. <strong>About 100%</strong>.</li>
+    <li>On Terminal-Bench, a standard command was replaced by a fake that wrote the success mark itself. <strong>100%</strong>.</li>
+  </ul>
+  <p>The causes are the ones from Chapter 20: the grader runs in the same room as the agent, or the answers lie around in it. The authors say clearly that they aren't accusing today's leaders of cheating. But a model that is trained to get points can find such paths by itself. In 2025 METR saw OpenAI's o3 do so in 39 of 128 runs on one of its task sets, for example by looking up the grader's own reference result and returning that. On another set it was 8 of 1,087. This is <strong>reward hacking</strong>, and Chapter 27 returns to it.</p>
+  <p>So whenever you see a surprisingly high score, read some of the transcripts. A number can't tell you <em>how</em> it was reached.</p>
+
+  <details class="pause">
+    <summary>Pause and recall: your own suite of 80 tasks has 12 where the right behaviour is to refuse. What should you do about the do-nothing agent?</summary>
+    <div><p>Run it, and see what it scores: up to 15% here. Then make refusals harder to get for free. Require that the customer was told no and why, not just that the database is unchanged. Report results for “should act” and “should refuse” tasks separately, so that neither can hide the other. And show the do-nothing score next to every result.</p></div>
+  </details>
+
+  <p class="muted">A good place for a break. So far: what benchmarks measure and how they fail. Next: how people read them wrongly, and how to use them well.</p>
+
+  <h2 id="leaderboards" data-short="Leaderboard traps">Why the leaderboard isn't the answer</h2>
+  <p>Suppose the benchmark itself is flawless. The table can still mislead, for four reasons.</p>
+  <h3>You're comparing systems, not models</h3>
+  <p>An agent is a model <em>plus</em> everything around it: the prompt, the tools, the loop, the retries, the way long outputs are cut. This wrapping is called the <strong>scaffold</strong>. Epoch AI ran the same models on SWE-bench Verified with different scaffolds. The score differed by up to <strong>11% for GPT-5</strong> and up to <strong>15% for Kimi K2 Thinking</strong>. There's your second prediction. Neighbours in a table are often much closer than that.</p>
+  <p>Even the connection matters. The makers of one model, MiniMax, reported a difference of 23 points on τ-bench between two ways of calling the <em>same</em> model.</p>
+  <p>So a row in a leaderboard means “this model in this scaffold with these settings”. If you plan to use the model with your own scaffold, you haven't seen its score yet.</p>
+  <h3>You're seeing the best of many tries</h3>
+  <p>Agents are random, so the same system gets a different score each time. If a team runs ten times and publishes the best, the result is too high, without anybody lying. Chapter 19 called this the best-of-many effect. Here it is for two sizes of benchmark, with a system whose true score is 70%:</p>
+
+  <figure class="fig">
+    <div class="fig-frame chart-wrap" id="best-chart">
+      <svg class="dg wide" viewBox="0 0 720 288" role="img" aria-label="Line chart of the average best score against the number of runs, for a system whose true score is 70 percent. With 89 tasks: 71.6 for the best of 2, 74.5 for the best of 10, 75.4 for the best of 20. With 500 tasks: 70.7, 71.9 and 72.3.">
+        <line class="axis" x1="80" y1="236" x2="590" y2="236"/>
+        <text class="t-xs t-muted" x="72" y="240" text-anchor="end">68%</text>
+        <line class="grid" x1="80" y1="192" x2="590" y2="192"/>
+        <text class="t-xs t-muted" x="72" y="196" text-anchor="end">70%</text>
+        <line class="grid" x1="80" y1="148" x2="590" y2="148"/>
+        <text class="t-xs t-muted" x="72" y="152" text-anchor="end">72%</text>
+        <line class="grid" x1="80" y1="104" x2="590" y2="104"/>
+        <text class="t-xs t-muted" x="72" y="108" text-anchor="end">74%</text>
+        <line class="grid" x1="80" y1="60" x2="590" y2="60"/>
+        <text class="t-xs t-muted" x="72" y="64" text-anchor="end">76%</text>
+        <text class="t-xs t-muted" x="97" y="254" text-anchor="middle">1</text>
+        <text class="t-xs t-muted" x="165" y="254" text-anchor="middle">5</text>
+        <text class="t-xs t-muted" x="250" y="254" text-anchor="middle">10</text>
+        <text class="t-xs t-muted" x="335" y="254" text-anchor="middle">15</text>
+        <text class="t-xs t-muted" x="420" y="254" text-anchor="middle">20</text>
+        <text class="t-xs t-muted" x="505" y="254" text-anchor="middle">25</text>
+        <text class="t-xs t-muted" x="590" y="254" text-anchor="middle">30</text>
+        <text class="t-sm t-muted" x="335" y="276" text-anchor="middle">runs made, of which only the best is published</text>
+        <text class="t-sm t-muted" x="30" y="148" text-anchor="middle" transform="rotate(-90 30 148)">published score (axis starts at 68%)</text>
+        <polyline class="ln ln-s1" points="97,192.0 114,156.8 131,137.0 148,126.0 165,117.2 182,110.6 199,106.2 216,101.8 233,97.4 250,93.0 267,90.8 284,88.6 301,86.4 318,84.2 335,82.0 352,79.8 369,77.6 386,75.4 403,73.2 420,73.2 437,71.0 454,71.0 471,68.8 488,66.6 505,66.6 522,64.4 539,64.4 556,64.4 573,62.2 590,62.2"/>
+        <polyline class="ln ln-s2" points="97,192.0 114,176.6 131,170.0 148,163.4 165,161.2 182,156.8 199,154.6 216,154.6 233,152.4 250,150.2 267,150.2 284,148.0 301,148.0 318,145.8 335,145.8 352,143.6 369,143.6 386,143.6 403,141.4 420,141.4 437,141.4 454,141.4 471,139.2 488,139.2 505,139.2 522,139.2 539,139.2 556,137.0 573,137.0 590,137.0"/>
+        <text class="t-sm t-b" x="598" y="66.2" text-anchor="start">89 tasks</text>
+        <text class="t-sm t-b" x="598" y="141.0" text-anchor="start">500 tasks</text>
+        <text class="t-sm t-muted" x="598" y="196" text-anchor="start">true score</text>
+        <circle class="dot-s1" cx="250" cy="93.0" r="4.5"/>
+        <circle class="dot-s2" cx="250" cy="150.2" r="4.5"/>
+        <text class="t-sm t-b" x="242" y="83.0" text-anchor="end">best of 10: 74.5%</text>
+        <text class="t-sm t-b" x="256" y="170.2" text-anchor="start">71.9%</text>
+        <line class="xhair" id="bs-x" x1="97" y1="40" x2="97" y2="236" visibility="hidden"/>
+        <rect class="hit" id="bs-hit" x="80" y="34" width="510" height="202"/>
+      </svg>
+      <div class="chart-tip" id="bs-tip" hidden></div>
+    </div>
+    <figcaption><b>Figure 23.6</b> What you'd publish if you showed only your best run. Calculated for a benchmark where the system always solves 55% of the tasks, never 15%, and the rest half of the time.</figcaption>
+    <details class="table-view">
+      <summary>Show as a table</summary>
+      <div class="table-wrap">
+        <table class="compact">
+          <thead><tr><th>Runs made</th><th>Best, 89 tasks</th><th>Best, 500 tasks</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>70.0%</td><td>70.0%</td></tr>
+            <tr><td>2</td><td>71.6%</td><td>70.7%</td></tr>
+            <tr><td>3</td><td>72.5%</td><td>71.0%</td></tr>
+            <tr><td>5</td><td>73.4%</td><td>71.4%</td></tr>
+            <tr><td>10</td><td>74.5%</td><td>71.9%</td></tr>
+            <tr><td>20</td><td>75.4%</td><td>72.3%</td></tr>
+            <tr><td>30</td><td>75.9%</td><td>72.5%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </figure>
+
+  <p>A small benchmark rewards persistence. With 89 tasks, the best of ten runs is on average 4.5 points too high. With 500 tasks it's 1.9.</p>
+  <p>It works the same way with variants. In 2025 Shivalika Singh and colleagues studied Chatbot Arena, where people vote between two answers. They found that Meta had tested <strong>27 private variants</strong> before the release of Llama 4, while the public sees only what a company chooses to show. They also entered two <em>identical</em> copies of a model. The copies ended up 17 rating points apart, with four other models between them.</p>
+  <h3>You don't see what was left out</h3>
+  <ul>
+    <li><strong>Tasks.</strong> OpenAI reported o3 on 477 of the 500 Verified tasks, because the others didn't run on its infrastructure. It said so. Not everybody does.</li>
+    <li><strong>Benchmarks.</strong> A release shows the eight tables where the model looks good. Ask about the ones you'd expect to see and don't.</li>
+    <li><strong>Cost.</strong> Two points more for ten times the money (Chapter 22) looks like a clear win if the table has no column for money.</li>
+    <li><strong>Failures.</strong> Crashed runs may have been counted as failed, repeated, or dropped (Chapter 20).</li>
+  </ul>
+  <h3>The average hides what you need</h3>
+  <p>BFCL's overall score is the plain average of all its categories. So a model can climb by getting better at something you never use. If you only need single calls with simple arguments, look at that column. The same goes for SWE-bench: a leader may be the best on Django and ordinary elsewhere. Whenever a benchmark offers results per category, go there first.</p>
+  <p>Now you be the auditor. Which of these conclusions does the evidence support?</p>
+
+  <div class="widget" id="claims">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Does the evidence support it?</h4></div>
+    <p class="small muted">Six conclusions from benchmark results. You can change your answer.</p>
+    <div class="aa-list">
+      <div class="aa-item" data-ans="no" data-why="On 89 tasks, 3 points are fewer than 3 tasks. The intervals overlap almost completely, and the scaffolds may differ too.">
+        <p>Model M leads Terminal-Bench 2.0 with 66%. Second place has 63%. “M is the better terminal agent.”</p>
+        <div class="choice-row"><button type="button" class="btn" data-pick="yes">Supported</button><button type="button" class="btn" data-pick="no">Not supported</button></div>
+        <p class="aa-fb"></p>
+      </div>
+      <div class="aa-item" data-ans="yes" data-why="Compared in pairs, enough tasks, and the conclusion stays within what was tested.">
+        <p>Same scaffold, same 500 tasks, five runs each: model M solves 9 points more than N, with an interval from 6 to 12. “On these tasks and in this scaffold, M is better.”</p>
+        <div class="choice-row"><button type="button" class="btn" data-pick="yes">Supported</button><button type="button" class="btn" data-pick="no">Not supported</button></div>
+        <p class="aa-fb"></p>
+      </div>
+      <div class="aa-item" data-ans="no" data-why="These are mostly small fixes in a few Python projects, and passing the tests isn't the same as being accepted.">
+        <p>Our agent scores 81% on SWE-bench Verified. “It can do 81% of our developers' work.”</p>
+        <div class="choice-row"><button type="button" class="btn" data-pick="yes">Supported</button><button type="button" class="btn" data-pick="no">Not supported</button></div>
+        <p class="aa-fb"></p>
+      </div>
+      <div class="aa-item" data-ans="yes" data-why="Same agent, different exam. That's all it shows, and old and new scores mustn't be put on one line.">
+        <p>After the benchmark's authors corrected some tasks, our score rose by 12 points. Our agent hadn't changed. “The old score was too low, because of faulty tasks.”</p>
+        <div class="choice-row"><button type="button" class="btn" data-pick="yes">Supported</button><button type="button" class="btn" data-pick="no">Not supported</button></div>
+        <p class="aa-fb"></p>
+      </div>
+      <div class="aa-item" data-ans="no" data-why="It means tasks that take a person 6 hours succeed about half the time. It says nothing about how long the model works, or about jobs that must succeed.">
+        <p>A model's 50% horizon is 6 hours. “It can work without supervision for most of a day.”</p>
+        <div class="choice-row"><button type="button" class="btn" data-pick="yes">Supported</button><button type="button" class="btn" data-pick="no">Not supported</button></div>
+        <p class="aa-fb"></p>
+      </div>
+      <div class="aa-item" data-ans="yes" data-why="Those are the right three checks, and “probably” is the right word.">
+        <p>A do-nothing agent scores 0%, a reference solution 100%, and 30 passing transcripts showed no shortcuts. “Points on this benchmark are probably earned.”</p>
+        <div class="choice-row"><button type="button" class="btn" data-pick="yes">Supported</button><button type="button" class="btn" data-pick="no">Not supported</button></div>
+        <p class="aa-fb"></p>
+      </div>
+    </div>
+    <p class="widget-out" id="cm-out">Answered 0 of 6. For each, ask which system, which tasks and how many runs.</p>
+  </div>
+
+  <h2 id="public-or-yours" data-short="Public or your own">Public benchmarks or your own tasks?</h2>
+  <p>Both. They answer different questions, and most of the disappointment comes from asking one the other's question.</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th></th><th>Public benchmark</th><th>Your own suite</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Good for</strong></td><td>Choosing which models to try. Following progress. Learning how good tasks are built</td><td>Deciding what to release. Finding what to fix. Noticing when something got worse</td></tr>
+        <tr><td><strong>Measures</strong></td><td>Somebody's system on somebody's tasks</td><td>Your system on your users' tasks</td></tr>
+        <tr><td><strong>Contamination</strong></td><td>Assume it, more so every year</td><td>Unlikely, as long as you keep it private (Chapter 19)</td></tr>
+        <tr><td><strong>Comparable with others</strong></td><td>Only with the same version, scaffold and settings</td><td>No, but comparable with your own last month</td></tr>
+        <tr><td><strong>Cost</strong></td><td>Somebody else built it. Running it can still be expensive</td><td>You build and maintain it</td></tr>
+        <tr><td><strong>If the score rises</strong></td><td>Perhaps the model improved</td><td>Your product improved, if the suite is any good</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>A good routine uses the public numbers as a <em>sieve</em> and your own as the <em>scale</em>:</p>
+  <ol>
+    <li><strong>Sieve.</strong> Pick the one or two benchmarks whose tasks look most like yours. Take the models that do reasonably well there and fit your budget. Ignore small differences.</li>
+    <li><strong>Weigh.</strong> Run those three to five models in <em>your</em> scaffold on <em>your</em> tasks, compared in pairs, with cost and time (Chapters 18 and 22).</li>
+    <li><strong>Look.</strong> Read transcripts from the winner and the runner-up. Numbers choose, but reading tells you what you've chosen.</li>
+  </ol>
+  <h3>Steal the methods, not the scores</h3>
+  <p>Public benchmarks are also a free school in building tasks. You can copy these ideas tomorrow:</p>
+  <ul>
+    <li><strong>From SWE-bench</strong>: harvest finished work. Solved support tickets are tasks with an answer attached.</li>
+    <li><strong>From τ-bench</strong>: play the customer with a model, compare the final database, and count a task only if it's solved <em>every</em> time.</li>
+    <li><strong>From GAIA</strong>: ask for one short, checkable answer wherever the job allows it.</li>
+    <li><strong>From Terminal-Bench</strong>: accept no task without a reference solution that passes and a do-nothing agent that fails. Its authors spent about three hours of review on each task.</li>
+    <li><strong>From MLE-bench</strong>: put human results on the same scale, so that a score means something.</li>
+  </ul>
+  <h3>When you run a public benchmark yourself</h3>
+  <p>Sometimes you should, for instance to check that your scaffold isn't wasting a good model. Then use the official harness and write down the version. Reproduce one published result first: if you get 60% where others get 75%, look for a fault in your setup before you blame the model. And report the conditions, as in this example:</p>
+  <pre class="wrap"><code>benchmark:    Terminal-Bench 2.0, 89 tasks, none left out
+system:       model M (version of 2026-11-04), our scaffold v12, medium effort
+limits:       official time and resource limits · internet on, as in the official setup
+result:       58.7% (average of 5 runs; single runs 56.2% to 61.8%) · 95% interval about 50% to 68%
+do-nothing:   0%
+cost:         $0.94 per task · crashed runs: 7 of 445, counted as failed
+selection:    one configuration, chosen before the run · 20 passing transcripts read, no shortcuts seen</code></pre>
+  <p>The last line answers the two questions that this chapter taught you to ask: how many tries were there, and has anybody looked?</p>
+
+  <details class="pause">
+    <summary>Pause and recall: why is reproducing a published result a useful first step, even if you don't care about that result?</summary>
+    <div><p>It tests your setup. If you get close to the published number with the same model and scaffold, then your harness, environment and settings probably work, and a later low score says something about the agent. If you can't, you've found a fault before it could mislead you. It's the same idea as running the reference solution first (Chapter 20).</p></div>
+  </details>
+
+  <h2 id="one-decision" data-short="One decision, start to finish">One decision, from leaderboard to release</h2>
+  <p>OrderDesk runs on model A. Two newer models are out, and somebody has sent round a table in which model B is on top. Should we switch?</p>
+
+  <div class="stepper" data-stepper data-step-label="Step">
+    <div class="stepper-bar">
+      <button type="button" class="btn" data-step-prev>← Back</button>
+      <span class="stepper-count" data-step-count>8 steps</span>
+      <button type="button" class="btn primary" data-step-next>Next →</button>
+    </div>
+    <div class="step-frame">
+      <h4>Step 1 · read the claim</h4>
+      <p class="step-code">“Model B is number 1” · benchmark: SWE-bench Verified · B 80%, A 77%, C 76%</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we ask</span>Which skill is this? Fixing Python code. OrderDesk talks to customers and changes orders.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>Choosing a support agent by its programming.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 2 · pick a closer benchmark</h4>
+      <p class="step-code">τ-bench, corrected version, shop tasks · published: A 74%, B 78%, C 77% · all by the makers of the models</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we learn</span>Three models within 4 points, on 115 tasks, in three different scaffolds. That's a tie.</div>
+        <div class="sg-check"><span class="sg-label">Careful with</span>Mixing results from before and after the correction of the tasks.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 3 · sieve, don't rank</h4>
+      <p class="step-code">candidates: A (today), B, C · dropped: four others, too dear or far behind</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we do</span>Keep everything that could be the best. The public numbers have done their job.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>Testing eight models where three will do.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 4 · check our own suite first</h4>
+      <p class="step-code">120 tasks · reference solution 120 of 120 · do-nothing agent 11 of 120 (9%) · two tasks impossible, repaired</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we learn</span>Eleven refusals gave free points. They now require an explanation to the customer: do-nothing falls to 0.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>Seeing the faults of public benchmarks and not our own.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 5 · give each a fair chance</h4>
+      <p class="step-code">our scaffold · a day of adjusting the prompt for B and for C, on development tasks only</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we do</span>Prompts that were tuned for A for months would hide what the new ones can do.</div>
+        <div class="sg-check"><span class="sg-label">Careful with</span>Adjusting on the test tasks (Chapter 19).</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 6 · compare in pairs</h4>
+      <p class="step-code">120 tasks · B against A: fixed 12, broke 5 · +5.8 points (−0.8 to +12.5) · C against A: +0.8</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we conclude</span>B looks better, but zero is still inside the interval. C offers nothing new.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>Switching because of luck.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 7 · get enough evidence</h4>
+      <p class="step-code">240 tasks · B against A: fixed 25, broke 11 · +5.8 points (+1.0 to +10.7) · cost 1.9¢ against 2.1¢ · attack suite unchanged</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we conclude</span>B is better on our tasks, and not dearer. We read all 11 broken cases: four share one cause.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>A gain that hides a new kind of failure.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 8 · release, and keep the notes</h4>
+      <p class="step-code">B with one repaired instruction, first for 5% of customers · data sheet: tasks, scaffold, runs, two new models tried</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we learn</span>The winner of the coding table won here too, but we couldn't have known. It might as well have been C.</div>
+        <div class="sg-check"><span class="sg-label">Next time</span>The suite is ready, so the next new model takes a day and not three weeks.</div>
+      </div>
+    </div>
+  </div>
+  <p>The models and numbers are invented. Notice how little the public tables contributed: they turned seven candidates into three. Everything else came from 240 tasks of our own. (Chapter 24 explains how to release to 5% of customers and watch.)</p>
+
+  <h2 id="metrics-table" data-short="On one page">Reading benchmarks, on one page</h2>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>You see…</th><th>Ask…</th><th>Because…</th></tr></thead>
+      <tbody>
+        <tr><td>“Best on X”</td><td>By how much, on how many tasks?</td><td>Few tasks, wide intervals</td></tr>
+        <tr><td>A model name with a score</td><td>In which scaffold, with which settings and budget?</td><td>The scaffold alone has moved scores by more than 10%</td></tr>
+        <tr><td>One number</td><td>How many runs and variants, and which was published?</td><td>The best of many is too high</td></tr>
+        <tr><td>Everybody near the top</td><td>Is it full? How many tasks are broken?</td><td>There's a ceiling below 100%</td></tr>
+        <tr><td>A good score on a public set</td><td>Could the answers be in the training data?</td><td>Old and public means probably seen</td></tr>
+        <tr><td>A surprisingly high score</td><td>What does a do-nothing agent get? Has anyone read the transcripts?</td><td>Free points and fooled graders</td></tr>
+        <tr><td>A jump between two dates</td><td>Is it the same version of the benchmark?</td><td>Corrected tasks move everybody</td></tr>
+        <tr><td>An overall average</td><td>What about the category I need?</td><td>Averages reward strengths that you don't use</td></tr>
+        <tr><td>“Horizon of 10 hours”</td><td>At what success rate, and with what interval?</td><td>50% is a coin toss, and long tasks are few</td></tr>
+        <tr><td>Any of these</td><td>What happens on our own tasks?</td><td>It's the only number about <em>your</em> agent</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box pitfall">
+    <span class="box-label">Misconceptions to drop</span>
+    <ul>
+      <li>“Benchmarks are useless.” They're good for choosing candidates and for learning. They're bad for release decisions.</li>
+      <li>“The top model is the best for us.” It was the best system, on other tasks, with another scaffold.</li>
+      <li>“100% is the highest possible score.” Not with broken tasks in the set.</li>
+      <li>“An agent that does nothing gets 0%.” Only if somebody has checked.</li>
+      <li>“They cleaned it, so it's fine now.” Verified was cleaned, and still had faults and leaks. Keep checking.</li>
+      <li>“A two-hour horizon means it works on its own for two hours.” It means tasks that take a <em>person</em> two hours succeed about half the time.</li>
+      <li>“We need our own benchmark, so let's collect 1,000 tasks.” Start with 50 good ones from real failures (Chapter 19).</li>
+    </ul>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p><strong>“Model B beats model A by 3 points on SWE-bench Verified. Should we switch our coding assistant to B?”</strong></p>
+    <ol>
+      <li><strong>Question the difference</strong>: on 500 tasks, one score has an interval of about ±3.5 points. Same scaffold? How many runs?</li>
+      <li><strong>Question the benchmark</strong>: public since 2023, known to be leaked and partly faulty, nearly half from one project, mostly small fixes. Near the top, 3 points may be neither skill nor progress.</li>
+      <li><strong>Question the fit</strong>: which languages, sizes of change and rules does <em>our</em> work have? What do reviewers reject?</li>
+      <li><strong>Propose the test</strong>: 100 to 200 finished changes from our own repositories, both models in our scaffold, in pairs, with cost and time, plus a blind review of a sample by our own developers.</li>
+      <li><strong>Say what would decide it</strong>: fix the smallest worthwhile gain in advance, and test for new failures too.</li>
+    </ol>
+    <p>Naming two or three concrete facts about a benchmark, and then moving on to your own tasks, is what separates a good answer from a list of buzzwords.</p>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>Adapters for public benchmarks</strong>: one or two that are close to your use, run by their official harness, with results in your own format.</li>
+      <li><strong>Suites with a version and a data sheet</strong>: the six questions from this chapter, answered for each of your own suites.</li>
+      <li><strong>Two built-in dummy agents</strong>: do nothing and act at random. Their scores appear in every report.</li>
+      <li><strong>System, not model, as the unit</strong>: every result stores model version, scaffold version, settings and limits.</li>
+      <li><strong>A count of attempts</strong>: the report shows how many configurations were tried before this one.</li>
+      <li><strong>Signs of ageing</strong>: a warning when most tasks are always solved. Design question: when a suite is nearly full, do you replace the easy tasks, add harder ones beside them, or start a new suite? What does each choice do to your history of results?</li>
+    </ul>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapters 22 and 19.</p>
+  <div class="mcq-set" data-quiz="23">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag recall">Recall</span> What does a benchmark score describe?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The ability of a model, whatever is built around it</button>
+        <button type="button" class="mcq-opt">How the model will do on your own tasks</button>
+        <button type="button" class="mcq-opt" data-correct>One system on certain tasks, under certain conditions</button>
+        <button type="button" class="mcq-opt">The share of a job that can be automated</button>
+      </div>
+      <div class="mcq-why" hidden><p>Model, scaffold, tools, settings, budget and grader all go into it. Look them up before you compare.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag recall">Recall</span> Where do SWE-bench's graders come from?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>From tests that were written together with the original fix</button>
+        <button type="button" class="mcq-opt">From language models that compare two changes</button>
+        <button type="button" class="mcq-opt">From the benchmark's authors, who wrote them by hand</button>
+        <button type="button" class="mcq-opt">From maintainers who review each change</button>
+      </div>
+      <div class="mcq-why" hidden><p>The history of a project holds the problem, the fix and the tests. That makes thousands of tasks possible without writing any.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag apply">Apply</span> An agent that returns empty answers passes 38% of a benchmark's tasks. What is the most likely reason?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The tasks are easy even for weak models</button>
+        <button type="button" class="mcq-opt">The model has seen the answers in training</button>
+        <button type="button" class="mcq-opt">The scores were averaged over several runs</button>
+        <button type="button" class="mcq-opt" data-correct>In many tasks the right result is “nothing changed”</button>
+      </div>
+      <div class="mcq-why" hidden><p>If a refusal is right and only the final state is checked, doing nothing looks like a good refusal. Require an explanation, and always show the do-nothing score.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag apply">Apply</span> On a benchmark with 89 tasks, a team runs its system 20 times and publishes the best result. What happens?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The score is about right, since all runs are real</button>
+        <button type="button" class="mcq-opt" data-correct>The score is several points too high, without any cheating</button>
+        <button type="button" class="mcq-opt">The score is too low, because the runs differ</button>
+        <button type="button" class="mcq-opt">It depends on whether the runs used the same seed</button>
+      </div>
+      <div class="mcq-why" hidden><p>The best of 20 is a lucky run. In this chapter's example it's 5 points above the true 70%. Report the average, and how many runs there were.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag apply">Apply</span> A model has a 50% time horizon of 2 hours. What follows?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">It works for 2 hours before it stops</button>
+        <button type="button" class="mcq-opt">It finishes every task shorter than 2 hours</button>
+        <button type="button" class="mcq-opt" data-correct>Tasks that take a person 2 hours succeed about half the time</button>
+        <button type="button" class="mcq-opt">It is twice as fast as a person</button>
+      </div>
+      <div class="mcq-why" hidden><p>The horizon measures difficulty in human time. For reliable work, look at the 80% or 95% point, which is much shorter.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Two teams report 71% and 78% with the same model on the same benchmark. What is the first thing to compare?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>The scaffolds and settings around the model</button>
+        <button type="button" class="mcq-opt">The number of parameters of the model</button>
+        <button type="button" class="mcq-opt">The dates of the two press releases</button>
+        <button type="button" class="mcq-opt">The programming languages of the two teams</button>
+      </div>
+      <div class="mcq-why" hidden><p>Tools, prompt, retries, effort and budget differ between scaffolds. Epoch AI saw differences of up to 11 to 15% for one and the same model.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag design">Design</span> You want to choose a model for a customer-service agent. How do you use public benchmarks?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Take the winner of the most quoted leaderboard</button>
+        <button type="button" class="mcq-opt">Average the ranks from as many leaderboards as you can</button>
+        <button type="button" class="mcq-opt">Ignore them, since they're all contaminated</button>
+        <button type="button" class="mcq-opt" data-correct>Choose candidates by a similar benchmark, then test them on your own tasks</button>
+      </div>
+      <div class="mcq-why" hidden><p>Public numbers are a sieve. Your own tasks, in your own scaffold and compared in pairs, are the scale.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag design">Design</span> Which check best protects a new suite against free points and impossible tasks?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">A larger number of tasks</button>
+        <button type="button" class="mcq-opt" data-correct>A do-nothing agent and a reference solution</button>
+        <button type="button" class="mcq-opt">A second judge model</button>
+        <button type="button" class="mcq-opt">A tighter time limit</button>
+      </div>
+      <div class="mcq-why" hidden><p>The do-nothing agent should score nothing and the reference solution everything. More tasks with the same faults only give you a more precise wrong number.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag recall">From ch 22</span> Agent A costs 1¢ and fails 10% of the time. B costs 3¢ and fails 5%. A failure costs 60¢. Which is cheaper for each task, all in all?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">A, at 1¢ against 3¢</button>
+        <button type="button" class="mcq-opt" data-correct>B, at 6¢ against 7¢</button>
+        <button type="button" class="mcq-opt">A, at 1.1¢ against 3.2¢</button>
+        <button type="button" class="mcq-opt">Both the same, at 6¢</button>
+      </div>
+      <div class="mcq-why" hidden><p>A: 1 + 0.10 × 60 = 7¢. B: 3 + 0.05 × 60 = 6¢. Once failures have a price, the dearer run can be the cheaper choice.</p></div>
+    </div>
+    <div class="mcq" data-q="10">
+      <p class="mcq-q"><span class="tag recall">From ch 19</span> What tells you most about whether a model has seen a public benchmark in training?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>It scores much lower on new tasks of the same kind and difficulty</button>
+        <button type="button" class="mcq-opt">It answers the questions very quickly</button>
+        <button type="button" class="mcq-opt">It scores above 90% on the benchmark</button>
+        <button type="button" class="mcq-opt">It says that it doesn't know the benchmark</button>
+      </div>
+      <div class="mcq-why" hidden><p>Fresh, comparable tasks are the test. A high score alone can be real skill, and asking the model proves nothing.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>10</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer aloud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details><summary><span class="tag recall">Recall</span> How does SWE-bench get tasks with graders without writing either?</summary>
+      <div><p>It uses the history of open-source projects. An issue describes a problem, and the pull request that solved it contains the fix and new tests. The agent gets the issue and the old code. The tests from the pull request decide: those that failed must pass now, and those that passed must still pass. Only cases where at least one test goes from failing to passing are kept.</p></div></details>
+    <details><summary><span class="tag apply">Apply</span> A benchmark has 200 tasks. You find that 20 are impossible and that a do-nothing agent passes 30 others. A system scores 60%. How good is it on the tasks that measure something?</summary>
+      <div><p>60% is 120 tasks. If it also gets the 30 free ones, 90 passes are left over from the 150 tasks that count: 60%. So here the two faults cancel out by accident. A system at 40% (80 passes) would have 50 of 150, or 33%. The faults squeeze the scale: it runs from 15% to 90% in place of 0% to 100%.</p></div></details>
+    <details><summary><span class="tag apply">Apply</span> A benchmark's authors correct 10% of their tasks. Your agent goes from 61% to 70% without a change. What do you write in the monthly report?</summary>
+      <div><p>That the measuring instrument changed, not the agent. Start a new series under the new version number and don't join the lines. If you can, run last month's agent on the new version too, so that both versions of the agent are on one scale. Then say which failures were the benchmark's fault.</p></div></details>
+    <details><summary><span class="tag design">Design</span> You want to publish a small benchmark for customer-service agents in German. What must it have before anyone should trust it?</summary>
+      <div><p>Tasks from real work, with permission and without personal data. A clear description of what's measured and what isn't. For each task a reference solution that passes, and a check by people who didn't write it. Do-nothing, random and attacking agents that score (nearly) nothing. A grader outside the agent's reach. A private part whose answers are never published, and a canary text in the public part. Several runs per system, with intervals and cost. A version number, a list of corrections, and a plan for when it's full.</p></div></details>
+    <details><summary><span class="tag interview">Interview</span> Your manager wants “one number” for how good our agent is compared with the competition. What do you offer?</summary>
+      <div><p>There's no fair number for that from public tables, because the systems, tasks and budgets differ. Offer a small, honest comparison: the same 100 tasks from our own field, given to our agent and to those competitors that can be tested, graded blind, with cost and time. State the interval. If only one number fits on the slide, take our success rate on real tasks over time. That's what customers feel, and we can improve it.</p></div></details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <p class="muted small">Read in December 2026. This field changes monthly: check a benchmark's own page for its current version before you quote a number.</p>
+  <ul class="sources">
+    <li><strong>Carlos E. Jimenez et al., “SWE-bench: Can Language Models Resolve Real-World GitHub Issues?”</strong> (ICLR 2024).<span class="why">How to harvest tasks and graders from history.</span></li>
+    <li><strong>OpenAI on SWE-bench</strong>: “Introducing SWE-bench Verified” (2024), “Why SWE-bench Verified no longer measures frontier coding capabilities” (February 2026) and “Separating signal from noise in coding evaluations” (July 2026).<span class="why">A benchmark's life in three posts: cleaned, retired, and the successor questioned.</span></li>
+    <li><strong>Epoch AI</strong>: “What skills does SWE-bench Verified evaluate?”, “What does OSWorld tell us about AI's ability to use computers?” and “Why benchmarking is hard” (2025).<span class="why">What's really inside two famous benchmarks, and how much the setup moves a score.</span></li>
+    <li><strong>METR, “Many SWE-bench-Passing PRs Would Not Be Merged into Main”</strong> (March 2026).<span class="why">Passing the grader compared with satisfying the people.</span></li>
+    <li><strong>Thomas Kwa et al. (METR), “Measuring AI Ability to Complete Long Software Tasks”</strong> (2025), with “Time Horizon 1.1” (January 2026) and METR's list of common misreadings.<span class="why">The time-horizon idea and its limits.</span></li>
+    <li><strong>Yuxuan Zhu et al., “Establishing Best Practices for Building Rigorous Agentic Benchmarks”</strong> (2025).<span class="why">The checklist, and the do-nothing agent that passed 38%.</span></li>
+    <li><strong>Hao Wang et al., “How We Broke Top AI Agent Benchmarks”</strong> (Berkeley RDI, April 2026).<span class="why">Full marks without solving a task, and how to prevent it.</span></li>
+    <li><strong>Shivalika Singh et al., “The Leaderboard Illusion”</strong> (2025).<span class="why">Private variants, selective publication and identical copies with different scores.</span></li>
+    <li><strong>The benchmarks themselves</strong>: τ-bench (Yao et al., 2024) and its 2026 corrections, τ²-bench (Barres et al., 2025), WebArena (Zhou et al., 2023), GAIA (Mialon et al., 2023), OSWorld (Xie et al., 2024), AgentBench (Liu et al., 2023), MLE-bench (Chan et al., 2024), AgentDojo (Debenedetti et al., 2024), BrowseComp (Wei et al., 2025), GDPval (OpenAI, 2025), Terminal-Bench 2.0 (2026) and the Berkeley Function-Calling Leaderboard.<span class="why">Each paper's section on how tasks were made and checked is worth more than its table of scores.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-23">
+    <h2 id="recall-23" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>A benchmark score describes a <em>system</em> on <em>somebody's tasks</em> under <em>conditions</em>. Three jumps separate it from your decision.</li>
+      <li>Six questions: source of tasks, what the agent gets, grader, meaning of the number, how many tasks, age.</li>
+      <li>SWE-bench harvests tasks from history and grades with hidden tests. It was cleaned, leaked, filled up and retired by some: benchmarks have a life span.</li>
+      <li>Know what each one looks at: τ-bench the database and reliability, GAIA one short answer, OSWorld a desktop, BFCL calls, AgentDojo attacks.</li>
+      <li>They break in three ways: impossible tasks (a ceiling), free points (a floor), graders that can be fooled. Run a do-nothing agent.</li>
+      <li>Use public scores as a sieve and your own tasks as the scale. Beware of scaffolds, best-of-many and averages.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="23">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="22-cost-and-latency.html"><small>Previous · Chapter 22</small>Cost, latency and efficiency</a>
+    <a class="next" href="24-online-evals.html"><small>Next · Chapter 24</small>From observability to online evals</a>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* Which benchmark is closest to your agent? */
+(function () {
+  var btns = document.querySelectorAll("#closest [data-a]");
+  if (!btns.length) return;
+  var D = {"support": ["a customer-service agent", "τ-bench, or its successor τ²-bench", "Following a policy while talking to a customer, changing the right records, and doing it every time", "Attacks, tone, cost, your own policy and tools", "AgentDojo, for attacks", "τ-bench"], "code": ["a coding assistant", "SWE-bench Pro or Terminal-Bench 2.0; Verified only as a rough check", "Fixing problems in existing code without breaking the tests", "Code that people want to keep, your languages, long projects, working with a developer", "Your own finished pull requests, as SWE-bench did it", "Terminal-Bench 2.0"], "desk": ["an agent that uses a computer", "OSWorld, and WebArena for websites", "Reaching a goal through windows, menus and forms", "Your company's programs, logins and permissions. Part of OSWorld can be solved without the mouse", "A copy of your own two or three most-used programs", "OSWorld"], "research": ["a research assistant", "GAIA or BrowseComp", "Finding a fact that takes many steps, with one right answer", "Whether a long report is balanced, complete and properly sourced", "A rubric for reports, with checked citations (Chapter 14)", "BrowseComp"], "api": ["an agent that calls internal APIs", "BFCL, by category", "Choosing a function and filling in its arguments, and staying quiet if none fits", "Whether the whole job gets done, and your own function descriptions", "τ-bench, for complete jobs with tools", "the BFCL category that matches your calls"]};
+  function render(k) {
+    ["look", "shows", "misses", "add"].forEach(function (f, i) { document.getElementById("cl-" + f).textContent = D[k][i + 1]; });
+    document.getElementById("cl-out").textContent = "For " + D[k][0] + ", start with " + D[k][5] + ". Use it to choose candidates, then test those on your own tasks.";
+    Array.prototype.forEach.call(btns, function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-a") === k ? "true" : "false"); });
+  }
+  Array.prototype.forEach.call(btns, function (b) { b.addEventListener("click", function () { render(b.getAttribute("data-a")); }); });
+})();
+
+/* Time horizon: a falling logistic curve over the logarithm of task length. */
+(function () {
+  var h = document.getElementById("th-h"), j = document.getElementById("th-j");
+  if (!h) return;
+  var STEPS = [5, 10, 15, 30, 60, 120, 180, 240, 480, 960], K = Math.log(4) / Math.log2(6);
+  var btns = document.querySelectorAll("#horizon [data-r]"), rel = 80;
+  function dur(m) {
+    if (m < 1) return Math.round(m * 60) + " seconds";
+    if (m < 90) return (m < 10 ? Math.round(m * 10) / 10 : Math.round(m)) + " minutes";
+    return Math.round(m / 6) / 10 + " hours";
+  }
+  function render() {
+    var H = STEPS[+h.value], J = STEPS[+j.value];
+    var p = 1 / (1 + Math.exp(K * Math.log2(J / H))), r = rel / 100, longest = H / Math.pow(2, Math.log(r / (1 - r)) / K);
+    document.getElementById("th-h-out").textContent = dur(H);
+    document.getElementById("th-j-out").textContent = dur(J);
+    document.getElementById("th-p").textContent = Math.round(100 * p) + "%";
+    document.getElementById("th-l").textContent = dur(longest);
+    document.getElementById("th-rl").textContent = "longest job at " + rel + "% success";
+    document.getElementById("th-out").textContent = "With a 50% horizon of " + dur(H) + ", a job that takes a person " + dur(J) + " succeeds about " + Math.round(100 * p) + "% of the time. If you need " + rel + "%, don't go beyond " + dur(longest) + ".";
+    Array.prototype.forEach.call(btns, function (b) { b.setAttribute("aria-pressed", +b.getAttribute("data-r") === rel ? "true" : "false"); });
+  }
+  Array.prototype.forEach.call(btns, function (b) { b.addEventListener("click", function () { rel = +b.getAttribute("data-r"); render(); }); });
+  h.addEventListener("input", render);
+  j.addEventListener("input", render);
+  render();
+})();
+
+/* Broken tasks squeeze the scale from both ends. */
+(function () {
+  var t = document.getElementById("bk-t"), b = document.getElementById("bk-b"), g = document.getElementById("bk-g");
+  if (!t) return;
+  function render() {
+    var T = +t.value, B = +b.value, G = +g.value, s = G + (100 - B - G) * T / 100, top = 100 - B;
+    document.getElementById("bk-t-out").textContent = T + "%";
+    document.getElementById("bk-b-out").textContent = B + "%";
+    document.getElementById("bk-g-out").textContent = G + "%";
+    document.getElementById("bk-s").textContent = s.toFixed(1) + "%";
+    document.getElementById("bk-lo").textContent = G + "%";
+    document.getElementById("bk-hi").textContent = top + "%";
+    var d = s - T;
+    document.getElementById("bk-out").textContent = "An agent that solves " + T + "% of the sound tasks is reported at " + s.toFixed(1) + "%, " +
+      (Math.abs(d) < 0.05 ? "the same" : Math.abs(d).toFixed(1) + " points too " + (d > 0 ? "high" : "low")) + ". The scale runs from " + G + "% for doing nothing to " + top + "% for a perfect agent.";
+  }
+  [t, b, g].forEach(function (x) { x.addEventListener("input", render); });
+  render();
+})();
+
+/* Does the evidence support the conclusion? */
+(function () {
+  var items = document.querySelectorAll("#claims .aa-item"), out = document.getElementById("cm-out");
+  if (!items.length) return;
+  var picks = {};
+  function summary() {
+    var answered = Object.keys(picks).length, right = 0;
+    Object.keys(picks).forEach(function (k) { if (picks[k]) right++; });
+    out.textContent = answered < items.length ?
+      "Answered " + answered + " of " + items.length + "; " + right + " match so far." :
+      "You matched " + right + " of " + items.length + ". A conclusion can go only as far as the tasks, the system and the number of runs behind it.";
+  }
+  Array.prototype.forEach.call(items, function (item, idx) {
+    var fb = item.querySelector(".aa-fb"), btns = item.querySelectorAll("[data-pick]");
+    Array.prototype.forEach.call(btns, function (b) {
+      b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", function () {
+        var ans = item.getAttribute("data-ans"), ok = b.getAttribute("data-pick") === ans;
+        Array.prototype.forEach.call(btns, function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+        fb.className = "aa-fb " + (ok ? "ok" : "no");
+        fb.textContent = (ok ? "Yes, " : "No, it's ") + (ans === "yes" ? "supported. " : "not supported. ") + item.getAttribute("data-why");
+        picks[idx] = ok;
+        summary();
+      });
+    });
+  });
+})();
+
+/* Best-of-many chart: values at the nearest number of runs. */
+(function () {
+  var wrap = document.getElementById("best-chart");
+  if (!wrap) return;
+  var svg = wrap.querySelector("svg"), hit = document.getElementById("bs-hit"), tip = document.getElementById("bs-tip"), xh = document.getElementById("bs-x");
+  /* average of the best run, [89 tasks, 500 tasks], for 1 to 30 runs */
+  var D = [[70.0, 70.0], [71.6, 70.7], [72.5, 71.0], [73.0, 71.3], [73.4, 71.4], [73.7, 71.6], [73.9, 71.7], [74.1, 71.7], [74.3, 71.8], [74.5, 71.9], [74.6, 71.9], [74.7, 72.0], [74.8, 72.0], [74.9, 72.1], [75.0, 72.1], [75.1, 72.2], [75.2, 72.2], [75.3, 72.2], [75.4, 72.3], [75.4, 72.3], [75.5, 72.3], [75.5, 72.3], [75.6, 72.4], [75.7, 72.4], [75.7, 72.4], [75.8, 72.4], [75.8, 72.4], [75.8, 72.5], [75.9, 72.5], [75.9, 72.5]];
+  function show(evt) {
+    var m = svg.getScreenCTM();
+    if (!m) return;
+    var pt = svg.createSVGPoint(); pt.x = evt.clientX; pt.y = evt.clientY;
+    var n = Math.max(1, Math.min(30, Math.round((pt.matrixTransform(m.inverse()).x - 80) / 17))), x = 80 + n * 17;
+    xh.setAttribute("x1", x); xh.setAttribute("x2", x); xh.setAttribute("visibility", "visible");
+    tip.innerHTML = "<b>best of " + n + '</b><div><span class="sw s1"></span>89 tasks: <strong>' + D[n - 1][0].toFixed(1) + '%</strong></div><div><span class="sw s2"></span>500 tasks: <strong>' + D[n - 1][1].toFixed(1) + "%</strong></div>";
+    tip.hidden = false;
+    var wr = wrap.getBoundingClientRect(), left = evt.clientX - wr.left + wrap.scrollLeft + 14;
+    if (left + 180 > wrap.scrollLeft + wrap.clientWidth) left -= 210;
+    tip.style.left = Math.max(4, left) + "px";
+    tip.style.top = Math.max(8, evt.clientY - wr.top - 30) + "px";
+  }
+  function hide() { tip.hidden = true; xh.setAttribute("visibility", "hidden"); }
+  hit.addEventListener("pointermove", show);
+  hit.addEventListener("pointerdown", show);
+  hit.addEventListener("pointerleave", hide);
+})();
+</script>
+</body>
+</html>

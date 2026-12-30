@@ -38,7 +38,7 @@
     <p class="hero-motto"><span>Trace</span> <b aria-hidden="true">→</b><span class="sr-only"> to </span> <span>Verdict</span></p>
     <p class="lede">An agent run leaves a trace: every model call, tool call, result and decision, from the moment it is invoked to the final answer and whatever it changed in the world. Evaluation is how you turn that trace into a verdict you can trust. This guide starts from zero, with what an agent is, and ends where the research is today. Each chapter covers one idea in depth, with diagrams, interactive examples, recall prompts and a quiz.</p>
     <div class="stat-row">
-      <div class="stat"><b>28</b><span>chapters in 5 parts</span></div>
+      <div class="stat"><b>29</b><span>chapters in 5 parts</span></div>
       <div class="stat"><b>L1 → L5</b><span>newbie to expert</span></div>
       <div class="stat"><b>~26 h</b><span>reading, plus quizzes</span></div>
       <div class="stat"><b id="progress-count">0</b><span>chapters you've marked as explained</span></div>
@@ -141,7 +141,7 @@
   <p class="section-lede">The five parts are five levels, and each one assumes only the levels below it. Nothing is assumed beyond basic programming. Supporting topics such as tokens, sampling, embeddings, statistics and RAG are taught where they're first needed, in dashed “Supporting concept” boxes.</p>
   <figure class="fig">
     <div class="fig-frame">
-      <svg class="dg wide" viewBox="0 0 760 300" role="img" aria-label="A staircase of five levels rising left to right: L1 Foundations, chapters 1 to 5; L2 Graders, chapters 6 to 8; L3 The lifecycle, chapters 9 to 17; L4 Rigour, chapters 18 to 23; L5 Production and research, chapters 24 to 28.">
+      <svg class="dg wide" viewBox="0 0 760 300" role="img" aria-label="A staircase of five levels rising left to right: L1 Foundations, chapters 1 to 5; L2 Graders, chapters 6 to 8; L3 The lifecycle, chapters 9 to 17; L4 Rigour, chapters 18 to 23; L5 Production and research, chapters 24 to 29.">
         <rect class="n-sunken" x="10" y="200" width="140" height="80" rx="6"/>
         <text class="t-caps t-muted" x="22" y="220">L1 · Newbie</text>
         <text class="t-b" x="22" y="240">Foundations</text>
@@ -165,7 +165,7 @@
         <rect class="n-plain n-thick" x="610" y="40" width="140" height="240" rx="6"/>
         <text class="t-caps t-muted" x="622" y="60">L5 · Expert</text>
         <text class="t-b" x="622" y="80">Production, research</text>
-        <text class="t-xs t-muted" x="622" y="98">ch 24–28</text>
+        <text class="t-xs t-muted" x="622" y="98">ch 24–29</text>
 
         <text class="t-sm t-muted" x="750" y="296" text-anchor="end">difficulty rises left to right →</text>
       </svg>
@@ -200,8 +200,8 @@
     </div>
     <div class="card">
       <h4>Interview preparation</h4>
-      <p class="seq">02 → 03 → 04 → 07 → 13 → 14 → 18 → 23 → 26 → 28</p>
-      <p>The concepts interviewers test most: definitions, LLM judges, trajectories, statistics, benchmarks and system design.</p>
+      <p class="seq">02 → 03 → 04 → 07 → 13 → 14 → 18 → 23 → 24 → 26 → 28 → 29</p>
+      <p>The concepts interviewers test most: definitions, LLM judges, trajectories, statistics, benchmarks, production problems and system design.</p>
     </div>
     <div class="card">
       <h4>Research depth</h4>
@@ -260,7 +260,7 @@
       <li class="ch-row is-core" data-ch="20"><a href="chapters/20-eval-environments.html"><span class="ch-num">20</span><span class="ch-name">Evaluation environments</span><span class="ch-when">L4 · 95 min</span><span class="ch-desc">Sandboxes, mocks, record and replay, resettable state, and making runs repeatable.</span></a></li>
       <li class="ch-row" data-ch="21"><a href="chapters/21-safety-and-robustness.html"><span class="ch-num">21</span><span class="ch-name">Safety, security and robustness</span><span class="ch-when">L4 · 90 min</span><span class="ch-desc">Prompt-injection evals, red-teaming, harmful actions and policy compliance.</span></a></li>
       <li class="ch-row" data-ch="22"><a href="chapters/22-cost-and-latency.html"><span class="ch-num">22</span><span class="ch-name">Cost, latency and efficiency</span><span class="ch-when">L4 · 85 min</span><span class="ch-desc">Cost per success, latency percentiles, and the accuracy-versus-cost frontier.</span></a></li>
-      <li class="ch-row" data-ch="23"><div class="ch-link is-soon"><span class="ch-num">23</span><span class="ch-name">The benchmark landscape</span><span class="ch-when">L4 · soon</span><span class="ch-desc">SWE-bench, τ-bench, WebArena, GAIA, OSWorld and others, and how to read a leaderboard.</span></div></li>
+      <li class="ch-row" data-ch="23"><a href="chapters/23-benchmarks.html"><span class="ch-num">23</span><span class="ch-name">The benchmark landscape</span><span class="ch-when">L4 · 80 min</span><span class="ch-desc">SWE-bench, τ-bench, WebArena, GAIA, OSWorld and others, and how to read a leaderboard.</span></a></li>
     </ol>
   </section>
 
@@ -268,11 +268,12 @@
     <h3><span class="eyebrow">Part 5 · L5 · Expert</span> Production and research</h3>
     <p>Evaluating agents in production, building a framework, and the frontier.</p>
     <ol class="ch-list">
-      <li class="ch-row" data-ch="24"><div class="ch-link is-soon"><span class="ch-num">24</span><span class="ch-name">From observability to online evals</span><span class="ch-when">L5 · soon</span><span class="ch-desc">Tracing, sampling live traffic, feedback signals, drift and guardrails.</span></div></li>
-      <li class="ch-row is-core" data-ch="25"><div class="ch-link is-soon"><span class="ch-num">25</span><span class="ch-name">Eval-driven development and CI</span><span class="ch-when">L5 · soon</span><span class="ch-desc">Regression suites, eval gates, the improvement loop, and the tool landscape.</span></div></li>
+      <li class="ch-row" data-ch="24"><a href="chapters/24-online-evals.html"><span class="ch-num">24</span><span class="ch-name">From observability to online evals</span><span class="ch-when">L5 · 100 min</span><span class="ch-desc">Tracing, sampling live traffic, feedback signals, drift and guardrails.</span></a></li>
+      <li class="ch-row is-core" data-ch="25"><a href="chapters/25-eval-driven-development.html"><span class="ch-num">25</span><span class="ch-name">Eval-driven development and CI</span><span class="ch-when">L5 · 100 min</span><span class="ch-desc">Regression suites, eval gates, the improvement loop, and the tool landscape.</span></a></li>
       <li class="ch-row is-core" data-ch="26"><div class="ch-link is-soon"><span class="ch-num">26</span><span class="ch-name">Designing an agentic evaluation framework</span><span class="ch-when">L5 · soon</span><span class="ch-desc">A reference architecture and its open design decisions, written as questions.</span></div></li>
       <li class="ch-row" data-ch="27"><div class="ch-link is-soon"><span class="ch-num">27</span><span class="ch-name">Frontier and research</span><span class="ch-when">L5 · soon</span><span class="ch-desc">Agent-as-a-judge, reward hacking, evaluation awareness, and open problems.</span></div></li>
-      <li class="ch-row" data-ch="28"><div class="ch-link is-soon"><span class="ch-num">28</span><span class="ch-name">Review and interview bank</span><span class="ch-when">L5 · soon</span><span class="ch-desc">Cumulative questions, system design drills, red flags and a review schedule.</span></div></li>
+      <li class="ch-row is-core" data-ch="28"><div class="ch-link is-soon"><span class="ch-num">28</span><span class="ch-name">Production incidents</span><span class="ch-when">L5 · soon</span><span class="ch-desc">Realistic problems to solve yourself, from symptom to cause, fix and prevention.</span></div></li>
+      <li class="ch-row" data-ch="29"><div class="ch-link is-soon"><span class="ch-num">29</span><span class="ch-name">Review and interview bank</span><span class="ch-when">L5 · soon</span><span class="ch-desc">Cumulative questions, system design drills, red flags and a review schedule.</span></div></li>
     </ol>
     <p class="small muted" style="margin-top:12px">Coming at the end: a glossary of every term, and a one-page cheat sheet of the lifecycle map with the metric and grader for each stage.</p>
   </section>

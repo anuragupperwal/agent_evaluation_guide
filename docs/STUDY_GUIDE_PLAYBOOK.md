@@ -584,6 +584,9 @@ Quizzes and content:
 - A term defined precisely in one chapter used loosely in another → keep defined meanings.
 - An arithmetic slip in a model answer → recompute every number.
 - Numbers quoted from memory → hedge and report them.
+- The page reader stopped working in the middle of a chapter → download the public pages with curl and read the passages there. Never fall back on memory.
+- A diagnosis exercise needs every clue checked against the cause: would this instrument really have noticed? In Chapter 24 a "fix" would not have caught the fault it was meant for.
+- Benchmark facts age within months → give the date with every score, and look for the authors' own later corrections.
 
 ---
 

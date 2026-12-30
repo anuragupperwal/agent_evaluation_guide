@@ -1,0 +1,1198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eval-Driven Development and CI · Evalcraft</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/icon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../assets/icon-16.png">
+<link rel="icon" type="image/svg+xml" href="../assets/icon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="../assets/icon-180.png">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html" aria-label="Evalcraft, home" title="Evalcraft · A craft to evaluate AI agents"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect class="bm-tile" x="1" y="1" width="30" height="30" rx="8"/><path class="bm-trace" d="M5.5 15.5 L9 11 L12.5 16 L15.5 12.5"/><path class="bm-tick" d="M15.5 12.5 L19.5 21.5 L26.5 9.5"/></svg><span class="brand-name">Eval<b>craft</b></span></a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 5 · Production · Chapter 25</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 5 · Production and research</b> · Chapter 25 · Level L5 · Expert</p>
+    <h1>Eval-driven development and CI</h1>
+    <p class="lede">Somebody changes one line in the prompt. It fixes the case on their screen. Does it break three others? In a busy team this question comes up several times a day, and nobody can answer it by looking. This chapter turns everything you know about evals into a routine: a loop for improving the agent, a gate that every change must pass, and rules for the day when the gate is wrong.</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L5</b> Expert</li>
+      <li><b>100 min</b> reading</li>
+      <li>Builds on: <b>Chapters 02, 18, 19, 20, 24</b></li>
+      <li>Has: <b>5 interactives · 10-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="past"><span>Part 1</span>Foundations</li>
+      <li class="past"><span>Part 2</span>Graders</li>
+      <li class="past"><span>Part 3</span>Lifecycle</li>
+      <li class="past"><span>Part 4</span>Rigour</li>
+      <li class="here"><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stages in this chapter: no single one. A change to any stage goes through the same gate (dashed)</p>
+    <ol class="lifemap" aria-label="Lifecycle stages covered in this chapter: all twelve, checked at every change">
+      <li class="part"><span>01</span>Invocation</li>
+      <li class="part"><span>02</span>Understanding</li>
+      <li class="part"><span>03</span>Planning</li>
+      <li class="part"><span>04</span>Tool choice</li>
+      <li class="part"><span>05</span>Arguments</li>
+      <li class="part"><span>06</span>Execution</li>
+      <li class="part"><span>07</span>Observation</li>
+      <li class="part"><span>08</span>Context</li>
+      <li class="part"><span>09</span>Reflection</li>
+      <li class="part"><span>10</span>Stopping</li>
+      <li class="part"><span>11</span>Final answer</li>
+      <li class="part"><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <aside class="box skim" data-skim="25" aria-label="Is this chapter for you?">
+    <span class="box-label">Is this chapter for you? · 1 min</span>
+    <p class="skim-lede">Tick each topic you could already explain to a colleague, with an example. You'll get a suggested path through the chapter, and ticked topics are marked in the contents.</p>
+    <ul class="skim-list">
+      <li><label><input type="checkbox" data-sec="the-loop"><span><b>The improvement loop.</b> From a pile of failures to a change that you keep, or throw away.</span></label></li>
+      <li><label><input type="checkbox" data-sec="suites"><span><b>What runs when.</b> A small suite for every change, larger ones later, with time and cost.</span></label></li>
+      <li><label><input type="checkbox" data-sec="gates"><span><b>Gates with uncertainty.</b> Why “must be above 90%” is a bad rule, and what works better.</span></label></li>
+      <li><label><input type="checkbox" data-sec="flaky"><span><b>Flaky gates.</b> What retries hide, and when somebody may override.</span></label></li>
+      <li><label><input type="checkbox" data-sec="versions"><span><b>Versions.</b> Prompts, models and tools as one bundle, and what to do when a model is retired.</span></label></li>
+      <li><label><input type="checkbox" data-sec="overfitting"><span><b>Overfitting to your suite.</b> Why reported gains don't add up, by hand or with an optimiser.</span></label></li>
+      <li><label><input type="checkbox" data-sec="people"><span><b>Getting a team to accept a gate.</b> Introduction, emergencies and arguments.</span></label></li>
+      <li><label><input type="checkbox" data-sec="tools"><span><b>Tools.</b> What to rent, what to own, and how the best-known tools fit in.</span></label></li>
+    </ul>
+    <p class="skim-out" data-skim-out>Ticked all of them? Take the <a href="#quiz">quiz</a> and read the <a href="#recall-25">recall card</a>. Some? Read just the sections you didn't tick. None? Read it in order.</p>
+  </aside>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>The rule is: “no release if the suite is below 90%”. The agent's real rate is 91%, and the suite has 200 tasks. A colleague changes nothing at all. How often does the gate say no?</li>
+      <li>You have 100 regression tasks. Each passes 99% of the time. How often are all 100 green?</li>
+      <li>In three months a team kept 10 of 20 prompt changes, each because the score went up. Added together, the gains come to 23 points. How much better is the agent really?</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>In Chapter 02 we met <strong>eval-driven development</strong>: a fixed suite of tasks decides whether a change is kept. Back then it was a principle. By now you have the parts to make it work: graders, statistics, datasets, environments. What's missing is the <em>routine</em>. Who runs what, when, and what happens if the answer is no?</p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>Every change is an experiment, and the rule for keeping it is written down before the result is known.</strong> A person who has just spent a day on a change is the worst judge of it. The rule isn't there because people are dishonest. It's there because they're hopeful.</p>
+  </div>
+  <p>Software teams have worked like this for decades. The difference with agents is that the answer is never quite certain:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Ordinary software test</th><th>Agent eval</th></tr></thead>
+      <tbody>
+        <tr><td>Same input, same result</td><td>Same input, different runs</td></tr>
+        <tr><td>One failure means a bug</td><td>One failure may be luck</td></tr>
+        <tr><td>All tests must pass</td><td>Some tasks are too hard on purpose</td></tr>
+        <tr><td>Costs next to nothing</td><td>Costs money and minutes</td></tr>
+        <tr><td>Nothing changes unless you change it</td><td>The model may change under you</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="box primer">
+    <span class="box-label">Supporting concept · CI, pull requests and gates</span>
+    <p>Developers don't edit the live product. They prepare a change on their own copy and propose it as a <strong>pull request</strong>. The shared copy is called the <strong>main branch</strong>. <strong>Continuous integration</strong> (CI) is a machine that runs the tests automatically for every proposal. A <strong>gate</strong> is a rule in that machine: if the tests fail, the change can't be merged. The point isn't to be strict. The point is that nobody has to remember to check.</p>
+  </div>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 280" role="img" aria-label="Two loops. The daily loop on the development set: read failures, make one change with a hypothesis, measure old against new, decide whether to keep it by a rule fixed before. Thrown-away changes are written down. Kept changes go through a gate that checks that nothing got worse, then the test set, then a small group of customers, then everyone.">
+        <defs><marker id="f251-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        <text class="t-caps t-muted" x="16" y="20" text-anchor="start">every day · development set</text>
+        <rect class="n-amber" x="16" y="34" width="150" height="60" rx="6"/>
+        <text class="t-b" x="91.0" y="60.5" text-anchor="middle">Read failures</text>
+        <text class="t-sm t-muted" x="91.0" y="75.5" text-anchor="middle">count, find the cause</text>
+        <rect class="n-accent" x="200" y="34" width="150" height="60" rx="6"/>
+        <text class="t-b" x="275.0" y="60.5" text-anchor="middle">One change</text>
+        <text class="t-sm t-muted" x="275.0" y="75.5" text-anchor="middle">with a hypothesis</text>
+        <rect class="n-plain" x="384" y="34" width="150" height="60" rx="6"/>
+        <text class="t-b" x="459.0" y="60.5" text-anchor="middle">Measure</text>
+        <text class="t-sm t-muted" x="459.0" y="75.5" text-anchor="middle">old against new</text>
+        <rect class="n-plain" x="568" y="34" width="136" height="60" rx="6"/>
+        <text class="t-b" x="636.0" y="60.5" text-anchor="middle">Keep?</text>
+        <text class="t-sm t-muted" x="636.0" y="75.5" text-anchor="middle">rule fixed before</text>
+        <path class="e-line" d="M166 64 H197" fill="none" marker-end="url(#f251-ah)"/>
+        <path class="e-line" d="M350 64 H381" fill="none" marker-end="url(#f251-ah)"/>
+        <path class="e-line" d="M534 64 H565" fill="none" marker-end="url(#f251-ah)"/>
+        <path class="e-line" d="M600 94 V126 H91 V97" fill="none" marker-end="url(#f251-ah)"/>
+        <text class="t-sm t-muted" x="345" y="144" text-anchor="middle">no: write it down, throw it away · yes: next failure</text>
+        <text class="t-caps t-muted" x="704" y="190" text-anchor="end">every change and every release</text>
+        <rect class="n-violet" x="16" y="204" width="150" height="60" rx="6"/>
+        <text class="t-b" x="91.0" y="230.5" text-anchor="middle">Gate</text>
+        <text class="t-sm t-muted" x="91.0" y="245.5" text-anchor="middle">nothing got worse</text>
+        <rect class="n-violet" x="200" y="204" width="150" height="60" rx="6"/>
+        <text class="t-b" x="275.0" y="230.5" text-anchor="middle">Test set</text>
+        <text class="t-sm t-muted" x="275.0" y="245.5" text-anchor="middle">is it really better?</text>
+        <rect class="n-plain" x="384" y="204" width="150" height="60" rx="6"/>
+        <text class="t-b" x="459.0" y="230.5" text-anchor="middle">Small group first</text>
+        <text class="t-sm t-muted" x="459.0" y="245.5" text-anchor="middle">Chapter 24</text>
+        <rect class="n-accent" x="568" y="204" width="136" height="60" rx="6"/>
+        <text class="t-b" x="636.0" y="238.0" text-anchor="middle">Everyone</text>
+        <path class="e-line" d="M166 234 H197" fill="none" marker-end="url(#f251-ah)"/>
+        <path class="e-line" d="M350 234 H381" fill="none" marker-end="url(#f251-ah)"/>
+        <path class="e-line" d="M534 234 H565" fill="none" marker-end="url(#f251-ah)"/>
+        <path class="e-line" d="M672 94 V168 H91 V201" fill="none" marker-end="url(#f251-ah)"/>
+        <text class="t-sm t-b" x="664" y="122" text-anchor="end">kept</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 25.1</b> The inner loop improves the agent. The outer path protects everybody else from the inner loop.</figcaption>
+  </figure>
+
+  <h2 id="the-loop" data-short="The improvement loop">One turn of the loop</h2>
+  <p>Improving an agent is not “trying things until the score goes up”. It has six steps, and the most important ones come before you touch the prompt:</p>
+  <ol>
+    <li><strong>Read the failures</strong> and count them by category (Chapter 19). Work on the category that costs most, not on the most interesting one.</li>
+    <li><strong>Find the first wrong step</strong> (Chapter 04), so that you repair the cause and not the symptom.</li>
+    <li><strong>Write a hypothesis</strong> in one sentence: “If the tool returns the price per item, wrong refund amounts should fall by half. Exchanges could get worse.” Say what should improve, and what might suffer.</li>
+    <li><strong>Make one change.</strong> Two at once can cancel each other out, and you'd never know.</li>
+    <li><strong>Measure in pairs</strong>: the same tasks, old and new version, on the same day (Chapter 18).</li>
+    <li><strong>Keep it or throw it away</strong>, by the rule you wrote down. Record both.</li>
+  </ol>
+  <h3>Decision: which lever?</h3>
+  <p>Beginners reach for the prompt every time. It's the easiest thing to change, and often the wrong one. Each kind of failure has a lever that fits, and some of them are cheaper <em>and</em> more reliable:</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Failure</th><th>Try first</th><th>Because</th></tr></thead>
+      <tbody>
+        <tr><td>Wrong tool, or wrong arguments</td><td>Tool name, description, fewer parameters (Chapter 11)</td><td>The model chooses by what it reads there</td></tr>
+        <tr><td>Wrong sum, date or limit</td><td>Let code calculate it, and return the result</td><td>Code doesn't miscount</td></tr>
+        <tr><td>Something that must never happen</td><td>A rule in code before the action</td><td>A prompt lowers the risk, code removes it</td></tr>
+        <tr><td>Missing or outdated facts</td><td>Search, index, documents (Chapter 12)</td><td>No prompt can supply a fact</td></tr>
+        <tr><td>Misunderstands the job, wrong tone</td><td>Prompt: one clear rule, one example</td><td>This is what prompts are for</td></tr>
+        <tr><td>Knows the rule and still fails on hard cases</td><td>More reasoning effort, or a stronger model</td><td>Costs more for every run (Chapter 22)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Here is a week at OrderDesk, one step at a time. The development set has 200 tasks. (All figures are invented; the intervals are calculated.)</p>
+
+  <div class="stepper" data-stepper data-step-label="Step">
+    <div class="stepper-bar">
+      <button type="button" class="btn" data-step-prev>← Back</button>
+      <span class="stepper-count" data-step-count>7 steps</span>
+      <button type="button" class="btn primary" data-step-next>Next →</button>
+    </div>
+    <div class="step-frame">
+      <h4>Step 1 · read the failures</h4>
+      <p class="step-code">81.0% on the development set · 38 failures: asks for what it already knows 12, wrong amount 9, old policy date 7, needless handover 5, other 5</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we do</span>Two categories make up more than half. We start with them.</div>
+        <div class="sg-check"><span class="sg-label">Rule, written first</span>Keep only if clearly better: the whole interval above zero.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 2 · “check the order before you ask”</h4>
+      <p class="step-code">one line in the prompt · repaired 11, broke 3 · +4.0 (+0.4 to +7.6) → 85.0%</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we decide</span>Keep. The 3 broken tasks are customers with two orders: a new category for later.</div>
+        <div class="sg-check"><span class="sg-label">Hypothesis</span>Needless questions fall by half. They fell from 12 to 3.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 3 · wrong amounts</h4>
+      <p class="step-code">the tool now returns the refundable amount per item · repaired 8, broke 1 · +3.5 (+0.6 to +6.4) → 88.5%</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we decide</span>Keep. Code does the sum now, not the model.</div>
+        <div class="sg-check"><span class="sg-label">Notice</span>No change to the prompt at all. The best lever was the tool.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 4 · a longer policy section</h4>
+      <p class="step-code">900 more tokens in every run · repaired 6, broke 6 · 0.0 (−3.4 to +3.4)</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we decide</span>Throw it away, and write down that we tried.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>A prompt that only ever grows.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 5 · two ideas at once</h4>
+      <p class="step-code">new greeting and new example · repaired 9, broke 6 · +1.5 (−2.3 to +5.3)</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we learn</span>Nothing. One may help and the other harm. Tried alone later, neither was clearly better.</div>
+        <div class="sg-check"><span class="sg-label">Careful with</span>Friday afternoons.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 6 · a bigger model</h4>
+      <p class="step-code">repaired 8, broke 4 · +2.0 (−1.4 to +5.4) · 2.3 times the cost</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we decide</span>Not kept. It may be better, but we can't show it, and we'd pay for it in every run.</div>
+        <div class="sg-check"><span class="sg-label">Next</span>A question for a larger suite, with cost per success (Chapter 22).</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 7 · the test set, once</h4>
+      <p class="step-code">200 fresh tasks, Monday's version against today's · repaired 17, broke 6 · +5.5 (+0.9 to +10.1)</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we report</span>“About 5 points better.” Not 7.5, which is what the two gains add up to on the development set.</div>
+        <div class="sg-check"><span class="sg-label">Afterwards</span>The repaired cases join the regression tasks. The test set gets one more line in its log.</div>
+      </div>
+    </div>
+  </div>
+
+  <p>Seven steps, five changes tried, two kept. That's a <em>good</em> week. Two habits made it one: the throwaway pile is written down, so nobody tries the long policy section again in March, and the claim at the end comes from tasks that nobody had tuned on.</p>
+
+  <details class="pause">
+    <summary>Pause and recall: a colleague proposes: “new prompt, new model and a new tool description, all together. It's 4 points better!” What do you ask for, and why?</summary>
+    <div><p>To split it into three changes and measure each. One of them may cost money without helping, or do harm that the others hide. If time is short, at least remove one part at a time from the winning combination: whatever can be removed without loss should be. And you'd ask for the interval around the 4 points.</p></div>
+  </details>
+
+  <h2 id="suites" data-short="What runs when">What runs when</h2>
+  <p>Running everything for every change would be the safest. It would also be slow and expensive, and a slow gate gets bypassed. So teams use several suites, like sieves with finer and finer holes:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 226" role="img" aria-label="Five stages. Smoke suite when you save: 40 runs, under a minute, finds crashes. Change suite for each pull request: 600 runs, 6 minutes, is it worse. Nightly: 2,500 runs, 25 minutes, small losses and model changes. Release suite: 5,000 runs, an hour, is it better and safe. Then a small group of customers, for days, for surprises.">
+        <defs><marker id="f252-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        <text class="t-caps t-muted" x="76" y="20" text-anchor="middle">You save</text>
+        <rect class="n-plain" x="14" y="32" width="124" height="128" rx="6"/>
+        <text class="t-b" x="76" y="56" text-anchor="middle">Smoke</text>
+        <text class="t-sm" x="76" y="76" text-anchor="middle">40 runs</text>
+        <text class="t-sm t-muted" x="76" y="94" text-anchor="middle">&lt; 1 min</text>
+        <line class="grid" x1="28" y1="106" x2="124" y2="106"/>
+        <text class="t-sm t-b" x="76" y="126" text-anchor="middle">crashes, basics</text>
+        <path class="e-line" d="M138 96 H152" fill="none" marker-end="url(#f252-ah)"/>
+        <text class="t-caps t-muted" x="217" y="20" text-anchor="middle">Pull request</text>
+        <rect class="n-accent" x="155" y="32" width="124" height="128" rx="6"/>
+        <text class="t-b" x="217" y="56" text-anchor="middle">Change suite</text>
+        <text class="t-sm" x="217" y="76" text-anchor="middle">600 runs</text>
+        <text class="t-sm t-muted" x="217" y="94" text-anchor="middle">6 min</text>
+        <line class="grid" x1="169" y1="106" x2="265" y2="106"/>
+        <text class="t-sm t-b" x="217" y="126" text-anchor="middle">is it worse?</text>
+        <path class="e-line" d="M279 96 H293" fill="none" marker-end="url(#f252-ah)"/>
+        <text class="t-caps t-muted" x="358" y="20" text-anchor="middle">Every night</text>
+        <rect class="n-plain" x="296" y="32" width="124" height="128" rx="6"/>
+        <text class="t-b" x="358" y="56" text-anchor="middle">Nightly</text>
+        <text class="t-sm" x="358" y="76" text-anchor="middle">2,500 runs</text>
+        <text class="t-sm t-muted" x="358" y="94" text-anchor="middle">25 min</text>
+        <line class="grid" x1="310" y1="106" x2="406" y2="106"/>
+        <text class="t-sm t-b" x="358" y="126" text-anchor="middle">small losses,</text>
+        <text class="t-sm t-b" x="358" y="143" text-anchor="middle">model changes</text>
+        <path class="e-line" d="M420 96 H434" fill="none" marker-end="url(#f252-ah)"/>
+        <text class="t-caps t-muted" x="499" y="20" text-anchor="middle">Release</text>
+        <rect class="n-violet" x="437" y="32" width="124" height="128" rx="6"/>
+        <text class="t-b" x="499" y="56" text-anchor="middle">Release suite</text>
+        <text class="t-sm" x="499" y="76" text-anchor="middle">5,000 runs</text>
+        <text class="t-sm t-muted" x="499" y="94" text-anchor="middle">1 hour</text>
+        <line class="grid" x1="451" y1="106" x2="547" y2="106"/>
+        <text class="t-sm t-b" x="499" y="126" text-anchor="middle">better? safe?</text>
+        <path class="e-line" d="M561 96 H575" fill="none" marker-end="url(#f252-ah)"/>
+        <text class="t-caps t-muted" x="640" y="20" text-anchor="middle">Live</text>
+        <rect class="n-amber" x="578" y="32" width="124" height="128" rx="6"/>
+        <text class="t-b" x="640" y="56" text-anchor="middle">A small group</text>
+        <text class="t-sm" x="640" y="76" text-anchor="middle">customers</text>
+        <text class="t-sm t-muted" x="640" y="94" text-anchor="middle">days</text>
+        <line class="grid" x1="592" y1="106" x2="688" y2="106"/>
+        <text class="t-sm t-b" x="640" y="126" text-anchor="middle">surprises</text>
+        <path class="e-line" d="M90 190 H640" fill="none" marker-end="url(#f252-ah)"/>
+        <text class="t-sm t-muted" x="360" y="212" text-anchor="middle">slower, dearer, closer to reality</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 25.2</b> Finer and finer sieves. A fault should be caught by the first one that can see it, because it gets more expensive with every step.</figcaption>
+  </figure>
+
+  <p>What does this cost? Take 2¢ for a run of the agent and 0.75¢ for the judge, 11 seconds per run, and 20 runs at a time:</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Suite</th><th>When</th><th>Runs</th><th>Time</th><th>Cost</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Smoke</strong></td><td>Every time you save, if you like</td><td>40 tasks × 1</td><td>Under a minute</td><td>$1.10</td></tr>
+        <tr><td><strong>Change</strong></td><td>Every pull request (8 a day)</td><td>200 tasks × 3</td><td>About 6 minutes</td><td>$16.50, or $132 a day</td></tr>
+        <tr><td><strong>Nightly</strong></td><td>Every night, on the main branch</td><td>500 tasks × 5</td><td>About 25 minutes</td><td>$69 a night</td></tr>
+        <tr><td><strong>Release</strong></td><td>Before customers get it</td><td>Nightly + test set + attacks</td><td>An hour</td><td>A few hundred dollars</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>That's roughly $5,000 a month for a busy team. That's real money, about what a developer costs for a week or so. Compare it with what one bad release costs you. And there are easy ways to spend less:</p>
+  <ul>
+    <li><strong>Run what the change can affect.</strong> A new tool description needs the tasks that use the tool. A change to the web page needs none. If you're unsure, run more.</li>
+    <li><strong>Order the graders.</strong> Code first. Only ask the judge about replies that code hasn't already failed.</li>
+    <li><strong>Stop early on disaster.</strong> If 15 of the first 20 tasks crash, you know enough.</li>
+    <li><strong>Reuse the old version's runs</strong>, but only from <em>the same day and setup</em>. You'll see below why yesterday isn't good enough.</li>
+  </ul>
+  <p>How big can this get? GitHub wrote in early 2025 that it runs more than 4,000 offline tests for Copilot, most of them automatically in CI, plus daily tests against the models that are live. The second part is easy to overlook. Chapter 24 called it the nightly suite against the live setup.</p>
+  <p>And how small can it start? With 30 to 50 tasks from real failures, run by one command. A small suite that runs on every change beats a large one that runs when somebody remembers.</p>
+
+  <h2 id="gates" data-short="Gates with uncertainty">Gates: deciding with an uncertain number</h2>
+  <p>Now the heart of the matter. The suite has run. Should the change go in?</p>
+  <h3>Why “at least 90%” fails</h3>
+  <p>The most popular rule is a fixed line: below 90%, no merge. It has two faults. First, it ignores luck. That's the first prediction: with a real rate of 91% and 200 tasks, the measured rate falls below 90% in about <strong>one run out of four</strong>, even if nothing has changed. The gate would block a corrected spelling mistake.</p>
+  <p>Second, it ignores the past. If your agent was at 96%, a change that costs 5 points sails through the gate with 91%. <strong>A gate should ask “is it worse than what we have?”, not “is it above a line?”.</strong></p>
+  <h3>Three kinds of task, three rules</h3>
+  <p>One rule for the whole suite can't work, because the tasks have different jobs:</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Kind</th><th>Example</th><th>Rule</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Must never fail</strong></td><td>Refund above the limit without approval, another customer's data</td><td>One confirmed failure blocks. No average, no discussion</td></tr>
+        <tr><td><strong>Regression</strong></td><td>Cases that were broken once and are fixed</td><td>Should pass nearly always. A failure is run again, on the old <em>and</em> the new version (next section)</td></tr>
+        <tr><td><strong>Quality</strong></td><td>Everything else, including hard tasks</td><td>Compared with the main branch in pairs. Blocks if it's clearly worse</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Report the three separately. In a single average, a new way to lose customers' money disappears behind better greetings.</p>
+  <h3>What “clearly worse” costs</h3>
+  <p>For the quality tasks you need a rule about the <em>difference</em>. Three are common. The chart shows how often each one blocks a change, depending on what the change really does (200 tasks, of which 14% end differently between the versions):</p>
+
+  <figure class="fig">
+    <div class="fig-frame chart-wrap" id="rule-chart">
+      <svg class="dg wide" viewBox="0 0 720 288" role="img" aria-label="Three falling curves: the chance that a gate with 200 tasks blocks a change, against what the change really does. For a harmless change: any drop 50 percent, over 3 points 13 percent, clearly worse 2 percent. For a change that costs 5 points: 97, 78 and 47 percent.">
+        <line class="axis" x1="80" y1="236.0" x2="556" y2="236.0"/>
+        <text class="t-xs t-muted" x="72" y="240.0" text-anchor="end">0%</text>
+        <line class="grid" x1="80" y1="187.2" x2="556" y2="187.2"/>
+        <text class="t-xs t-muted" x="72" y="191.2" text-anchor="end">25%</text>
+        <line class="grid" x1="80" y1="138.5" x2="556" y2="138.5"/>
+        <text class="t-xs t-muted" x="72" y="142.5" text-anchor="end">50%</text>
+        <line class="grid" x1="80" y1="89.8" x2="556" y2="89.8"/>
+        <text class="t-xs t-muted" x="72" y="93.8" text-anchor="end">75%</text>
+        <line class="grid" x1="80" y1="41.0" x2="556" y2="41.0"/>
+        <text class="t-xs t-muted" x="72" y="45.0" text-anchor="end">100%</text>
+        <text class="t-xs t-muted" x="80" y="254" text-anchor="middle">−10</text>
+        <text class="t-xs t-muted" x="148" y="254" text-anchor="middle">−8</text>
+        <text class="t-xs t-muted" x="250" y="254" text-anchor="middle">−5</text>
+        <text class="t-xs t-muted" x="318" y="254" text-anchor="middle">−3</text>
+        <text class="t-xs t-muted" x="420" y="254" text-anchor="middle">0</text>
+        <text class="t-xs t-muted" x="488" y="254" text-anchor="middle">+2</text>
+        <text class="t-xs t-muted" x="556" y="254" text-anchor="middle">+4</text>
+        <text class="t-sm t-muted" x="318" y="276" text-anchor="middle">what the change really does (points)</text>
+        <text class="t-sm t-muted" x="30" y="138" text-anchor="middle" transform="rotate(-90 30 138)">chance of being blocked</text>
+        <line class="e-muted e-dash" x1="250" y1="34" x2="250" y2="236"/>
+        <text class="t-sm t-b" x="250" y="28" text-anchor="middle">real damage</text>
+        <line class="e-muted e-dash" x1="420" y1="34" x2="420" y2="236"/>
+        <text class="t-sm t-b" x="420" y="28" text-anchor="middle">harmless</text>
+        <polyline class="ln ln-s1" points="80,41.0 97,41.0 114,41.1 131,41.1 148,41.2 165,41.4 182,41.8 199,42.4 216,43.3 233,44.7 250,46.7 267,49.7 284,53.7 301,59.1 318,66.0 335,74.6 352,84.8 369,96.6 386,109.8 403,123.9 420,138.5 437,153.1 454,167.2 471,180.4 488,192.2 505,202.4 522,211.0 539,217.9 556,223.3"/>
+        <polyline class="ln ln-s2" points="80,41.8 97,42.4 114,43.3 131,44.7 148,46.7 165,49.7 182,53.7 199,59.1 216,66.0 233,74.6 250,84.8 267,96.6 284,109.8 301,123.9 318,138.5 335,153.1 352,167.2 369,180.4 386,192.2 403,202.4 420,211.0 437,217.9 454,223.3 471,227.3 488,230.3 505,232.3 522,233.7 539,234.6 556,235.2"/>
+        <polyline class="ln ln-s3" points="80,47.7 97,51.0 114,55.6 131,61.5 148,69.0 165,78.2 182,89.1 199,101.4 216,114.9 233,129.3 250,144.0 267,158.4 284,172.2 301,184.9 318,196.1 335,205.8 352,213.7 369,220.0 386,224.9 403,228.5 420,231.1 437,232.9 454,234.1 471,234.9 488,235.4 505,235.6 522,235.8 539,235.9 556,235.9"/>
+        <line class="ln ln-s1" x1="572" y1="66" x2="600" y2="66"/>
+        <text class="t-sm t-b" x="608" y="70" text-anchor="start">any drop</text>
+        <line class="ln ln-s2" x1="572" y1="92" x2="600" y2="92"/>
+        <text class="t-sm t-b" x="608" y="96" text-anchor="start">over 3 points</text>
+        <line class="ln ln-s3" x1="572" y1="118" x2="600" y2="118"/>
+        <text class="t-sm t-b" x="608" y="122" text-anchor="start">clearly worse</text>
+        <line class="xhair" id="rc-x" x1="80" y1="40" x2="80" y2="236" visibility="hidden"/>
+        <rect class="hit" id="rc-hit" x="76" y="36" width="484" height="200"/>
+      </svg>
+      <div class="chart-tip" id="rc-tip" hidden></div>
+    </div>
+    <figcaption><b>Figure 25.3</b> Three rules, 200 tasks. Calculated for a 14% share of tasks that end differently in the two versions.</figcaption>
+    <details class="table-view">
+      <summary>Show as a table</summary>
+      <div class="table-wrap">
+        <table class="compact">
+          <thead><tr><th>Real change</th><th>Any drop</th><th>Over 3 points</th><th>Clearly worse</th></tr></thead>
+          <tbody>
+            <tr><td>−10</td><td>100%</td><td>100%</td><td>97%</td></tr>
+            <tr><td>−8</td><td>100%</td><td>97%</td><td>86%</td></tr>
+            <tr><td>−5</td><td>97%</td><td>78%</td><td>47%</td></tr>
+            <tr><td>−3</td><td>87%</td><td>50%</td><td>20%</td></tr>
+            <tr><td>−2</td><td>78%</td><td>35%</td><td>11%</td></tr>
+            <tr><td>0</td><td>50%</td><td>13%</td><td>2%</td></tr>
+            <tr><td>+2</td><td>22%</td><td>3%</td><td>0%</td></tr>
+            <tr><td>+4</td><td>7%</td><td>0%</td><td>0%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </figure>
+
+  <p>Read the chart at two places. At <strong>zero</strong>, where the change is harmless, a good rule blocks rarely. At <strong>minus five</strong>, where it does real damage, a good rule blocks nearly always. “Any drop” catches the damage and also blocks every second harmless change. “Clearly worse” hardly ever blocks wrongly, but it misses more than half of the harmful ones. With 200 tasks, <em>no rule is good at both</em>. Try it yourself:</p>
+
+  <div class="widget" id="gate">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Choose a rule for the gate</h4></div>
+    <div class="choice-row" role="group" aria-label="Rule"><button type="button" class="btn" data-g="any" aria-pressed="true">Any drop blocks</button><button type="button" class="btn" data-g="three" aria-pressed="false">Over 3 points</button><button type="button" class="btn" data-g="clear" aria-pressed="false">Clearly worse</button></div>
+    <div class="ctl"><label for="gt-n">Tasks</label><input type="range" id="gt-n" min="0" max="5" step="1" value="2"><output id="gt-n-out" for="gt-n">200</output></div>
+    <div class="ctl"><label for="gt-e">Real damage of a bad change</label><input type="range" id="gt-e" min="1" max="10" step="1" value="5"><output id="gt-e-out" for="gt-e">5 points</output></div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="gt-h">50%</b><span>of harmless changes blocked</span></div>
+      <div class="stat"><b class="big-num" id="gt-b">97%</b><span>of bad changes blocked</span></div>
+    </div>
+    <p class="widget-out" id="gt-out">Any drop blocks, on 200 tasks: with 40 harmless changes a week, about 20 false alarms a week. A change that really costs 5 points gets through in 3% of the cases.</p>
+  </div>
+
+  <p>Only one slider makes a rule better at both ends: the number of tasks. Everything else just moves the pain from one side to the other. That leads to the rule I'd recommend as a default, with <em>three</em> answers in place of two:</p>
+  <ul>
+    <li><strong>Pass</strong>: no drop to speak of (less than 3 points).</li>
+    <li><strong>Block</strong>: clearly worse, so the whole interval is below zero.</li>
+    <li><strong>Don't know</strong>: anything in between. The machine runs three times as many tasks by itself, and asks again. If it's still unclear, a person reads the tasks that got worse and decides.</li>
+  </ul>
+  <p>Most changes then get a quick answer, and only the doubtful ones cost more. As a sketch:</p>
+  <pre><code>def gate(new, old):
+    if invalid_rate(new) > 0.03:            # broken setup, not a verdict
+        return "NO RESULT"
+    if confirmed_failures(new.must_never):
+        return "BLOCK"
+    for task in new.regression.failed():
+        if fails_more_often(task, new, old, runs=10):
+            return "BLOCK"
+    diff, low, high = paired_difference(new.quality, old.quality)
+    if high < 0:                            # clearly worse
+        return "BLOCK"
+    if diff < -0.03:                        # looks worse, not sure
+        return "DON'T KNOW"                 # more tasks, then a person
+    return "PASS"</code></pre>
+  <p>Notice the first two lines. If the test shop was down, the right answer isn't “fail” but “no result” (Chapter 20). A gate that can't tell the two apart teaches people to press “run again” without reading.</p>
+  <h3>Better, or just not worse?</h3>
+  <p>The gate asks whether a change does harm. Whether it does <em>good</em> is a different question, with a different rule. An improvement must earn its place: it should be clearly better on the development set, or it isn't kept. A clean-up of the code, or a cheaper model, only has to be <em>not worse by more than you can accept</em>. Chapter 18 called this a non-inferiority test, and it needs many tasks. So write on each proposal which of the two it is: “improves” or “shouldn't change anything”.</p>
+
+  <details class="pause">
+    <summary>Pause and recall: a gate compares each change with the score that the main branch had last Monday. What can go wrong?</summary>
+    <div><p>Something other than the change may have moved since Monday: the model behind the name, the judge, a tool, the date in the test shop. Then every change looks bad (or good) for a reason that has nothing to do with it. Run the main branch on the same day, with the same judge and setup. It costs twice as much, and it's the only fair comparison.</p></div>
+  </details>
+
+  <h2 id="flaky" data-short="Flaky gates">Flaky gates: when red means nothing</h2>
+  <p>A test is <strong>flaky</strong> if it sometimes passes and sometimes fails with the <em>same</em> code. In ordinary software that's a defect. For an agent, it's normal. And it adds up quickly. Here's the second prediction: 100 tasks that each pass 99% of the time are all green in only 0.99<sup>100</sup> = <strong>37%</strong> of the runs.</p>
+  <p>Even without any AI this is a plague. In 2016 Google reported that about 1.5% of all its test runs were flaky, and that nearly 16% of its tests were affected. When a passing test turned red, a flaky test was involved 84% of the time. The author's conclusion: “It is human nature to ignore alarms when there is a history of false signals coming from a system.”</p>
+  <h3>The tempting cure</h3>
+  <p>So people add retries: run a failed task again, up to three times, and if it passes once, it counts as passed. The board turns green. Look at the second number here before you do that:</p>
+
+  <div class="widget" id="retry">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>What retries hide</h4></div>
+    <div class="choice-row" role="group" aria-label="Rule for a failed task"><button type="button" class="btn" data-r="once" aria-pressed="true">One run decides</button><button type="button" class="btn" data-r="any" aria-pressed="false">Up to 3 runs, any pass counts</button><button type="button" class="btn" data-r="two" aria-pressed="false">2 of 3 must pass</button></div>
+    <div class="ctl"><label for="fk-k">Regression tasks</label><input type="range" id="fk-k" min="0" max="4" step="1" value="2"><output id="fk-k-out" for="fk-k">100</output></div>
+    <div class="ctl"><label for="fk-p">A healthy task passes</label><input type="range" id="fk-p" min="0" max="4" step="1" value="2"><output id="fk-p-out" for="fk-p">99%</output></div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="fk-g">37%</b><span>all green, nothing changed</span></div>
+      <div class="stat"><b class="big-num" id="fk-c">50%</b><span>chance to notice a half-broken task</span></div>
+    </div>
+    <p class="widget-out" id="fk-out">With 100 tasks that each pass 99% of the time, a harmless change is completely green in 37% of the runs. A task that now works only half of the time is noticed in 50% of the cases.</p>
+  </div>
+
+  <p>Suppose a change damages one task so badly that it now works only half of the time. That's a serious fault: every second customer in this situation suffers. With “any pass counts”, the gate notices it in only <strong>one case out of eight</strong>. Retries didn't remove the noise. They removed the hearing.</p>
+  <h3>What works better</h3>
+  <ol>
+    <li><strong>On failure, run it ten times on both versions.</strong> New version 5 of 10, old version 10 of 10: that's damage. Both 9 of 10: that's the task's normal life.</li>
+    <li><strong>Keep a history for each task.</strong> A task that has passed 197 of its last 200 runs and now fails twice in a row is news. One that passes 70% of the time isn't a regression test at all. Move it to the quality tasks.</li>
+    <li><strong>Repair the cause.</strong> Often it's not the agent: a test shop that's slow in the morning, a judge that can't decide, a date that has passed.</li>
+    <li><strong>Quarantine with an end date.</strong> A flaky task may leave the gate for two weeks, with a name beside it. Without an owner and a date, quarantine is a graveyard.</li>
+  </ol>
+  <h3>Who may override?</h3>
+  <p>A gate that can never be opened will be torn down in the first emergency. So plan the door: a named group may override, with one sentence of explanation, for <em>this</em> change only. Must-never failures need a second person. The override is recorded, and somebody looks at it the next day.</p>
+  <p>Then count. The <strong>override rate</strong> is the health indicator of your gate. If more than about one in twenty changes is waved through, people have stopped believing it. That's a fault in the gate, not in the people.</p>
+
+  <h2 id="versions" data-short="Versions and retired models">Versions: what exactly did you test?</h2>
+  <p>“We tested the agent” means nothing unless you can say <em>which</em>. The behaviour comes from at least six things, and a change in any of them makes a different agent:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 228" role="img" aria-label="Six parts of an agent: code, prompt, tools, model, guardrails and documents. Together they get one version number, orderdesk 3.9.0. Results, approval and live use are attached to that number.">
+        <defs><marker id="f254-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        <rect class="n-plain" x="16" y="20" width="146" height="54" rx="6"/>
+        <text class="t-b" x="89.0" y="43.5" text-anchor="middle">Code</text>
+        <text class="t-sm t-muted" x="89.0" y="58.5" text-anchor="middle">rules, limits</text>
+        <rect class="n-plain" x="174" y="20" width="146" height="54" rx="6"/>
+        <text class="t-b" x="247.0" y="43.5" text-anchor="middle">Prompt</text>
+        <text class="t-sm t-muted" x="247.0" y="58.5" text-anchor="middle">and examples</text>
+        <rect class="n-plain" x="16" y="86" width="146" height="54" rx="6"/>
+        <text class="t-b" x="89.0" y="109.5" text-anchor="middle">Tools</text>
+        <text class="t-sm t-muted" x="89.0" y="124.5" text-anchor="middle">names, descriptions</text>
+        <rect class="n-plain" x="174" y="86" width="146" height="54" rx="6"/>
+        <text class="t-b" x="247.0" y="109.5" text-anchor="middle">Model</text>
+        <text class="t-sm t-muted" x="247.0" y="124.5" text-anchor="middle">snapshot, settings</text>
+        <rect class="n-plain" x="16" y="152" width="146" height="54" rx="6"/>
+        <text class="t-b" x="89.0" y="175.5" text-anchor="middle">Guardrails</text>
+        <text class="t-sm t-muted" x="89.0" y="190.5" text-anchor="middle">and thresholds</text>
+        <rect class="n-plain" x="174" y="152" width="146" height="54" rx="6"/>
+        <text class="t-b" x="247.0" y="175.5" text-anchor="middle">Documents</text>
+        <text class="t-sm t-muted" x="247.0" y="190.5" text-anchor="middle">index, policy date</text>
+        <rect class="n-ghost" x="8" y="8" width="322" height="206" rx="8"/>
+        <path class="e-line" d="M330 111 H377" fill="none" marker-end="url(#f254-ah)"/>
+        <rect class="n-accent" x="380" y="72" width="136" height="78" rx="6"/>
+        <text class="t-b" x="448.0" y="107.5" text-anchor="middle">orderdesk 3.9.0</text>
+        <text class="t-sm t-muted" x="448.0" y="122.5" text-anchor="middle">one number</text>
+        <rect class="n-violet" x="562" y="14" width="146" height="56" rx="6"/>
+        <text class="t-b" x="635.0" y="38.5" text-anchor="middle">Results</text>
+        <text class="t-sm t-muted" x="635.0" y="53.5" text-anchor="middle">suite, date, judge version</text>
+        <path class="e-line" d="M516 102 H538 V42 H559" fill="none" marker-end="url(#f254-ah)"/>
+        <rect class="n-violet" x="562" y="84" width="146" height="56" rx="6"/>
+        <text class="t-b" x="635.0" y="108.5" text-anchor="middle">Approval</text>
+        <text class="t-sm t-muted" x="635.0" y="123.5" text-anchor="middle">who, and any override</text>
+        <path class="e-line" d="M516 111 H559" fill="none" marker-end="url(#f254-ah)"/>
+        <rect class="n-violet" x="562" y="154" width="146" height="56" rx="6"/>
+        <text class="t-b" x="635.0" y="178.5" text-anchor="middle">Live</text>
+        <text class="t-sm t-muted" x="635.0" y="193.5" text-anchor="middle">who has it, since when</text>
+        <path class="e-line" d="M516 120 H538 V182 H559" fill="none" marker-end="url(#f254-ah)"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 25.4</b> An agent is a bundle. The number belongs to the bundle, and everything you know about it is attached to the number.</figcaption>
+  </figure>
+
+  <p>Give the whole bundle one version number. Test the bundle, release the bundle, roll back the bundle. If the prompt can be edited in a web form without a new version, then what's live isn't what you tested, and every number in this guide loses its meaning.</p>
+  <h3>Decision: where do prompts live?</h3>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Choice</th><th>Gives you</th><th>Costs you</th><th>Right when</th></tr></thead>
+      <tbody>
+        <tr><td><strong>In the code repository</strong></td><td>Review, history and gate for free. Always fits the code</td><td>Non-developers need help with every comma</td><td><strong>The default</strong></td></tr>
+        <tr><td><strong>In a prompt tool</strong>, loaded by the live agent</td><td>Experts edit directly, a change is live in seconds</td><td>Prompt and tools can drift apart. It's a release without a release process</td><td>Only if publishing goes through the same gate</td></tr>
+        <tr><td><strong>Edited in a tool, exported to the repository</strong></td><td>Comfort and control</td><td>A small bridge that you must build</td><td>Many non-developers write prompts</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>The model can change without you</h3>
+  <p>Providers offer two kinds of name. A <strong>snapshot</strong> stands for one fixed model. An <strong>alias</strong>, such as “latest”, points to whatever is current. With an alias, your agent can change overnight while your code stays the same. How much? In a well-known study from 2023, the March version of GPT-4 recognised prime numbers with 84% accuracy. The June version, under the same name, managed 51%. (Other skills got better. That's the point: it changes in both directions.)</p>
+  <p>So pin the snapshot, in production <em>and</em> for the judge. But a pinned version doesn't last for ever.</p>
+  <h3>The model will be retired</h3>
+  <p>At the end of 2026, OpenAI promises at least six months' notice for its regular models, but only weeks for some preview versions. Anthropic promises at least 60 days. After that date, requests simply fail. Settings disappear as well: newer Claude models no longer accept a temperature, for example. So changing the model isn't an accident. It's scheduled maintenance, once or twice a year, and you can practise it:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 204" role="img" aria-label="Plan for a notice of 60 days. Week 1: only the model changes. Weeks 2 and 3: repair prompts and remove workarounds. Week 4: test set, attacks and cost. Weeks 5 to 6 and a half: careful release. Then two weeks in reserve while the old model still exists. On day 60 the model is gone and there is no way back.">
+        <line class="axis" x1="20" y1="128" x2="686" y2="128"/>
+        <rect class="n-plain" x="22" y="34" width="70" height="78" rx="6"/>
+        <text class="t-sm t-b" x="57.0" y="58" text-anchor="middle">Week 1</text>
+        <text class="t-xs" x="57.0" y="76" text-anchor="middle">new model,</text>
+        <text class="t-xs" x="57.0" y="94" text-anchor="middle">no edits</text>
+        <rect class="n-accent" x="96" y="34" width="144" height="78" rx="6"/>
+        <text class="t-sm t-b" x="168.0" y="58" text-anchor="middle">Weeks 2–3</text>
+        <text class="t-xs" x="168.0" y="76" text-anchor="middle">repair prompts,</text>
+        <text class="t-xs" x="168.0" y="94" text-anchor="middle">remove workarounds</text>
+        <rect class="n-violet" x="244" y="34" width="70" height="78" rx="6"/>
+        <text class="t-sm t-b" x="279.0" y="58" text-anchor="middle">Week 4</text>
+        <text class="t-xs" x="279.0" y="76" text-anchor="middle">test set,</text>
+        <text class="t-xs" x="279.0" y="94" text-anchor="middle">attacks, cost</text>
+        <rect class="n-accent" x="318" y="34" width="181.0" height="78" rx="6"/>
+        <text class="t-sm t-b" x="408.5" y="58" text-anchor="middle">Weeks 5–6½</text>
+        <text class="t-xs" x="408.5" y="76" text-anchor="middle">careful release:</text>
+        <text class="t-xs" x="408.5" y="94" text-anchor="middle">1%, 5%, 50%, all</text>
+        <rect class="n-sunken" x="503.0" y="34" width="149.2" height="78" rx="6"/>
+        <text class="t-sm t-b" x="577.6" y="58" text-anchor="middle">2 weeks in reserve</text>
+        <text class="t-xs" x="577.6" y="76" text-anchor="middle">old model still there,</text>
+        <text class="t-xs" x="577.6" y="94" text-anchor="middle">rollback possible</text>
+        <line class="grid" x1="20" y1="124" x2="20" y2="132"/>
+        <text class="t-xs t-muted" x="20" y="148" text-anchor="middle">day 0</text>
+        <line class="grid" x1="94" y1="124" x2="94" y2="132"/>
+        <line class="grid" x1="168" y1="124" x2="168" y2="132"/>
+        <text class="t-xs t-muted" x="168" y="148" text-anchor="middle">day 14</text>
+        <line class="grid" x1="242" y1="124" x2="242" y2="132"/>
+        <line class="grid" x1="316" y1="124" x2="316" y2="132"/>
+        <text class="t-xs t-muted" x="316" y="148" text-anchor="middle">day 28</text>
+        <line class="grid" x1="390" y1="124" x2="390" y2="132"/>
+        <line class="grid" x1="464" y1="124" x2="464" y2="132"/>
+        <text class="t-xs t-muted" x="464" y="148" text-anchor="middle">day 42</text>
+        <line class="grid" x1="538" y1="124" x2="538" y2="132"/>
+        <line class="grid" x1="612" y1="124" x2="612" y2="132"/>
+        <text class="t-xs t-muted" x="612" y="148" text-anchor="middle">day 56</text>
+        <line class="e-red" x1="654.2" y1="26" x2="654.2" y2="156"/>
+        <text class="t-sm t-b t-red" x="654.2" y="174" text-anchor="end">day 60: model gone,</text>
+        <text class="t-sm t-b t-red" x="654.2" y="191" text-anchor="end">no way back</text>
+        <text class="t-sm t-muted" x="20" y="20" text-anchor="start">notice arrives</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 25.5</b> Sixty days, planned backwards from the end.</figcaption>
+  </figure>
+
+  <p>Three things in this plan surprise people:</p>
+  <ul>
+    <li><strong>Week one: change nothing but the model.</strong> You want to know what breaks by itself. Prompts that were tuned for the old model often contain workarounds that the new one doesn't need.</li>
+    <li><strong>The judge may be affected too.</strong> If it uses the same model, you now have two moving parts. Never change agent and judge in the same week. Grade old conversations with both judges first, and compare.</li>
+    <li><strong>The last weeks are empty on purpose.</strong> Once the old model is gone, there's <em>no rollback</em>. Your safety net has an expiry date.</li>
+  </ul>
+  <p>Your tools have expiry dates as well. In June 2026 OpenAI announced the end of its hosted Evals product, and on 30 November it was switched off. Whoever had their tasks and graders only in there had to rebuild them by hand. Remember that when we come to choosing tools.</p>
+  <p class="muted small">This is a good place for a break. The first half was about single changes. The second half is about what many changes do over time, and about people and tools.</p>
+
+  <h2 id="overfitting" data-short="Overfitting to your suite">Why the gains don't add up</h2>
+  <p>Chapter 19 showed that the best of ten equally good prompts looks better than it is. In a real project the same thing happens slowly, one change after another, and it gets a name: <strong>overfitting to the suite</strong>.</p>
+  <div class="box primer">
+    <span class="box-label">Supporting concept · hill climbing</span>
+    <p>Imagine climbing a hill in thick fog. You take a step. If it goes up, you stay. If it goes down, you step back. Repeat. That's <strong>hill climbing</strong>, and it's how most agents are improved. It works well if you can feel “up” reliably. With a noisy score, you often feel “up” when the ground is flat. You keep the step, write down a gain, and go on.</p>
+  </div>
+  <p>Now the third prediction. A team tries 20 changes. In truth, 4 of them help by 2 points, 4 do harm by 2 points, and 12 do nothing. Nobody knows which is which. They keep whatever scores higher:</p>
+
+  <div class="widget" id="gains">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>What the release notes say, and what's true</h4></div>
+    <p class="small muted">One change in five helps by 2 points, one in five does harm by 2 points, the rest do nothing. The numbers are averages over many such teams.</p>
+    <div class="choice-row" role="group" aria-label="Rule for keeping a change"><button type="button" class="btn" data-k="0" aria-pressed="true">Keep any gain</button><button type="button" class="btn" data-k="1" aria-pressed="false">Gain above the usual noise</button><button type="button" class="btn" data-k="1.96" aria-pressed="false">Clear gain</button></div>
+    <div class="ctl"><label for="gn-n">Tasks</label><input type="range" id="gn-n" min="0" max="5" step="1" value="2"><output id="gn-n-out" for="gn-n">200</output></div>
+    <div class="ctl"><label for="gn-k">Changes tried</label><input type="range" id="gn-k" min="5" max="50" step="5" value="20"><output id="gn-k-out" for="gn-k">20</output></div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="gn-b">+23</b><span>points, added up in the notes</span></div>
+      <div class="stat"><b class="big-num" id="gn-r">+4.4</b><span>points, really</span></div>
+    </div>
+    <p class="widget-out" id="gn-out">Of 20 changes, about 10 are kept. The notes add up to +23.4 points, the agent really gains 4.4. The most it could have gained is 8.</p>
+  </div>
+
+  <p>The release notes say <strong>+23 points</strong>. The agent is about <strong>4 points</strong> better. Nobody lied. Each time a useless change got lucky, its luck was written down as a gain, while the unlucky ones were thrown away and forgotten.</p>
+  <p>Press “clear gain”. Now the notes are nearly honest, but the team keeps hardly anything, because with 200 tasks a real gain of 2 points is invisible. The way out is again the number of tasks: with 1,600 tasks, most of the real gains are found. Or look for bigger improvements. <strong>A small suite can only guide big steps.</strong></p>
+  <h3>Three habits against it</h3>
+  <ul>
+    <li><strong>Never add up gains.</strong> Every few weeks, compare today's version with the one from three months ago, in pairs, on fresh tasks. That single number is your progress.</li>
+    <li><strong>Ration the test set.</strong> Write down each use. After ten or so decisions it's no longer fresh, and some of its tasks should be replaced (Chapter 19).</li>
+    <li><strong>Watch the gap</strong> between development set and test set. If it widens, you're learning the suite by heart.</li>
+  </ul>
+  <h3>When a machine does the climbing</h3>
+  <p>Prompts can also be improved automatically. An <strong>optimiser</strong> such as GEPA, used in the DSPy library, runs the agent, lets a model read the failures, writes a new prompt, and keeps it if it scores better. It does in an hour what a person does in a month. That includes the overfitting.</p>
+  <p>A study from October 2026 shows both sides. It optimised the prompts of a research agent, with only 24 tasks for choosing the winner. On those tasks the score rose by 0.20. On 500 new tasks about other topics it rose by 0.08. So the gain was <em>real, and less than half as large as it looked</em>. Nearly half of the winning prompt turned out to be a list of memorised questions with their answers. (Oddly, the list didn't even help.) And a person who wrote the discovered rules into a prompt by hand got most of the improvement as well.</p>
+  <p>So use an optimiser as you'd use a very fast, slightly shameless colleague:</p>
+  <ul>
+    <li>Give it three separate sets: to learn from, to choose with, and one that it never sees.</li>
+    <li>Split by topic or customer, so that near-copies don't end up on both sides.</li>
+    <li>Give it reasons, not only a score. In the study, a bare score made the result on new tasks <em>worse</em>.</li>
+    <li><strong>Read the prompt it wrote.</strong> Delete memorised answers. If nobody understands a line, test the prompt without it.</li>
+    <li>Run it more than once. If the gain appears only with one lucky start, it isn't one.</li>
+  </ul>
+  <p>It will also find every weakness in your graders. If the judge likes long answers, the answers will get long. More about that in Chapter 27.</p>
+
+  <details class="pause">
+    <summary>Pause and recall: development set 93%, test set 81%. Three months ago it was 78% and 77%. What happened, and what do you tell your boss?</summary>
+    <div><p>Of 15 points on the development set, about 4 are real. The rest is adjustment to those particular tasks. To your boss: “We're about 4 points better, give or take, and we've stopped seeing small improvements with this set.” Next: fresh tasks from live traffic, a larger development set, and a comparison of today's version with the one from three months ago.</p></div>
+  </details>
+
+  <h2 id="people" data-short="Getting a team to accept it">The gate says no, and the release is tonight</h2>
+  <p>The hardest part of a gate isn't technical. Sooner or later it stands between somebody and their deadline. Whether it survives that evening was decided in the weeks before.</p>
+  <h3>Introducing a gate</h3>
+  <ol>
+    <li><strong>Watch first.</strong> For two to four weeks the gate only comments: “I would have blocked this.” Nobody is held up. You learn how often it's wrong.</li>
+    <li><strong>Collect the catches.</strong> Two or three real mistakes that it would have stopped convince more than any argument about method.</li>
+    <li><strong>Start with what nobody disputes.</strong> Block only for must-never failures at first. Nobody will defend a release that pays refunds twice.</li>
+    <li><strong>Let the product owners write the must-never list.</strong> Then it's their rule, and you're only the one who checks it.</li>
+    <li><strong>Add quality later</strong>, when false alarms are below about one in twenty.</li>
+  </ol>
+  <p>And be kind to the reader. A useful message fits into five lines: what got worse, by how much, three example conversations side by side, what probably caused it, how to override. If people have to open four pages to understand a red light, they'll press “run again”.</p>
+  <h3>Emergencies</h3>
+  <p>It's 9 p.m., the agent is promising free shipping to everybody, and the full suite takes an hour. What may be skipped?</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Situation</th><th>Do</th><th>Never skip</th></tr></thead>
+      <tbody>
+        <tr><td>The last release caused it</td><td>Roll back. That version has already passed everything</td><td>Checking that the rollback fits today's data and tools</td></tr>
+        <tr><td>Rolling back doesn't help</td><td>Switch the function off, or hand the topic to people (Chapter 24)</td><td>Telling support</td></tr>
+        <tr><td>Only a new change helps</td><td>The smallest possible change. Must-never tasks, smoke suite, and the tasks for this fault: about five minutes</td><td>The must-never tasks. Emergency repairs are written by tired people</td></tr>
+        <tr><td>Afterwards</td><td>Full suite the same night. A new task for the fault. A short review the next day</td><td>Closing the override</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>Arguments that work</h3>
+  <p>If you have to defend a block, speak about customers and money, not about statistics. Compare the two sentences:</p>
+  <ul>
+    <li>“The difference is significant at the 5% level.”</li>
+    <li>“In 9 of our 40 exchange cases the new version tells the customer that the item can't be exchanged, although it can. That's around 900 customers a day. Here are three of them. We can release everything else tonight, and this part on Thursday.”</li>
+  </ul>
+  <p>The second one gives a harm, a size, evidence that anybody can check, and <em>a way forward</em>. If the owner still wants to release, that's a legitimate decision. Your job is that they take it with open eyes, that their name is on it, and that a small first group gets it (Chapter 24).</p>
+
+  <h2 id="red-gate" data-short="Solve a red gate">Your turn: the gate is red</h2>
+  <p>Thursday, 5 p.m. A colleague has changed two words in the greeting. The gate says: quality 86%, yesterday it was 91%. Blocked. The release is planned for tonight, and your colleague says: “It's obviously flaky, just run it again.” You have time for <strong>three</strong> checks.</p>
+
+  <div class="widget" id="redgate">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Three checks, one diagnosis</h4></div>
+    <p class="small muted">First choose what to look at.</p>
+    <div class="choice-row" role="group" aria-label="Checks"><button type="button" class="btn" data-ev="rerun" aria-pressed="false">Run the change again</button><button type="button" class="btn" data-ev="main" aria-pressed="false">Run the main branch now</button><button type="button" class="btn" data-ev="judge" aria-pressed="false">Judge on the frozen pile</button><button type="button" class="btn" data-ev="env" aria-pressed="false">Invalid runs</button><button type="button" class="btn" data-ev="read" aria-pressed="false">Read the new failures</button><button type="button" class="btn" data-ev="versions" aria-pressed="false">Versions on the traces</button><button type="button" class="btn" data-ev="diff" aria-pressed="false">What was changed</button></div>
+    <ul class="call-log" id="rg-log"></ul>
+    <p class="small muted">Then commit yourself.</p>
+    <div class="choice-row" role="group" aria-label="Diagnosis"><button type="button" class="btn" data-dx="change" aria-pressed="false">The new greeting</button><button type="button" class="btn" data-dx="luck" aria-pressed="false">Bad luck, a flaky gate</button><button type="button" class="btn" data-dx="judge" aria-pressed="false">The judge has changed</button><button type="button" class="btn" data-dx="env" aria-pressed="false">The test shop is broken</button><button type="button" class="btn" data-dx="model" aria-pressed="false">The model has changed</button></div>
+    <p class="widget-out" id="rg-out" aria-live="polite">0 of 3 checks used.</p>
+    <div class="choice-row"><button type="button" class="btn" id="rg-reset">Start again</button></div>
+  </div>
+
+  <details class="pause">
+    <summary>The full solution, after you've tried it</summary>
+    <div>
+      <p><strong>What happened.</strong> The agent's configuration names the model by an alias. Last night the provider pointed that alias to a newer model. It answers more often from memory, without looking up the order first.</p>
+      <p><strong>The decisive check</strong> is the main branch, run <em>today</em>. It passed with 91% yesterday and gets 86% now. So your colleague's change is innocent. The gate had compared today's result with yesterday's, and that's a design fault: it should always run both versions side by side.</p>
+      <p><strong>The real news is worse.</strong> The live agent uses the same alias. Customers have been getting the weaker behaviour since last night. So the question isn't “may we release the greeting?” but “what do we do about production?”</p>
+      <p><strong>What to do.</strong> Pin the earlier snapshot, in production first. Check with the smoke suite, then let the greeting through. Tomorrow, start a proper migration to the new model, with the plan from Figure 25.5. And change the gate: no aliases anywhere, both versions on the same day, and a nightly run that would have rung at 3 a.m. rather than at 5 p.m.</p>
+      <p><strong>What about “just run it again”?</strong> It would have cost ten minutes and given 86% again. With a retry rule of “any pass counts”, it might even have turned green, and nobody would have known.</p>
+    </div>
+  </details>
+
+  <h2 id="tools" data-short="Tools: rent or own?">Tools: what to rent and what to own</h2>
+  <p>There are dozens of tools for evals, and the list changes every few months. So don't learn products. Learn which <em>job</em> each one does. You already know all the jobs:</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Job</th><th>What the tools call it</th><th>Chapter</th></tr></thead>
+      <tbody>
+        <tr><td>Tasks</td><td>Dataset, examples, samples, goldens, test cases</td><td>03, 19</td></tr>
+        <tr><td>Run the agent on them</td><td>Task function, solver, provider, target</td><td>20</td></tr>
+        <tr><td>Grade</td><td>Scorer, evaluator, metric, assertion</td><td>06, 07</td></tr>
+        <tr><td>One complete run of a suite</td><td>Experiment, eval, test run</td><td>03, 18</td></tr>
+        <tr><td>Record</td><td>Tracing, observability, spans</td><td>24</td></tr>
+        <tr><td>Decide</td><td>Threshold, quality gate, CI integration</td><td>This one</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>They come in two families. <strong>Libraries</strong> run on your computer and in CI: they execute tasks and grade them. <strong>Platforms</strong> are services with a database and a web page: they store traces, show experiments side by side, and collect human labels. Many teams use one of each.</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Tool</th><th>Family</th><th>Remember it for</th><th>Licence or owner (end of 2026)</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Inspect AI</strong></td><td>Library</td><td>Agents in sandboxes; dataset, solver, scorer. Popular for safety and capability evals</td><td>MIT; UK AI Security Institute and Meridian Labs</td></tr>
+        <tr><td><strong>promptfoo</strong></td><td>Library</td><td>Comparison by configuration file, pass threshold in CI, red-teaming</td><td>MIT; OpenAI announced its purchase in March 2026</td></tr>
+        <tr><td><strong>DeepEval</strong></td><td>Library</td><td>Evals that look like unit tests (pytest), many ready-made metrics</td><td>Apache 2.0</td></tr>
+        <tr><td><strong>Ragas</strong></td><td>Library</td><td>Metrics for retrieval (Chapter 12)</td><td>Apache 2.0</td></tr>
+        <tr><td><strong>agentevals, openevals</strong></td><td>Library</td><td>Ready-made graders, also for trajectories (Chapter 13)</td><td>MIT; LangChain</td></tr>
+        <tr><td><strong>LangSmith</strong></td><td>Platform</td><td>Datasets, experiments, online evals, queues for human labels</td><td>Commercial; LangChain</td></tr>
+        <tr><td><strong>Braintrust</strong></td><td>Platform</td><td>Experiments as permanent snapshots, compared side by side</td><td>Commercial</td></tr>
+        <tr><td><strong>Langfuse</strong></td><td>Platform</td><td>Tracing, evals and prompt versions; can run on your own servers</td><td>MIT for the core; ClickHouse since January 2026</td></tr>
+        <tr><td><strong>Arize Phoenix</strong></td><td>Platform</td><td>Tracing on OpenTelemetry, and evals; can run on your own servers</td><td>Elastic License 2.0 (source is open to read, with limits on offering it as a service)</td></tr>
+        <tr><td><strong>OpenAI Evals</strong></td><td>Both</td><td>One of the first. The hosted product was switched off on 30 November 2026; the open-source library is still there</td><td>OpenAI</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>This is a map, not a recommendation, and it will be out of date soon. Look at the last column once more: in a single year, two of these tools got new owners and one product was closed.</p>
+  <h3>Decision: build or buy?</h3>
+  <p>The question is put wrongly. Nobody should build everything, and nobody should hand over everything. Ask for each part: <em>if this disappears on Friday, what have we lost?</em></p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 266" role="img" aria-label="Two groups. Own: tasks with right answers, graders with rubrics, must-never rules and the gate&#x27;s rule, and the trace format. Rent: the runner, storage, the web page for comparing, and the queue for human labels.">
+        <rect class="n-ghost" x="16" y="30" width="330" height="196" rx="8"/>
+        <text class="t-caps t-muted" x="181" y="20" text-anchor="middle">own: your knowledge</text>
+        <rect class="n-ghost" x="374" y="30" width="330" height="196" rx="8"/>
+        <text class="t-caps t-muted" x="539" y="20" text-anchor="middle">rent: the machinery</text>
+        <rect class="n-accent" x="28" y="44" width="148" height="76" rx="6"/>
+        <text class="t-b" x="102.0" y="78.5" text-anchor="middle">Tasks</text>
+        <text class="t-sm t-muted" x="102.0" y="93.5" text-anchor="middle">and right answers</text>
+        <rect class="n-accent" x="186" y="44" width="148" height="76" rx="6"/>
+        <text class="t-b" x="260.0" y="78.5" text-anchor="middle">Graders</text>
+        <text class="t-sm t-muted" x="260.0" y="93.5" text-anchor="middle">rubrics, judge prompts</text>
+        <rect class="n-accent" x="28" y="132" width="148" height="76" rx="6"/>
+        <text class="t-b" x="102.0" y="166.5" text-anchor="middle">Must-never rules</text>
+        <text class="t-sm t-muted" x="102.0" y="181.5" text-anchor="middle">and the gate's rule</text>
+        <rect class="n-accent" x="186" y="132" width="148" height="76" rx="6"/>
+        <text class="t-b" x="260.0" y="166.5" text-anchor="middle">Trace format</text>
+        <text class="t-sm t-muted" x="260.0" y="181.5" text-anchor="middle">fields and names</text>
+        <rect class="n-plain" x="386" y="44" width="148" height="76" rx="6"/>
+        <text class="t-b" x="460.0" y="78.5" text-anchor="middle">Runner</text>
+        <text class="t-sm t-muted" x="460.0" y="93.5" text-anchor="middle">parallel, retries</text>
+        <rect class="n-plain" x="544" y="44" width="148" height="76" rx="6"/>
+        <text class="t-b" x="618.0" y="78.5" text-anchor="middle">Storage</text>
+        <text class="t-sm t-muted" x="618.0" y="93.5" text-anchor="middle">traces, results</text>
+        <rect class="n-plain" x="386" y="132" width="148" height="76" rx="6"/>
+        <text class="t-b" x="460.0" y="166.5" text-anchor="middle">Web page</text>
+        <text class="t-sm t-muted" x="460.0" y="181.5" text-anchor="middle">compare, search</text>
+        <rect class="n-plain" x="544" y="132" width="148" height="76" rx="6"/>
+        <text class="t-b" x="618.0" y="166.5" text-anchor="middle">Label queue</text>
+        <text class="t-sm t-muted" x="618.0" y="181.5" text-anchor="middle">for human graders</text>
+        <text class="t-sm t-b" x="360" y="252" text-anchor="middle">export test: can you leave within a day?</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 25.6</b> If a tool disappears, the right side is an inconvenience. The left side would be a loss.</figcaption>
+  </figure>
+
+  <ul>
+    <li><strong>Own</strong> what contains your knowledge: tasks, right answers, graders and rubrics, must-never rules, and the format of your traces. Plain files, in your repository.</li>
+    <li><strong>Rent</strong> what everybody needs in the same way: running things in parallel, storing traces, showing tables, collecting labels.</li>
+  </ul>
+  <p>A practical test before you sign: export everything, delete the account, and run one suite from the export. If that takes a day, you're free. If it takes a quarter, you belong to them. And a rule of thumb for effort: with one team and one agent, a library and a folder of results are enough for months. Look at a platform when non-developers need to read traces and give labels, or when a second team wants to join.</p>
+
+  <h2 id="metrics-table" data-short="Decisions and defaults">Decisions and defaults, on one page</h2>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Decision</th><th>Start with</th><th>Because</th><th>Change it when</th></tr></thead>
+      <tbody>
+        <tr><td>First suite</td><td>30 to 50 tasks from real failures, one command</td><td>It exists this week</td><td>You can't see changes of 10 points any more</td></tr>
+        <tr><td>Per change</td><td>200 tasks × 3, under 10 minutes</td><td>Slower gates get bypassed</td><td>The change can't affect the agent: skip</td></tr>
+        <tr><td>Compare with</td><td>Main branch, same day, same judge</td><td>Everything else may have moved</td><td>Never</td></tr>
+        <tr><td>Rule for quality</td><td>Pass, block, or “don't know” and three times the tasks</td><td>No fixed line is good at both ends</td><td>You have thousands of tasks: a simple rule is enough</td></tr>
+        <tr><td>Must-never tasks</td><td>One confirmed failure blocks</td><td>An average hides them</td><td>Never</td></tr>
+        <tr><td>Failed regression task</td><td>Ten runs on both versions</td><td>“Any pass counts” hides damage</td><td>Runs are very expensive: five</td></tr>
+        <tr><td>Override</td><td>Named people, one sentence, one change</td><td>Otherwise the gate is torn down</td><td>More than 1 in 20: repair the gate</td></tr>
+        <tr><td>Prompts</td><td>In the repository, one version for the bundle</td><td>What's live is what was tested</td><td>Many authors: tool with export</td></tr>
+        <tr><td>Model name</td><td>Fixed snapshot, for agent and judge</td><td>Aliases move at night</td><td>Before the retirement date, with a plan</td></tr>
+        <tr><td>Test set</td><td>Once per release decision, each use noted</td><td>It wears out</td><td>After about ten uses: replace some tasks</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>When the pipeline itself breaks</h3>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>What breaks</th><th>How you'd notice</th><th>First action</th><th>Lasting fix</th></tr></thead>
+      <tbody>
+        <tr><td>The suite passes because nothing ran</td><td>Zero tasks, or a run that took two seconds</td><td>Treat “no result” as red</td><td>The gate checks the number of graded runs</td></tr>
+        <tr><td>Rate limits at the provider</td><td>Many invalid runs around noon</td><td>Fewer runs at a time</td><td>A separate quota for evals, so they can't slow down customers either</td></tr>
+        <tr><td>Everybody is red at once</td><td>Main branch is red as well</td><td>Stop blaming changes, look at model, judge and test shop</td><td>Main branch every night, and side by side in each gate</td></tr>
+        <tr><td>Always green for months</td><td>No block since spring</td><td>Break the agent on purpose, and see whether it's caught</td><td>Do that every quarter, like a fire drill (Chapter 06)</td></tr>
+        <tr><td>The gate takes 40 minutes</td><td>People merge before it finishes</td><td>Move slow tasks to the night</td><td>A time limit for the suite, like a budget</td></tr>
+        <tr><td>Tasks are changed to make them pass</td><td>Expected answers edited in the same change as the prompt</td><td>Ask why, and have the owner of the policy confirm</td><td>Changes to tasks need a different reviewer</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box pitfall">
+    <span class="box-label">Pitfalls</span>
+    <ul>
+      <li><strong>Starting with the tool.</strong> Two months of integration, and still no tasks. Start with 30 tasks and a script.</li>
+      <li><strong>A fixed line.</strong> It blocks spelling corrections and lets real losses through.</li>
+      <li><strong>Retrying until green.</strong> You've switched off the smoke alarm because it was loud.</li>
+      <li><strong>Several changes at once</strong>, and one of them does harm that the others hide.</li>
+      <li><strong>Adding up gains</strong> from release notes.</li>
+      <li><strong>A pinned agent with a floating judge.</strong> Your ruler changes length at night.</li>
+      <li><strong>Waiting for the last week</strong> before a model is retired. Then there's no time to find out what the new one does differently.</li>
+      <li><strong>Every fault becomes a sentence in the prompt.</strong> After a year it has 6,000 words that contradict each other. Remove a line now and then, and see whether anything gets worse.</li>
+    </ul>
+  </div>
+
+  <h2 id="interview-questions" data-short="Production questions">Three production questions, three kinds of answer</h2>
+  <p>As in Chapter 24: answer aloud first, then compare.</p>
+  <h3>1. “Your eval gate fails at random about once a day, and developers have started to ignore it. What do you do?”</h3>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><th scope="row">Weak</th><td>“Add retries, or lower the threshold.” <em>(The board gets green and the gate goes deaf.)</em></td></tr>
+        <tr><th scope="row">Good</th><td>“I'd find the flaky tasks, repair or quarantine them, and use several runs per task.”</td></tr>
+        <tr><th scope="row">Senior</th><td>“First I measure it: run the main branch against itself ten times. That gives the false-alarm rate, and shows which tasks cause it. Then I sort. Setup faults should be ‘no result’, not ‘fail’. Tasks that pass 70% of the time aren't regression tests, they move to the quality group. For the rest, a failure triggers ten runs on both versions. For quality I compare with main on the same day and allow a ‘don't know’. Must-never tasks keep blocking throughout. I'd make it comment-only for a week, show the new false-alarm rate, and then switch it on again. Trust is the thing that broke, so that's what I have to repair.”</td></tr>
+        <tr><th scope="row">Follow-up</th><td>“How do you know it still catches real problems?” → I break the agent on purpose, for example by removing a rule from the prompt, and check that the gate goes red.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>2. “Your provider retires your model in 60 days. What's your plan?”</h3>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><th scope="row">Weak</th><td>“Switch to the new one, it's better anyway.” <em>(Better at what?)</em></td></tr>
+        <tr><th scope="row">Good</th><td>“Run our suite on the new model, repair the prompts where it's worse, then release it gradually.”</td></tr>
+        <tr><th scope="row">Senior</th><td>“I plan backwards. After the last day there's no rollback, so I want every customer on the new model two weeks earlier. That leaves about six weeks. Week one: the full suite with nothing changed but the model, including attacks, cost and time, with two candidates if possible. Then two weeks of repairs on the development set, removing old workarounds first. Then the test set once, and a careful release. If the judge uses the same model, I move the judge separately and compare both judges on old conversations. And I look for hidden users of the old model: scripts, the simulator, another team.”</td></tr>
+        <tr><th scope="row">Follow-up</th><td>“The new model is 2 points worse, whatever you try.” → Look at where. If it's one kind of request, use code, a different model or people for that kind. Then tell the owner the price in customers, early, while there's still a choice.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>3. “In three months the suite went from 78% to 93%, but customers notice nothing. Why?”</h3>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><th scope="row">Weak</th><td>“Customers are hard to please, or we need more tasks.”</td></tr>
+        <tr><th scope="row">Good</th><td>“We've probably overfitted. I'd test on fresh data.”</td></tr>
+        <tr><th scope="row">Senior</th><td>“Three suspects. One: we've learned the suite. Today's version against the one from three months ago, on fresh tasks, shows how much is real. Two: the gain is real, but in cases that customers rarely have. I re-weight the result by the live mix. Three: it's real and common, but the suite measures something customers don't feel. I check whether past suite results predicted live results at all. My guess is the first: with 200 tasks and twenty changes kept by ‘did it go up?’, about 20 points of reported gain can come from luck alone.”</td></tr>
+        <tr><th scope="row">Follow-up</th><td>“How do you prevent it?” → Keep only clear gains, ration the test set, refresh tasks every few weeks, and once a quarter report one number: new against old on tasks nobody has seen.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p>“How do you test changes to an agent?” is the standard question here. Go through one real change: <strong>the failure, the hypothesis, the suite, the rule, the result, the release</strong>. Say one number about the size of your suite, and what it <em>can't</em> see: “With 200 tasks I can't detect 2 points, so we didn't pretend to.” If you've ever thrown away a change that you liked, tell that story. It shows that you follow the rule when it hurts.</p>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>One command</strong> that runs a suite on any version, on a laptop and in CI, with the same result format.</li>
+      <li><strong>A version for the bundle</strong>, calculated from code, prompts, tools, model snapshot, settings and index. It's written on every result.</li>
+      <li><strong>Side by side as the standard</strong>: every comparison runs both versions, on the same day.</li>
+      <li><strong>A gate with four answers</strong>: pass, block, don't know, no result.</li>
+      <li><strong>A history for each task</strong>, so that a regression and a habit look different.</li>
+      <li><strong>An experiment log</strong> with hypothesis, result and decision, including what was thrown away.</li>
+      <li><strong>Design question:</strong> who may change a task, and who may override the gate? If it's the same person who wrote the change, what's left of the gate?</li>
+    </ul>
+    <p><strong>What to try in your own project:</strong> run your agent against itself, ten times, through your gate. Count how often it goes red. Then remove an important rule from the prompt and do it again. Those two numbers, false alarms and catches, are the honest description of your gate, and a very good interview answer.</p>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapters 24 and 18.</p>
+  <div class="mcq-set" data-quiz="25">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag recall">Recall</span> Why should the rule for keeping a change be written down before the result is known?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">So that the suite can run without supervision</button>
+        <button type="button" class="mcq-opt">So that several people can share the work</button>
+        <button type="button" class="mcq-opt">So that the statistics are easier to calculate</button>
+        <button type="button" class="mcq-opt" data-correct>So that hope can't bend the rule afterwards</button>
+      </div>
+      <div class="mcq-why" hidden><p>After a day of work everybody finds a reason why +1.5 points should count. A rule from before doesn't know how much you like the change.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag apply">Apply</span> A gate blocks below 90%. The agent is really at 96%. A change costs 5 points. What happens?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The change is blocked, since 5 points are a lot</button>
+        <button type="button" class="mcq-opt" data-correct>The change usually gets through, at about 91%</button>
+        <button type="button" class="mcq-opt">The gate asks for more tasks</button>
+        <button type="button" class="mcq-opt">The change is blocked in half of the cases</button>
+      </div>
+      <div class="mcq-why" hidden><p>A fixed line knows nothing about the past. Compare with the version you have, in pairs.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Every regression task passes 99% of the time. There are 100. How often is everything green although nothing changed?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">About 99%</button>
+        <button type="button" class="mcq-opt">About 90%</button>
+        <button type="button" class="mcq-opt" data-correct>About 37%</button>
+        <button type="button" class="mcq-opt">About 1%</button>
+      </div>
+      <div class="mcq-why" hidden><p>0.99 to the power of 100 is 0.37. That's why a single failure needs a second look before it blocks.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Failed tasks are repeated up to three times, and one pass is enough. What does this do to the gate?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Real damage is mostly missed as well</button>
+        <button type="button" class="mcq-opt">It gets stricter, since there are more runs</button>
+        <button type="button" class="mcq-opt">It only removes failures of the test shop</button>
+        <button type="button" class="mcq-opt">Nothing, on average the result stays the same</button>
+      </div>
+      <div class="mcq-why" hidden><p>A task that now fails half of the time still passes one of three attempts in 7 of 8 cases. Compare ten runs on both versions.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag design">Design</span> With which result do you compare a proposed change?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The best score ever reached</button>
+        <button type="button" class="mcq-opt">The average of the last month</button>
+        <button type="button" class="mcq-opt" data-correct>The main branch, run on the same day with the same judge</button>
+        <button type="button" class="mcq-opt">The score from the last release</button>
+      </div>
+      <div class="mcq-why" hidden><p>Model, judge, tools and test shop may all have moved since then. Side by side is the only comparison where just the change is different.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag recall">Recall</span> A team adds up the gains from ten kept changes and gets +20 points. Why is that number too high?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Later changes undo earlier ones</button>
+        <button type="button" class="mcq-opt">The judge gets more lenient over time</button>
+        <button type="button" class="mcq-opt">The suite gets easier when tasks are repaired</button>
+        <button type="button" class="mcq-opt" data-correct>Lucky results were kept, unlucky ones thrown away</button>
+      </div>
+      <div class="mcq-why" hidden><p>Selection turns noise into gains. Measure the oldest version against the newest on fresh tasks.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag design">Design</span> Your model will be retired in 60 days. Why should all customers be on the new one two weeks before?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Because prices rise towards the end</button>
+        <button type="button" class="mcq-opt" data-correct>Because after that day you can't roll back</button>
+        <button type="button" class="mcq-opt">Because the provider limits the old model</button>
+        <button type="button" class="mcq-opt">Because the test set has to be replaced</button>
+      </div>
+      <div class="mcq-why" hidden><p>The old model is your safety net. Use the new one with everybody while the net is still there.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag apply">Apply</span> You pay for an eval platform. Which part should you keep in your own files in any case?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Tasks, right answers and graders</button>
+        <button type="button" class="mcq-opt">The charts with the comparisons</button>
+        <button type="button" class="mcq-opt">The queue for human labels</button>
+        <button type="button" class="mcq-opt">The machinery for parallel runs</button>
+      </div>
+      <div class="mcq-why" hidden><p>They contain your knowledge about your product. The rest can be rented somewhere else next week.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag recall">From ch 24</span> The live score and the nightly suite have fallen, and the grades on the judge's frozen pile have fallen as well. What do you suspect first?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The customers</button>
+        <button type="button" class="mcq-opt">The model</button>
+        <button type="button" class="mcq-opt" data-correct>The judge</button>
+        <button type="button" class="mcq-opt">The documents</button>
+      </div>
+      <div class="mcq-why" hidden><p>In the frozen pile nothing takes part except the judge. If its grades there move, the ruler has moved.</p></div>
+    </div>
+    <div class="mcq" data-q="10">
+      <p class="mcq-q"><span class="tag recall">From ch 18</span> You want to see a difference of 3 points, and 14% of the tasks end differently. Roughly how many tasks do you need?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>About 1,200</button>
+        <button type="button" class="mcq-opt">About 400</button>
+        <button type="button" class="mcq-opt">About 150</button>
+        <button type="button" class="mcq-opt">About 50</button>
+      </div>
+      <div class="mcq-why" hidden><p>8 × 0.14 ÷ 0.03² ≈ 1,240. That's why a 200-task gate can only be sure about larger losses.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>10</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer aloud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details><summary><span class="tag recall">Recall</span> What are the three kinds of task in a gate, and what rule does each get?</summary>
+      <div><p>Must-never tasks: one confirmed failure blocks. Regression tasks: a failure is run about ten times on both versions, and blocks if the new version really fails more often. Quality tasks: compared in pairs with the main branch from the same day; blocks if clearly worse, and gets more tasks if unclear. All three are reported separately.</p></div></details>
+    <details><summary><span class="tag apply">Apply</span> You have 60 regression tasks, each passing 98% of the time. How often is a harmless change completely green? What do you do about it?</summary>
+      <div><p>0.98<sup>60</sup> = 30%. So seven out of ten harmless changes get a red light. Don't lower the bar and don't accept “any pass”. Re-run each failure ten times on both versions and compare. In the long run, find out why the tasks fail 2% of the time, and repair the agent, the environment or the grader.</p></div></details>
+    <details><summary><span class="tag apply">Apply</span> On 200 tasks, a change repaired 9 and broke 6. The author wants to keep it. What do you say?</summary>
+      <div><p>The difference is 3 of 200, or +1.5 points, with an interval from about −2.3 to +5.3. That's no evidence of an improvement. If the change was meant to improve something, it isn't kept, or it's tested on more tasks. If it was a clean-up, the question is whether a loss of about 2 points would be acceptable. In both cases, read the 6 broken tasks: if they share a cause, there may be a better version of the idea.</p></div></details>
+    <details><summary><span class="tag design">Design</span> A team of three has an agent in production, no evals at all, and two weeks. What do you set up, in which order?</summary>
+      <div><p>Days 1 to 3: read 100 live conversations and write 40 tasks from real failures, plus five must-never tasks. Days 4 and 5: one command that runs them, code graders first, one judge for what's left. Week two: pin model and judge, give the bundle a version, run it on every change, comment only. Show the first catches to the team. At the end: block on must-never tasks. Not yet: a platform, an optimiser, a test set, a quality rule. With 40 tasks you see changes of about 12 points or more, and you say so.</p></div></details>
+    <details><summary><span class="tag interview">Interview</span> The head of product says: “The gate cost us two days last month. Turn it off.” How do you answer?</summary>
+      <div><p>First agree with what's true: two days is a cost. Then lay out both sides. What did it stop? Two cases, one of which would have refused exchanges to about 900 customers a day. How often was it wrong? If it was three times out of five, they have a point, and I repair that. Then offer something: must-never tasks keep blocking, quality only comments for the next two weeks, the gate takes at most ten minutes, and there's an override with a name on it. And we meet again in a month and look at the same two numbers: what it caught, and what it cost.</p></div></details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <p class="muted small">Read in December 2026. Tools, owners and retirement rules change quickly: check them before you rely on them.</p>
+  <ul class="sources">
+    <li><strong>John Micco, “Flaky Tests at Google and How We Mitigate Them”</strong> (Google Testing Blog, 2016).<span class="why">What flaky tests do to people, with numbers from a very large company.</span></li>
+    <li><strong>GitHub, “How we evaluate AI models and LLMs for GitHub Copilot”</strong> (2025).<span class="why">Thousands of offline tests in CI, daily tests on live models, and a judge that is itself checked.</span></li>
+    <li><strong>Lingjiao Chen, Matei Zaharia and James Zou, “How Is ChatGPT's Behavior Changing over Time?”</strong> (2023; abstract).<span class="why">The same name, a different model.</span></li>
+    <li><strong>Wanqin Ma, Chenyang Yang and Christian Kästner, “(Why) Is My Prompt Getting Worse?”</strong> (2023; abstract).<span class="why">Why regression tests for models need new rules.</span></li>
+    <li><strong>OpenAI and Anthropic, pages on model deprecation</strong> (December 2026).<span class="why">Notice periods, and the end of OpenAI's hosted Evals product.</span></li>
+    <li><strong>Lakshya Agrawal et al., “GEPA: Reflective Prompt Evolution Can Outperform Reinforcement Learning”</strong> (2025; not read in full).<span class="why">The optimiser mentioned here.</span></li>
+    <li><strong>“Reflective Prompt Optimization of a Deep-Research Agent”</strong> (arXiv 2610.12601, October 2026).<span class="why">A gain of 0.20 on the tasks used for choosing, 0.08 on new ones, and a prompt full of memorised answers.</span></li>
+    <li><strong>Avrim Blum and Moritz Hardt, “The Ladder”</strong> (2015; abstract).<span class="why">How to run a ranking that people test against again and again. The idea behind “keep only clear gains”.</span></li>
+    <li><strong>Anthropic, “An update on recent Claude Code quality reports”</strong> (April 2026).<span class="why">One added line in a prompt cost 3%, and only a broader suite showed it (Chapter 24).</span></li>
+    <li><strong>Documentation and licences of the tools</strong>: Inspect AI, promptfoo, DeepEval, Ragas, LangSmith, Braintrust, Langfuse, Arize Phoenix.<span class="why">Read their pages on concepts first. You'll recognise everything.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-25">
+    <h2 id="recall-25" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>Read failures, find the first wrong step, one hypothesis, one change, measure in pairs, keep or throw away. The rule comes before the result.</li>
+      <li>Sieves: smoke in a minute, 200 tasks per change, everything at night, test set and attacks before a release.</li>
+      <li>No fixed line. Must-never blocks at once, regressions are re-run on both versions, quality is compared with main from the same day. “Don't know” is an answer.</li>
+      <li>“Any pass counts” makes a gate deaf. Count false alarms, catches and overrides.</li>
+      <li>One version for the bundle, fixed snapshots for agent and judge. Plan retirement backwards, because afterwards there's no way back.</li>
+      <li>Reported gains don't add up. New against old on fresh tasks is the only honest progress. Own your tasks and graders, rent the rest.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="25">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="24-online-evals.html"><small>Previous · Chapter 24</small>From observability to online evals</a>
+    <span class="soon"><small>Next · Chapter 26 · coming soon</small>Designing an agentic evaluation framework</span>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* Normal distribution, used by three of the exercises below. */
+function phi(z) {
+  var t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989422804 * Math.exp(-z * z / 2);
+  var p = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return z > 0 ? 1 - p : p;
+}
+
+/* Gate rules: how often harmless and harmful changes are blocked. */
+(function () {
+  var n = document.getElementById("gt-n"), e = document.getElementById("gt-e");
+  if (!n) return;
+  var N = [50, 100, 200, 400, 800, 1600], btns = document.querySelectorAll("#gate [data-g]"), rule = "any";
+  var NAME = { any: "Any drop blocks", three: "A drop of more than 3 points blocks", clear: "Only a clear drop blocks" };
+  function pc(x) { var v = 100 * x; return v < 0.5 ? "under 1%" : v > 99.5 ? "over 99%" : Math.round(v) + "%"; }
+  function render() {
+    var m = N[+n.value], real = -(+e.value), se = 100 * Math.sqrt(0.14 / m), line = rule === "any" ? 0 : rule === "three" ? -3 : -1.96 * se;
+    var h = phi(line / se), b = phi((line - real) / se), wk = 40 * h;
+    document.getElementById("gt-n-out").textContent = m;
+    document.getElementById("gt-e-out").textContent = -real + " points";
+    document.getElementById("gt-h").textContent = pc(h);
+    document.getElementById("gt-b").textContent = pc(b);
+    document.getElementById("gt-out").textContent = NAME[rule] + ", on " + m + " tasks: with 40 harmless changes a week, about " + (wk < 1 ? "one false alarm in " + Math.round(1 / wk) + " weeks" : Math.round(wk) + (Math.round(wk) === 1 ? " false alarm" : " false alarms") + " a week") + ". A change that really costs " + -real + " points gets through in " + pc(1 - b) + " of the cases.";
+    Array.prototype.forEach.call(btns, function (x) { x.setAttribute("aria-pressed", x.getAttribute("data-g") === rule ? "true" : "false"); });
+  }
+  Array.prototype.forEach.call(btns, function (x) { x.addEventListener("click", function () { rule = x.getAttribute("data-g"); render(); }); });
+  n.addEventListener("input", render);
+  e.addEventListener("input", render);
+  render();
+})();
+
+/* Retries: green boards against deaf gates. */
+(function () {
+  var k = document.getElementById("fk-k"), p = document.getElementById("fk-p");
+  if (!k) return;
+  var K = [20, 50, 100, 200, 500], P = [0.95, 0.98, 0.99, 0.995, 0.999], btns = document.querySelectorAll("#retry [data-r]"), rule = "once";
+  function pass(q) { return rule === "once" ? q : rule === "any" ? 1 - Math.pow(1 - q, 3) : 3 * q * q - 2 * q * q * q; }
+  function pc(x) { var v = 100 * x; return v < 0.5 ? "under 1%" : v > 99.5 ? "over 99%" : Math.round(v) + "%"; }
+  function render() {
+    var m = K[+k.value], q = P[+p.value], g = Math.pow(pass(q), m), c = 1 - pass(0.5);
+    document.getElementById("fk-k-out").textContent = m;
+    document.getElementById("fk-p-out").textContent = Math.round(q * 1000) / 10 + "%";
+    document.getElementById("fk-g").textContent = pc(g);
+    document.getElementById("fk-c").textContent = Math.round(1000 * c) / 10 + "%";
+    document.getElementById("fk-out").textContent = "With " + m + " tasks that each pass " + Math.round(q * 1000) / 10 + "% of the time, a harmless change is completely green in " + pc(g) + " of the runs. A task that now works only half of the time is noticed in " + Math.round(1000 * c) / 10 + "% of the cases" + (rule === "any" ? ": the gate has gone deaf." : ".");
+    Array.prototype.forEach.call(btns, function (x) { x.setAttribute("aria-pressed", x.getAttribute("data-r") === rule ? "true" : "false"); });
+  }
+  Array.prototype.forEach.call(btns, function (x) { x.addEventListener("click", function () { rule = x.getAttribute("data-r"); render(); }); });
+  k.addEventListener("input", render);
+  p.addEventListener("input", render);
+  render();
+})();
+
+/* Hill climbing: reported against real gains (exact averages, no simulation). */
+(function () {
+  var n = document.getElementById("gn-n"), k = document.getElementById("gn-k");
+  if (!n) return;
+  var N = [50, 100, 200, 400, 800, 1600], btns = document.querySelectorAll("#gains [data-k]"), z = 0;
+  function render() {
+    var m = N[+n.value], K = +k.value, se = 100 * Math.sqrt(0.14 / m), line = z * se, bel = 0, real = 0, kept = 0;
+    [[0.2, 2], [0.6, 0], [0.2, -2]].forEach(function (g) {
+      var u = (line - g[1]) / se, q = 1 - phi(u);
+      kept += K * g[0] * q; real += K * g[0] * g[1] * q; bel += K * g[0] * (g[1] * q + se * 0.3989422804 * Math.exp(-u * u / 2));
+    });
+    document.getElementById("gn-n-out").textContent = m;
+    document.getElementById("gn-k-out").textContent = K;
+    document.getElementById("gn-b").textContent = "+" + bel.toFixed(bel < 10 ? 1 : 0);
+    document.getElementById("gn-r").textContent = "+" + real.toFixed(1);
+    document.getElementById("gn-out").textContent = "Of " + K + " changes, about " + (kept < 1 ? "one or none" : Math.round(kept)) + " " + (kept < 1.5 ? "is" : "are") + " kept. The notes add up to +" + bel.toFixed(1) + " points, the agent really gains " + real.toFixed(1) + ". The most it could have gained is " + (0.4 * K).toFixed(0) + ".";
+    Array.prototype.forEach.call(btns, function (x) { x.setAttribute("aria-pressed", +x.getAttribute("data-k") === z ? "true" : "false"); });
+  }
+  Array.prototype.forEach.call(btns, function (x) { x.addEventListener("click", function () { z = +x.getAttribute("data-k"); render(); }); });
+  n.addEventListener("input", render);
+  k.addEventListener("input", render);
+  render();
+})();
+
+/* Chart: chance of being blocked against the real change, 200 tasks. */
+(function () {
+  var wrap = document.getElementById("rule-chart");
+  if (!wrap) return;
+  var svg = wrap.querySelector("svg"), hit = document.getElementById("rc-hit"), tip = document.getElementById("rc-tip"), xh = document.getElementById("rc-x");
+  /* [any drop, more than 3 points, clearly worse] in %, for real changes of -10 to +4 points */
+  var D = [[100, 100, 97], [100, 99, 93], [100, 97, 86], [100, 93, 75], [99, 87, 62], [97, 78, 47], [93, 65, 33], [87, 50, 20], [78, 35, 11], [65, 22, 6], [50, 13, 2], [35, 7, 1], [22, 3, 0], [13, 1, 0], [7, 0, 0]];
+  function show(evt) {
+    var m = svg.getScreenCTM();
+    if (!m) return;
+    var pt = svg.createSVGPoint(); pt.x = evt.clientX; pt.y = evt.clientY;
+    var i = Math.max(0, Math.min(14, Math.round((pt.matrixTransform(m.inverse()).x - 80) / 34))), x = 80 + i * 34, v = i - 10;
+    xh.setAttribute("x1", x); xh.setAttribute("x2", x); xh.setAttribute("visibility", "visible");
+    tip.innerHTML = "<b>real change " + (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) + '</b><div><span class="sw s1"></span>any drop: <strong>' + D[i][0] + '%</strong></div><div><span class="sw s2"></span>over 3 points: <strong>' + D[i][1] + '%</strong></div><div><span class="sw s3"></span>clearly worse: <strong>' + D[i][2] + "%</strong></div>";
+    tip.hidden = false;
+    var wr = wrap.getBoundingClientRect(), left = evt.clientX - wr.left + wrap.scrollLeft + 14;
+    if (left + 190 > wrap.scrollLeft + wrap.clientWidth) left -= 220;
+    tip.style.left = Math.max(4, left) + "px";
+    tip.style.top = Math.max(8, evt.clientY - wr.top - 30) + "px";
+  }
+  function hide() { tip.hidden = true; xh.setAttribute("visibility", "hidden"); }
+  hit.addEventListener("pointermove", show);
+  hit.addEventListener("pointerdown", show);
+  hit.addEventListener("pointerleave", hide);
+})();
+
+/* Red gate: three checks, then a diagnosis. */
+(function () {
+  var ev = document.querySelectorAll("#redgate [data-ev]"), dg = document.querySelectorAll("#redgate [data-dx]"), log = document.getElementById("rg-log"), out = document.getElementById("rg-out");
+  if (!ev.length) return;
+  var E = {"rerun": "86.5%. So it isn't bad luck. That took ten minutes.", "main": "86% as well. Yesterday the same version had 91%.", "judge": "grades on the frozen pile are the same as last week.", "env": "0.4% invalid runs, as always. The test shop answers normally.", "read": "14 tasks newly fail. In 11 of them the agent answers without calling lookup_order first.", "versions": "code, prompt and tools as yesterday. Model “small-latest”: until last night the April snapshot, now the one from December.", "diff": "two words in the greeting. Nothing else, no other files."}, X = {"change": "Not the greeting. It can't explain why the main branch, which doesn't contain it, has the same problem today.", "luck": "Not luck. A second run gives the same result, and so does the main branch.", "judge": "Not the judge. Its grades on old conversations haven't moved.", "env": "Not the test shop. The share of invalid runs is normal, and the failing runs are complete.", "model": "Yes. The alias moved to a newer model last night, and it looks up orders less often. The live agent uses the same alias."}, KEY = ["main", "versions", "read"], used = [];
+  function press(btns, attr, test) { Array.prototype.forEach.call(btns, function (b) { b.setAttribute("aria-pressed", test(b.getAttribute(attr)) ? "true" : "false"); }); }
+  Array.prototype.forEach.call(ev, function (b) {
+    b.addEventListener("click", function () {
+      var k = b.getAttribute("data-ev"), left = 3 - used.length;
+      if (used.indexOf(k) >= 0) return;
+      if (!left) { out.textContent = "No time left for “" + b.textContent + "”. Choose a diagnosis, or start again."; return; }
+      used.push(k);
+      var li = document.createElement("li"), s = document.createElement("strong");
+      s.textContent = b.textContent + ": ";
+      li.appendChild(s);
+      li.appendChild(document.createTextNode(E[k]));
+      log.appendChild(li);
+      press(ev, "data-ev", function (x) { return used.indexOf(x) >= 0; });
+      out.textContent = used.length + " of 3 checks used. " + (left > 1 ? "What next?" : "Now choose a diagnosis.");
+    });
+  });
+  Array.prototype.forEach.call(dg, function (b) {
+    b.addEventListener("click", function () {
+      var k = b.getAttribute("data-dx"), hits = used.filter(function (x) { return KEY.indexOf(x) >= 0; }).length;
+      press(dg, "data-dx", function (x) { return x === k; });
+      out.textContent = X[k] + (k === "model" ? " " + (hits >= 2 ? "And you had the evidence: " + hits + " of your checks point to it." : "But with your checks so far it's a guess. Which two would have proved it?") : "");
+    });
+  });
+  document.getElementById("rg-reset").addEventListener("click", function () {
+    used = []; log.textContent = "";
+    press(ev, "data-ev", function () { return false; });
+    press(dg, "data-dx", function () { return false; });
+    out.textContent = "Fresh start. 0 of 3 checks used.";
+  });
+})();
+</script>
+</body>
+</html>

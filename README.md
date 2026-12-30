@@ -20,13 +20,13 @@ Evalcraft puts it into one path, in plain language. You need basic programming a
 | 2. Graders | Apprentice | 06–08 | Code-based graders, LLM-as-a-judge, human evaluation |
 | 3. The lifecycle | Practitioner | 09–17 | Understanding, planning, tool use, retrieval and memory, trajectories, final answers, side effects, multi-turn, multi-agent |
 | 4. Rigour | Advanced | 18–23 | Statistics, datasets, environments, safety, cost and latency, benchmarks |
-| 5. Production | Expert | 24–28 | Online evaluation, CI, framework design, research, interview questions |
+| 5. Production | Expert | 24–29 | Online evaluation, CI, framework design, research, production incidents, interview questions |
 
-**Status:** chapters 01–22 are published. Chapters 23–28, a glossary and a cheat sheet are on the way.
+**Status:** chapters 01–25 are published. Chapters 26–29, a glossary and a cheat sheet are on the way.
 
 ## What's inside
 
-- **120 diagrams and charts**, and more than 50 interactive exercises and walkthroughs
+- **More than 120 diagrams and charts**, and more than 50 interactive exercises and walkthroughs
 - **Over 200 quiz questions** with explanations, plus recall prompts and open questions
 - **One running example**, a customer-support agent, followed through the whole guide
 - **"Is this chapter for you?"** at the start of each chapter, so you can skip what you know

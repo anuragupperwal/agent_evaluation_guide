@@ -1,0 +1,1217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>From Observability to Online Evals · Evalcraft</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/icon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../assets/icon-16.png">
+<link rel="icon" type="image/svg+xml" href="../assets/icon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="../assets/icon-180.png">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html" aria-label="Evalcraft, home" title="Evalcraft · A craft to evaluate AI agents"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect class="bm-tile" x="1" y="1" width="30" height="30" rx="8"/><path class="bm-trace" d="M5.5 15.5 L9 11 L12.5 16 L15.5 12.5"/><path class="bm-tick" d="M15.5 12.5 L19.5 21.5 L26.5 9.5"/></svg><span class="brand-name">Eval<b>craft</b></span></a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 5 · Production · Chapter 24</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 5 · Production and research</b> · Chapter 24 · Level L5 · Expert</p>
+    <h1>From observability to online evals</h1>
+    <p class="lede">The suite is green, the release is out, and now thousands of strangers are talking to your agent. Nobody has written down the right answers to their questions. How do you know, today, whether it's still doing a good job? This chapter shows what to record, what to look at, when to wake somebody up, and how to release a change to a few customers before it reaches everyone.</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L5</b> Expert</li>
+      <li><b>100 min</b> reading</li>
+      <li>Builds on: <b>Chapters 07, 18, 19, 21, 22</b></li>
+      <li>Has: <b>5 interactives · 10-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="past"><span>Part 1</span>Foundations</li>
+      <li class="past"><span>Part 2</span>Graders</li>
+      <li class="past"><span>Part 3</span>Lifecycle</li>
+      <li class="past"><span>Part 4</span>Rigour</li>
+      <li class="here"><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stages in this chapter: no single one. In production you watch all twelve at once (dashed)</p>
+    <ol class="lifemap" aria-label="Lifecycle stages covered in this chapter: all twelve, observed on live traffic">
+      <li class="part"><span>01</span>Invocation</li>
+      <li class="part"><span>02</span>Understanding</li>
+      <li class="part"><span>03</span>Planning</li>
+      <li class="part"><span>04</span>Tool choice</li>
+      <li class="part"><span>05</span>Arguments</li>
+      <li class="part"><span>06</span>Execution</li>
+      <li class="part"><span>07</span>Observation</li>
+      <li class="part"><span>08</span>Context</li>
+      <li class="part"><span>09</span>Reflection</li>
+      <li class="part"><span>10</span>Stopping</li>
+      <li class="part"><span>11</span>Final answer</li>
+      <li class="part"><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <aside class="box skim" data-skim="24" aria-label="Is this chapter for you?">
+    <span class="box-label">Is this chapter for you? · 1 min</span>
+    <p class="skim-lede">Tick each topic you could already explain to a colleague, with an example. You'll get a suggested path through the chapter, and ticked topics are marked in the contents.</p>
+    <ul class="skim-list">
+      <li><label><input type="checkbox" data-sec="what-to-record"><span><b>Tracing an agent.</b> Spans, what must be on every trace, and where the text of conversations belongs.</span></label></li>
+      <li><label><input type="checkbox" data-sec="sampling"><span><b>Sampling.</b> Why “we judge 1%” says nothing, and when random or targeted samples are right.</span></label></li>
+      <li><label><input type="checkbox" data-sec="signals"><span><b>Signals without an answer key.</b> Rules, judges, feedback and late results, and how each one misleads.</span></label></li>
+      <li><label><input type="checkbox" data-sec="drift"><span><b>Drift.</b> Telling apart four causes of a falling score.</span></label></li>
+      <li><label><input type="checkbox" data-sec="alerts"><span><b>Alerts.</b> What should wake somebody up, and how many false alarms you'll get.</span></label></li>
+      <li><label><input type="checkbox" data-sec="release"><span><b>Careful releases.</b> Shadow, canary, stop rules and rollback for an agent.</span></label></li>
+      <li><label><input type="checkbox" data-sec="ab-tests"><span><b>A/B tests.</b> How many customers you need, and four ways to be fooled.</span></label></li>
+      <li><label><input type="checkbox" data-sec="incident"><span><b>Diagnosing an incident.</b> Finding the cause when all evals pass and customers complain.</span></label></li>
+    </ul>
+    <p class="skim-out" data-skim-out>Ticked all of them? Take the <a href="#quiz">quiz</a> and read the <a href="#recall-24">recall card</a>. Some? Read just the sections you didn't tick. None? Read it in order.</p>
+  </aside>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>“We have a judge read 1% of our live conversations.” Is that enough?</li>
+      <li>Of the customers who rate the agent, 41% give a thumbs up. Roughly how many customers were satisfied?</li>
+      <li>Your nightly suite is at 93%, the same as always. Nothing was released. Complaints have doubled since Thursday. Name two things that could have happened.</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>So far we've tested the agent in a workshop. We chose the tasks, we knew the right answers, and we could repeat every run. That's <strong>offline</strong> evaluation. It answers one question: <em>does the agent handle the situations that we thought of?</em></p>
+  <p>Then the agent goes live. Real customers don't know your suite. They write half a sentence, attach a photo, change their minds, and ask about a product that didn't exist last week. <strong>Online</strong> evaluation answers the other question: <em>is it handling what is really happening?</em></p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th></th><th>Offline</th><th>Online</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Tasks</strong></td><td>Chosen by you</td><td>Brought by customers</td></tr>
+        <tr><td><strong>Right answer</strong></td><td>Known in advance</td><td>Mostly unknown</td></tr>
+        <tr><td><strong>Repeatable?</strong></td><td>Yes, as often as you like</td><td>No, each conversation happens once</td></tr>
+        <tr><td><strong>A failure costs</strong></td><td>Nothing</td><td>A customer's money, time or trust</td></tr>
+        <tr><td><strong>Finds</strong></td><td>Old mistakes that come back</td><td>Mistakes nobody has imagined</td></tr>
+        <tr><td><strong>Blind to</strong></td><td>Everything outside the suite</td><td>Whatever you didn't record</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Neither replaces the other. They feed each other:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 288" role="img" aria-label="Two loops joined into a circle. Offline: the suite of known situations is run and graded, then a release gate. A careful release leads to the online half: the live agent, traces and signals without an answer key, and what we didn&#x27;t know. New tasks lead from there back to the suite.">
+        <defs><marker id="f241-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        <text class="t-caps t-muted" x="262" y="20" text-anchor="start">Offline · in the workshop</text>
+        <text class="t-caps t-muted" x="262" y="196" text-anchor="start">Online · with real customers</text>
+        <rect class="n-violet" x="16" y="32" width="196" height="64" rx="6"/>
+        <text class="t-b" x="114.0" y="60.5" text-anchor="middle">The suite</text>
+        <text class="t-sm t-muted" x="114.0" y="75.5" text-anchor="middle">situations we know</text>
+        <rect class="n-plain" x="262" y="32" width="196" height="64" rx="6"/>
+        <text class="t-b" x="360.0" y="60.5" text-anchor="middle">Run and grade</text>
+        <text class="t-sm t-muted" x="360.0" y="75.5" text-anchor="middle">right answers known</text>
+        <rect class="n-plain" x="508" y="32" width="196" height="64" rx="6"/>
+        <text class="t-b" x="606.0" y="60.5" text-anchor="middle">Release gate</text>
+        <text class="t-sm t-muted" x="606.0" y="75.5" text-anchor="middle">good enough to try?</text>
+        <rect class="n-accent" x="508" y="208" width="196" height="64" rx="6"/>
+        <text class="t-b" x="606.0" y="236.5" text-anchor="middle">Live agent</text>
+        <text class="t-sm t-muted" x="606.0" y="251.5" text-anchor="middle">strangers' questions</text>
+        <rect class="n-plain" x="262" y="208" width="196" height="64" rx="6"/>
+        <text class="t-b" x="360.0" y="236.5" text-anchor="middle">Traces and signals</text>
+        <text class="t-sm t-muted" x="360.0" y="251.5" text-anchor="middle">no answer key</text>
+        <rect class="n-amber" x="16" y="208" width="196" height="64" rx="6"/>
+        <text class="t-b" x="114.0" y="236.5" text-anchor="middle">What we didn't know</text>
+        <text class="t-sm t-muted" x="114.0" y="251.5" text-anchor="middle">new kinds of failure</text>
+        <path class="e-line" d="M212 64 H259" fill="none" marker-end="url(#f241-ah)"/>
+        <path class="e-line" d="M458 64 H505" fill="none" marker-end="url(#f241-ah)"/>
+        <path class="e-line" d="M606 96 V205" fill="none" marker-end="url(#f241-ah)"/>
+        <path class="e-line" d="M508 240 H461" fill="none" marker-end="url(#f241-ah)"/>
+        <path class="e-line" d="M262 240 H215" fill="none" marker-end="url(#f241-ah)"/>
+        <path class="e-line" d="M114 208 V99" fill="none" marker-end="url(#f241-ah)"/>
+        <text class="t-sm t-b" x="596" y="154" text-anchor="end">careful release</text>
+        <text class="t-sm t-b" x="124" y="154" text-anchor="start">new tasks</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 24.1</b> Offline and online evaluation form one circle. The left arrow is the one that most teams forget.</figcaption>
+  </figure>
+
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>Observability tells you what happened. Evaluation tells you whether it was good. Online evaluation is a judgement made on real traces, without an answer key.</strong> You make up for the missing key by combining several weak signals that fail in different ways.</p>
+  </div>
+  <p>In Chapter 18, OrderDesk handled 10,000 conversations a month. For this chapter, picture it a few years later, at a large retailer: <strong>40,000 conversations a day</strong>. (Where the advice is different for a small service, the text says so.) All OrderDesk figures are invented.</p>
+
+  <h2 id="what-to-record" data-short="What to record">What to record: traces, spans and versions</h2>
+  <p>Chapter 01 called a trace the engineering record of a run. In production the trace is <em>all you have</em>. You can't ask the customer to do it again. So decide early what goes in.</p>
+  <div class="box primer">
+    <span class="box-label">Supporting concept · spans</span>
+    <p>A <strong>span</strong> is one piece of work with a name, a start, an end and some notes (“attributes”). Spans sit inside other spans: a run contains model calls and tool calls. All the spans that belong together share one <strong>trace ID</strong>. If a tool calls another service, the ID travels along, so that service's work shows up in the same tree. Several runs in one chat share a <strong>conversation ID</strong>.</p>
+  </div>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 374" role="img" aria-label="A trace as a tree of spans on a time axis. The run invoke_agent orderdesk lasts 12.4 seconds and contains four model calls and three tool calls: lookup_order, search_policy and issue_refund. Three grades are added later to the same trace ID: a rule after one minute, a judge after one hour, and no repeat contact after seven days.">
+        <text class="t-sm t-muted" x="16" y="18" text-anchor="start">one trace: “My headphones arrived broken”, order A1042</text>
+        <text class="t-sm t-b" x="16" y="45" text-anchor="start">invoke_agent orderdesk</text>
+        <rect class="n-accent" x="236" y="32" width="458.8" height="18" rx="3"/>
+        <text class="t-sm" x="34" y="72" text-anchor="start">chat (model)</text>
+        <rect class="n-plain" x="236" y="59" width="59.2" height="18" rx="3"/>
+        <text class="t-sm" x="34" y="99" text-anchor="start">execute_tool lookup_order</text>
+        <rect class="n-amber" x="295.2" y="86" width="14.8" height="18" rx="3"/>
+        <text class="t-sm" x="34" y="126" text-anchor="start">chat (model)</text>
+        <rect class="n-plain" x="310.0" y="113" width="62.9" height="18" rx="3"/>
+        <text class="t-sm" x="34" y="153" text-anchor="start">execute_tool search_policy</text>
+        <rect class="n-amber" x="372.9" y="140" width="25.9" height="18" rx="3"/>
+        <text class="t-sm" x="34" y="180" text-anchor="start">chat (model)</text>
+        <rect class="n-plain" x="398.8" y="167" width="81.4" height="18" rx="3"/>
+        <text class="t-sm" x="34" y="207" text-anchor="start">execute_tool issue_refund</text>
+        <rect class="n-amber" x="480.2" y="194" width="85.1" height="18" rx="3"/>
+        <text class="t-sm" x="34" y="234" text-anchor="start">chat (model)</text>
+        <rect class="n-plain" x="565.3" y="221" width="129.5" height="18" rx="3"/>
+        <line class="axis" x1="236" y1="252" x2="698" y2="252"/>
+        <text class="t-xs t-muted" x="236" y="267" text-anchor="middle">0 s</text>
+        <text class="t-xs t-muted" x="384" y="267" text-anchor="middle">4 s</text>
+        <text class="t-xs t-muted" x="532" y="267" text-anchor="middle">8 s</text>
+        <text class="t-xs t-muted" x="680" y="267" text-anchor="middle">12 s</text>
+        <text class="t-sm t-muted" x="16" y="298" text-anchor="start">added later, to the same trace ID</text>
+        <rect class="n-violet" x="16" y="310" width="220" height="52" rx="6"/>
+        <text class="t-b" x="126.0" y="332.5" text-anchor="middle">after 1 minute</text>
+        <text class="t-sm t-muted" x="126.0" y="347.5" text-anchor="middle">rule: approval not needed ✓</text>
+        <rect class="n-violet" x="250" y="310" width="220" height="52" rx="6"/>
+        <text class="t-b" x="360.0" y="332.5" text-anchor="middle">after 1 hour</text>
+        <text class="t-sm t-muted" x="360.0" y="347.5" text-anchor="middle">judge: policy explained ✓</text>
+        <rect class="n-violet" x="484" y="310" width="220" height="52" rx="6"/>
+        <text class="t-b" x="594.0" y="332.5" text-anchor="middle">after 7 days</text>
+        <text class="t-sm t-muted" x="594.0" y="347.5" text-anchor="middle">no repeat contact ✓</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 24.2</b> One run as a tree of spans. Grades and late results join the same trace, some of them days later.</figcaption>
+  </figure>
+
+  <p>Look at the bottom of the figure. A trace isn't finished when the run ends. Grades, complaints and returned parcels arrive hours or weeks later, and they're attached to the same ID. That's what turns a log into evaluation data.</p>
+  <h3>What must be on every trace</h3>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Record</th><th>So that you can answer</th></tr></thead>
+      <tbody>
+        <tr><td><strong>All versions</strong>: agent code, prompt, model name <em>as the provider returned it</em>, tool definitions, date of the policy index</td><td>What changed?</td></tr>
+        <tr><td><strong>Experiment group</strong>: old or new, and since when</td><td>Is the new version worse?</td></tr>
+        <tr><td><strong>Conversation ID and a pseudonym for the customer</strong></td><td>Did they come back with the same problem?</td></tr>
+        <tr><td><strong>Each model call</strong>: tokens, time, reason for stopping</td><td>Why is it slow or expensive? Was an answer cut off?</td></tr>
+        <tr><td><strong>Each tool call</strong>: name, arguments, result, type of error</td><td>Which step went wrong first?</td></tr>
+        <tr><td><strong>Documents found</strong>, each with its version</td><td>Did it have the right facts?</td></tr>
+        <tr><td><strong>Guardrail decisions</strong>, including “let through”</td><td>Is the filter too strict or too loose?</td></tr>
+        <tr><td><strong>What changed in the world</strong>: refund ID, amount, status</td><td>Did it do what it said?</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>If you can only do one row, do the first. When quality falls, the first question is always “what changed?”. Without versions on the traces, nobody can answer it.</p>
+  <h3>Use the standard names</h3>
+  <p><strong>OpenTelemetry</strong> is the open standard for traces, understood by almost every monitoring product. Its conventions for generative AI fix the names: a span <code>invoke_agent</code> for a run, <code>execute_tool</code> for a tool call, attributes such as <code>gen_ai.usage.input_tokens</code> and <code>gen_ai.conversation.id</code>, and an event <code>gen_ai.evaluation.result</code> that attaches a grade (name, score, label, explanation) to the work it judges. At the end of 2026 these conventions still have the status “Development”. So use them, but write down which version, and keep the mapping in <em>one place</em> in your code. Names may still change.</p>
+  <h3>Decision: where does the text go?</h3>
+  <p>The tokens and timings are harmless. The conversation itself isn't. It's large, and it contains names, addresses and complaints. OpenTelemetry's conventions don't record it unless you ask, and describe three choices:</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Choice</th><th>Gives you</th><th>Costs you</th><th>Right when</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Don't record the text</strong></td><td>Least risk, least storage</td><td>No judging, no error analysis, no debugging of content</td><td>The law or a contract leaves no choice</td></tr>
+        <tr><td><strong>Put it on the span</strong></td><td>Simple, everything in one place</td><td>Everybody who may see a timing can read the chats</td><td>Test systems with invented customers</td></tr>
+        <tr><td><strong>Store it separately, with a reference on the span</strong></td><td>Own access rights, own deletion date</td><td>One more system to run</td><td><strong>The default for production</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>What does it cost to keep? Assume 60 KB of text per conversation, tool results included. OrderDesk's 40,000 conversations are 2.4 GB a day. Even a service with a million a day collects 60 GB a day, or 1.8 TB in 30 days. That's a modest bill. <strong>Storing is cheap. Looking is what costs.</strong></p>
+
+  <details class="pause">
+    <summary>Pause and recall: a colleague says “we log every model call, so we have traces”. What might be missing for evaluation?</summary>
+    <div><p>The link between the calls (one trace ID, one conversation ID), the tool calls with arguments and results, the versions of prompt, model, tools and documents, what really changed in the world, and a way to attach late results such as a complaint. Separate log lines tell you that something happened. A trace tells you what led to what.</p></div>
+  </details>
+
+  <h2 id="sampling">Sampling: who gets a closer look?</h2>
+  <p>“Sampling” hides three different decisions. Keep them apart:</p>
+  <ol>
+    <li><strong>What do we store?</strong> If you can afford it, everything.</li>
+    <li><strong>What does a judge read?</strong> A part.</li>
+    <li><strong>What does a person read?</strong> A tiny part.</li>
+  </ol>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 268" role="img" aria-label="A pyramid of three layers. At the bottom, rules in code look at all 40,000 conversations a day, for next to nothing, good for known harm however rare. In the middle, a judge reads 1,000 random and 600 flagged conversations for about 12 dollars a day, good for open questions. At the top, people read 50 a day in about three hours, to find new failures and check the judge.">
+        <text class="t-caps t-muted" x="200" y="18" text-anchor="middle">who looks</text>
+        <text class="t-caps t-muted" x="414" y="18" text-anchor="start">at what cost</text>
+        <text class="t-caps t-muted" x="560" y="18" text-anchor="start">good for</text>
+        <rect class="n-accent" x="140.0" y="32" width="120" height="62" rx="6"/>
+        <text class="t-b" x="200.0" y="59.5" text-anchor="middle">People</text>
+        <text class="t-sm t-muted" x="200.0" y="74.5" text-anchor="middle">50 a day</text>
+        <text class="t-sm" x="414" y="59" text-anchor="start">about 3 hours</text>
+        <text class="t-sm" x="414" y="75" text-anchor="start">of reading</text>
+        <text class="t-sm" x="560" y="59" text-anchor="start">new failures,</text>
+        <text class="t-sm" x="560" y="75" text-anchor="start">checking the judge</text>
+        <rect class="n-violet" x="75.0" y="108" width="250" height="62" rx="6"/>
+        <text class="t-b" x="200.0" y="135.5" text-anchor="middle">A judge</text>
+        <text class="t-sm t-muted" x="200.0" y="150.5" text-anchor="middle">1,000 random + 600 flagged</text>
+        <text class="t-sm" x="414" y="143" text-anchor="start">about $12 a day</text>
+        <text class="t-sm" x="560" y="135" text-anchor="start">open questions:</text>
+        <text class="t-sm" x="560" y="151" text-anchor="start">tone, policy, help</text>
+        <rect class="n-plain" x="12.0" y="184" width="376" height="62" rx="6"/>
+        <text class="t-b" x="200.0" y="211.5" text-anchor="middle">Rules in code</text>
+        <text class="t-sm t-muted" x="200.0" y="226.5" text-anchor="middle">all 40,000</text>
+        <text class="t-sm" x="414" y="219" text-anchor="start">next to nothing</text>
+        <text class="t-sm" x="560" y="211" text-anchor="start">known harm,</text>
+        <text class="t-sm" x="560" y="227" text-anchor="start">however rare</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 24.3</b> Each layer sees less and understands more. (OrderDesk's figures: 0.75¢ per judged conversation, four minutes per conversation read.)</figcaption>
+  </figure>
+
+  <div class="box primer">
+    <span class="box-label">Supporting concept · head and tail sampling</span>
+    <p>If you have so many traces that you can't store them all, you must drop some. <strong>Head sampling</strong> decides at the start: keep 5%, chosen by the trace ID. That's simple and fair, but you'll throw away failures without knowing. <strong>Tail sampling</strong> waits until the run is over and then decides: keep every error, every refund, every slow run, and 5% of the rest. It needs more machinery, because all spans must be held until the end. OpenTelemetry's guide suggests thinking about sampling from about 1,000 traces a <em>second</em>. OrderDesk has one every two seconds. It keeps them all.</p>
+  </div>
+  <h3>Random or targeted?</h3>
+  <p>There are two reasons to read a conversation, and they need different samples:</p>
+  <ul>
+    <li><strong>To estimate</strong> (“what share goes well?”) you need a <em>random</em> sample. Every conversation must have a known chance of being chosen.</li>
+    <li><strong>To find</strong> (“what goes wrong?”) you want a <em>targeted</em> sample: complaints, errors, high amounts, low judge scores, handovers.</li>
+  </ul>
+  <p>Mixing them up is one of the commonest mistakes in production. If you read 200 flagged conversations and 60% are bad, that doesn't mean 60% of your service is bad. Label each trace with <em>why it was chosen</em>, and calculate rates from the random ones only. (Or give each trace the weight “one divided by its chance of being chosen”. That's Chapter 19's re-weighting.)</p>
+  <h3>How many? Count, don't use percentages</h3>
+  <p>Here's the answer to the first prediction. How precise a rate is depends on <em>how many</em> you looked at, and hardly at all on what share that is. At a true rate around 90%:</p>
+  <ul>
+    <li>1% of a million conversations is 10,000: the margin is ±0.6 points. Far more than you need.</li>
+    <li>1% of 2,000 conversations is 20: the margin is over ±13 points. Useless.</li>
+  </ul>
+  <p>So “1%” says nothing until you know the traffic. And one more thing matters: you never want just one number. You want it for refunds, for exchanges, for German, for the new version. If exchanges are 5% of 1,000 judged conversations, you have 50 of them, and a margin of ±8 points. Over a week you have 350, and ±3. <strong>Choose the number of judged conversations by your smallest important group.</strong></p>
+  <h3>Rare failures don't show up in samples</h3>
+  <p>Suppose one conversation in 5,000 ends with a duplicate refund. OrderDesk has eight a day. In a random sample of 1,000 you'd meet one about every <em>five days</em>, and you'd think it a curiosity. A simple rule that checks every refund finds all eight on the first day. That's why the bottom layer of the figure covers everything: <strong>rules for what you know, samples for what you don't.</strong></p>
+
+  <div class="widget" id="budget">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>How much should the judge read?</h4></div>
+    <p class="small muted">Assumes that about 90% of the conversations are good. The prices per judged conversation are examples.</p>
+    <div class="ctl"><label for="sb-v">Conversations a day</label><input type="range" id="sb-v" min="0" max="5" step="1" value="3"><output id="sb-v-out" for="sb-v">40,000</output></div>
+    <div class="ctl"><label for="sb-s">Share judged</label><input type="range" id="sb-s" min="0" max="7" step="1" value="3"><output id="sb-s-out" for="sb-s">2.5%</output></div>
+    <div class="choice-row" role="group" aria-label="Price of the judge"><button type="button" class="btn" data-p="0.2" aria-pressed="false">Small judge, 0.2¢</button><button type="button" class="btn" data-p="0.75" aria-pressed="true">Medium, 0.75¢</button><button type="button" class="btn" data-p="2" aria-pressed="false">Large, 2¢</button></div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="sb-n">1,000</b><span>judged a day</span></div>
+      <div class="stat"><b class="big-num" id="sb-c">$7.50</b><span>a day</span></div>
+      <div class="stat"><b class="big-num" id="sb-m">±1.9</b><span>points, daily margin</span></div>
+    </div>
+    <p class="widget-out" id="sb-out">A group with 5% of the traffic gets 50 a day (±8.3), or ±3.1 over a week. A failure that happens once in 5,000 shows up about every 5 days.</p>
+  </div>
+
+  <p>Try 100% with a million conversations. A judge on everything costs $7,500 a day, more than a third of what the agent itself costs at 2¢ a conversation. Now try 0.1% with 2,000. These two corners explain most arguments about “the right percentage”.</p>
+
+  <h2 id="signals" data-short="Signals without an answer key">Signals without an answer key</h2>
+  <p>In production, nobody hands you the right answer. You collect hints. There are five kinds, and each is blind in its own way:</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Signal</th><th>OrderDesk example</th><th>Covers</th><th>Arrives</th><th>How it misleads</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Rules</strong> (invariants, Chapter 15)</td><td>No refund above 200.00 without approval</td><td>Everything</td><td>At once</td><td>Sees only what you thought of</td></tr>
+        <tr><td><strong>Judge</strong></td><td>Was the policy explained correctly?</td><td>A sample</td><td>Minutes</td><td>Its own mistakes, and it doesn't know the real facts</td></tr>
+        <tr><td><strong>Behaviour</strong></td><td>Customer rephrases, asks for a person, leaves</td><td>Everything</td><td>At once</td><td>Silence can mean happy or gone</td></tr>
+        <tr><td><strong>Asked feedback</strong></td><td>Thumbs, stars, a comment</td><td>A few percent</td><td>Minutes</td><td>Only some people answer</td></tr>
+        <tr><td><strong>Late results</strong></td><td>Contacts us again within 7 days, refund reversed</td><td>Nearly everything</td><td>Days or weeks</td><td>Recent days look too good</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The further down you go, the closer you get to what the business cares about, and the longer you wait. Chapter 05 called these leading and lagging indicators. Good monitoring uses a fast signal to react and a slow one to check that the fast one is telling the truth.</p>
+
+  <h3>The trouble with thumbs</h3>
+  <p>Only a few percent of customers click, and angry people click more. Suppose 85% of the customers are satisfied. Of the satisfied ones 1% click, of the dissatisfied ones 8%. Then the thumbs-up share is <strong>41%</strong>. That's the second prediction: 41% thumbs up can go with 85% satisfied.</p>
+
+  <div class="widget" id="thumbs">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>What do the thumbs really say?</h4></div>
+    <div class="ctl"><label for="tb-s">Really satisfied</label><input type="range" id="tb-s" min="50" max="99" step="1" value="85"><output id="tb-s-out" for="tb-s">85%</output></div>
+    <div class="ctl"><label for="tb-h">Satisfied who click</label><input type="range" id="tb-h" min="0.5" max="10" step="0.5" value="1"><output id="tb-h-out" for="tb-h">1%</output></div>
+    <div class="ctl"><label for="tb-u">Dissatisfied who click</label><input type="range" id="tb-u" min="0.5" max="20" step="0.5" value="8"><output id="tb-u-out" for="tb-u">8%</output></div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="tb-up">41%</b><span>of the thumbs point up</span></div>
+      <div class="stat"><b class="big-num" id="tb-ans">2.1%</b><span>of all customers clicked</span></div>
+    </div>
+    <p class="widget-out" id="tb-out">85% of the customers are satisfied, and 41% of the thumbs point up: 44 points too low. Only 2.1% of all customers said anything.</p>
+  </div>
+
+  <p>It gets worse. Move only “Satisfied who click” from 1% to 3%, as if the button had become larger. The thumbs-up share jumps from 41% to 68%, and <em>nothing about the agent has changed</em>. So:</p>
+  <ul>
+    <li>Use feedback as a <strong>pointer</strong> to conversations worth reading, not as a measure of quality.</li>
+    <li>Always show the share of people who answered beside it.</li>
+    <li>If you need a real satisfaction rate, ask a random few hundred customers, and chase the answers.</li>
+    <li>Never let it be the only goal. In April 2025 OpenAI rolled back an update of GPT-4o that had become flattering. It had added a training signal based on thumbs up and down. In its own words, such feedback “can sometimes favor more agreeable responses”.</li>
+  </ul>
+  <h3>Behaviour: useful, hard to read</h3>
+  <p>People also tell you things without being asked. They repeat a question in other words, write “no, I meant…”, or type AGENT in capitals. In a 2025 study of public chat logs, more than half of the users' later messages contained some feedback of this kind. But finding it automatically was difficult: a small model that was asked to spot every case caught only about a third. Treat it like thumbs: good for choosing what to read, too rough to be a score.</p>
+  <h3>Beware of the convenient number</h3>
+  <p>Support teams love the <strong>containment rate</strong>: the share of conversations that ended without a human. It goes up when the agent gets better. It also goes up when the agent hides the button for a human, or tires people out until they leave. Always pair such a number with one that catches the cheating version: “ended without a human <em>and</em> the customer didn't contact us again within 7 days”.</p>
+
+  <h3>Late results and the trap of the last few days</h3>
+  <p>That number, repeat contact within 7 days, is honest but slow. And it has a trap that catches almost everybody once. In this example 14% of customers normally come back. On day 10 a bad release raises it to 20%. Today is day 14:</p>
+
+  <figure class="fig">
+    <div class="fig-frame chart-wrap" id="late-chart">
+      <svg class="dg wide" viewBox="0 0 720 278" role="img" aria-label="Line chart of the share of customers who come back within 7 days, by day of conversation. In the end it is 14 percent for days 1 to 9 and 20 percent from day 10, after a bad release. Seen on day 14, the line falls from 15.2 percent on day 10 to 2.0 percent on day 14.">
+        <line class="axis" x1="80" y1="226" x2="566" y2="226"/>
+        <text class="t-xs t-muted" x="72" y="230" text-anchor="end">0%</text>
+        <line class="grid" x1="80" y1="186" x2="566" y2="186"/>
+        <text class="t-xs t-muted" x="72" y="190" text-anchor="end">5%</text>
+        <line class="grid" x1="80" y1="146" x2="566" y2="146"/>
+        <text class="t-xs t-muted" x="72" y="150" text-anchor="end">10%</text>
+        <line class="grid" x1="80" y1="106" x2="566" y2="106"/>
+        <text class="t-xs t-muted" x="72" y="110" text-anchor="end">15%</text>
+        <line class="grid" x1="80" y1="66" x2="566" y2="66"/>
+        <text class="t-xs t-muted" x="72" y="70" text-anchor="end">20%</text>
+        <text class="t-xs t-muted" x="90" y="244" text-anchor="middle">1</text>
+        <text class="t-xs t-muted" x="162" y="244" text-anchor="middle">3</text>
+        <text class="t-xs t-muted" x="234" y="244" text-anchor="middle">5</text>
+        <text class="t-xs t-muted" x="306" y="244" text-anchor="middle">7</text>
+        <text class="t-xs t-muted" x="378" y="244" text-anchor="middle">9</text>
+        <text class="t-xs t-muted" x="450" y="244" text-anchor="middle">11</text>
+        <text class="t-xs t-muted" x="522" y="244" text-anchor="middle">13</text>
+        <text class="t-xs t-muted" x="558" y="244" text-anchor="middle">14</text>
+        <text class="t-sm t-muted" x="324" y="266" text-anchor="middle">day of the conversation (today is day 14)</text>
+        <text class="t-sm t-muted" x="30" y="146" text-anchor="middle" transform="rotate(-90 30 146)">came back within 7 days</text>
+        <line class="e-muted e-dash" x1="396.0" y1="44" x2="396.0" y2="226"/>
+        <text class="t-sm t-b" x="390.0" y="40" text-anchor="end">bad release</text>
+        <polyline class="ln ln-s1" points="90,114 126,114 162,114 198,114 234,114 270,114 306,114 342,114 378,114 414,66 450,66 486,66 522,66 558,66"/>
+        <polyline class="ln ln-s2" points="90,114 126,114 162,114 198,114 234,114 270,114 306,114 342,122.0 378,130.8 414,104.4 450,122.0 486,142.8 522,170.0 558,210.0"/>
+        <text class="t-sm t-b" x="574" y="70" text-anchor="start">in the end</text>
+        <text class="t-sm t-b" x="574" y="214" text-anchor="start">seen so far</text>
+        <line class="xhair" id="lt-x" x1="90" y1="40" x2="90" y2="226" visibility="hidden"/>
+        <rect class="hit" id="lt-hit" x="80" y="44" width="486" height="182"/>
+      </svg>
+      <div class="chart-tip" id="lt-tip" hidden></div>
+    </div>
+    <figcaption><b>Figure 24.4</b> The same days, seen today and seen in the end (invented data). The dashboard shows an improvement where there's a disaster.</figcaption>
+    <details class="table-view">
+      <summary>Show as a table</summary>
+      <div class="table-wrap">
+        <table class="compact">
+          <thead><tr><th>Day</th><th>In the end</th><th>Seen by day 14</th></tr></thead>
+          <tbody>
+            <tr><td>5</td><td>14%</td><td>14.0%</td></tr>
+            <tr><td>6</td><td>14%</td><td>14.0%</td></tr>
+            <tr><td>7</td><td>14%</td><td>14.0%</td></tr>
+            <tr><td>8</td><td>14%</td><td>13.0%</td></tr>
+            <tr><td>9</td><td>14%</td><td>11.9%</td></tr>
+            <tr><td>10</td><td>20%</td><td>15.2%</td></tr>
+            <tr><td>11</td><td>20%</td><td>13.0%</td></tr>
+            <tr><td>12</td><td>20%</td><td>10.4%</td></tr>
+            <tr><td>13</td><td>20%</td><td>7.0%</td></tr>
+            <tr><td>14</td><td>20%</td><td>2.0%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </figure>
+
+  <p>The dashed line is what your dashboard shows. It <em>falls</em> after the bad release, and somebody will congratulate the team. But customers from yesterday simply haven't had time to come back yet. Two remedies:</p>
+  <ul>
+    <li><strong>Hide what isn't ripe</strong>: show only days that are at least 7 days old.</li>
+    <li><strong>Compare at the same age</strong>: of the customers from day 9, 4.9% had returned after one day. Of those from day 13, it's 7.0%. That shows the damage within a day or two, not a week.</li>
+  </ul>
+
+  <details class="pause">
+    <summary>Pause and recall: containment rose from 62% to 70% after a release. Which two numbers do you ask for before celebrating?</summary>
+    <div><p>First, repeat contact within 7 days, compared at the same age. Did the problems go away or only the customers? Second, how often customers asked for a person, and what happened next. A look at 30 random “contained” conversations helps too: count how many ended with the problem solved and how many with a customer who gave up.</p></div>
+  </details>
+
+  <h2 id="drift" data-short="Drift: what has moved?">Drift: something moved, but what?</h2>
+  <p>You changed nothing, and yet the score falls. That's called <strong>drift</strong>. It has four possible causes, and the remedy is different for each:</p>
+  <ul>
+    <li><strong>The customers changed.</strong> A sale, a holiday, a new country, a faulty product.</li>
+    <li><strong>The world around the agent changed.</strong> A policy page, a tool's output, an index, a price list.</li>
+    <li><strong>The model changed.</strong> The provider updated it or serves it differently, or a setting moved.</li>
+    <li><strong>The ruler changed.</strong> The judge has a new version, or its rubric was edited. The agent is the same, but it's measured differently.</li>
+  </ul>
+  <h3>When the mix moves, the average lies</h3>
+  <p>Start with customers, because it's the easiest to miss. OrderDesk is good at order status (95%), fair at refunds (85%) and weaker at exchanges (80%). In November the mix is 60 : 30 : 10. After Christmas it's 35 : 45 : 20, because presents come back.</p>
+  <div class="formula">November: 0.60 × 95 + 0.30 × 85 + 0.10 × 80 = 90.5%<br>January:&nbsp; 0.35 × 95 + 0.45 × 85 + 0.20 × 80 = 87.5%</div>
+  <p>Three points lost, and the agent does every job <em>exactly as well as before</em>. So show quality for each kind of request, and beside the overall number, one that's re-weighted to a fixed mix. If the overall number falls and the re-weighted one doesn't, the customers have changed.</p>
+  <h3>Four instruments that tell the causes apart</h3>
+  <p>Each cause leaves a different pattern, if you've put the instruments in place beforehand:</p>
+  <ul>
+    <li><strong>A mix monitor.</strong> The share of each kind of request, week against week, and the share of “other”. A growing “other” is often the first sign of something new.</li>
+    <li><strong>A nightly suite against the live setup.</strong> A few hundred fixed tasks, run through the real production configuration, not a copy. The tasks don't change, so if the score does, it's not the customers.</li>
+    <li><strong>Contract checks for tools and data.</strong> Does the tool still answer in the same form (Chapter 20)? How old is each document in the index?</li>
+    <li><strong>A frozen pile for the judge.</strong> 150 old conversations with human labels, graded again every night. The conversations never change, so if the grades do, it's the ruler.</li>
+  </ul>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 280" role="img" aria-label="Grid of six instruments against four causes of drift. Live judged score moves when: customers changed, world changed (perhaps), model changed, ruler changed. Mix of requests moves when: customers changed. Tool and document checks moves when: world changed. Nightly suite, live setup moves when: world changed (perhaps), model changed, ruler changed. Nightly suite, own copy moves when: model changed, ruler changed. Judge&#x27;s frozen pile moves when: ruler changed.">
+        <text class="t-sm t-b" x="300" y="22" text-anchor="middle">Customers</text>
+        <text class="t-sm t-b" x="300" y="37" text-anchor="middle">changed</text>
+        <text class="t-sm t-b" x="412" y="22" text-anchor="middle">World</text>
+        <text class="t-sm t-b" x="412" y="37" text-anchor="middle">changed</text>
+        <text class="t-sm t-b" x="524" y="22" text-anchor="middle">Model</text>
+        <text class="t-sm t-b" x="524" y="37" text-anchor="middle">changed</text>
+        <text class="t-sm t-b" x="636" y="22" text-anchor="middle">Ruler</text>
+        <text class="t-sm t-b" x="636" y="37" text-anchor="middle">changed</text>
+        <rect class="n-sunken" x="10" y="48" width="700" height="30" rx="3"/>
+        <text class="t-sm t-b" x="22" y="68" text-anchor="start">Live judged score</text>
+        <circle class="dot-s1" cx="300" cy="63" r="7"/>
+        <circle class="n-plain" cx="412" cy="63" r="6"/>
+        <circle class="dot-s1" cx="524" cy="63" r="7"/>
+        <circle class="dot-s1" cx="636" cy="63" r="7"/>
+        <text class="t-sm t-b" x="22" y="100" text-anchor="start">Mix of requests</text>
+        <circle class="dot-s1" cx="300" cy="95" r="7"/>
+        <text class="t-sm t-muted" x="412" y="99" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="524" y="99" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="636" y="99" text-anchor="middle">–</text>
+        <rect class="n-sunken" x="10" y="112" width="700" height="30" rx="3"/>
+        <text class="t-sm t-b" x="22" y="132" text-anchor="start">Tool and document checks</text>
+        <text class="t-sm t-muted" x="300" y="131" text-anchor="middle">–</text>
+        <circle class="dot-s1" cx="412" cy="127" r="7"/>
+        <text class="t-sm t-muted" x="524" y="131" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="636" y="131" text-anchor="middle">–</text>
+        <text class="t-sm t-b" x="22" y="164" text-anchor="start">Nightly suite, live setup</text>
+        <text class="t-sm t-muted" x="300" y="163" text-anchor="middle">–</text>
+        <circle class="n-plain" cx="412" cy="159" r="6"/>
+        <circle class="dot-s1" cx="524" cy="159" r="7"/>
+        <circle class="dot-s1" cx="636" cy="159" r="7"/>
+        <rect class="n-sunken" x="10" y="176" width="700" height="30" rx="3"/>
+        <text class="t-sm t-b" x="22" y="196" text-anchor="start">Nightly suite, own copy</text>
+        <text class="t-sm t-muted" x="300" y="195" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="412" y="195" text-anchor="middle">–</text>
+        <circle class="dot-s1" cx="524" cy="191" r="7"/>
+        <circle class="dot-s1" cx="636" cy="191" r="7"/>
+        <text class="t-sm t-b" x="22" y="228" text-anchor="start">Judge's frozen pile</text>
+        <text class="t-sm t-muted" x="300" y="227" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="412" y="227" text-anchor="middle">–</text>
+        <text class="t-sm t-muted" x="524" y="227" text-anchor="middle">–</text>
+        <circle class="dot-s1" cx="636" cy="223" r="7"/>
+        <circle class="dot-s1" cx="24" cy="262" r="7"/>
+        <text class="t-sm" x="38" y="266" text-anchor="start">moves</text>
+        <circle class="n-plain" cx="104" cy="262" r="6"/>
+        <text class="t-sm" x="118" y="266" text-anchor="start">may or may not move</text>
+        <text class="t-sm t-muted" x="276" y="266" text-anchor="start">–  stays as it was</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 24.5</b> Every cause leaves its own fingerprint. (Assumes that the suite uses the same judge as the live sample.)</figcaption>
+  </figure>
+
+  <p>Read a column to see the fingerprint of a cause. The second column is the nasty one. If the nightly suite uses its own copy of the documents and tools, it can't notice anything. And even against the live setup it has a second blind spot: its <em>expected answers</em> may be as old as the agent's documents. Then both are wrong in the same way, and the suite stays green. Only a check against the current source notices for certain. Remember that when you get to the incident below.</p>
+  <h3>Who watches the judge?</h3>
+  <p>The frozen pile shows whether the judge has <em>changed</em>. It doesn't show whether the judge is right about <em>new</em> kinds of conversation. For that, people label a random 200 judged conversations every week or two, without seeing the judge's verdict. Compare the two, separately for passes and failures (Chapter 07). If you have both numbers, you can also correct the reported rate (Chapter 18). A family of methods called <em>prediction-powered inference</em> does the same more precisely: lots of cheap judge verdicts, corrected by a few human ones. And pin the judge's version. A judge that updates itself is a ruler made of rubber.</p>
+
+  <details class="pause">
+    <summary>Pause and recall: the online judge score fell by 4 points overnight. The nightly suite, which uses the same judge, fell by 4 points too, and so did the frozen pile. What is the likeliest cause?</summary>
+    <div><p>The judge. In the frozen pile neither customers nor agent nor model take part: these are old conversations. If the grades there fall, the ruler has moved. Look for a new judge version, an edited rubric, or a changed setting. Until it's fixed, don't draw conclusions from the other two.</p></div>
+  </details>
+
+  <h2 id="alerts" data-short="Alerts">Alerts: what should wake somebody up?</h2>
+  <p>A dashboard only helps while somebody is looking at it. An alert goes and gets them. Because it interrupts people, it needs a strict rule: <strong>if nobody would do anything about it at 3 a.m., it mustn't ring at 3 a.m.</strong></p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Level</th><th>Meaning</th><th>OrderDesk examples</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Page</strong></td><td>Harm is happening now, and somebody can stop it</td><td>A refund without the required approval. The same refund twice. Another customer's data in a reply. More than 14% of runs crash. Cost per hour is three times normal</td></tr>
+        <tr><td><strong>Ticket</strong></td><td>Must be looked at this week</td><td>Judged quality down 3 points over three days. “Other” requests doubled. The judge disagrees with people more than usual. An index older than two days</td></tr>
+        <tr><td><strong>Report</strong></td><td>Good to know</td><td>Thumbs, containment, mix of requests, cost per success</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Every page needs three things in the message itself: what the customer notices, a link to three example traces, and the first action (“switch refunds to human approval”). A page that says “quality score 0.84” is a riddle.</p>
+  <div class="box primer">
+    <span class="box-label">Supporting concept · error budget and burn rate</span>
+    <p>For things that are clearly right or wrong, such as crashes, Google's reliability engineers use a tidy scheme. Set a goal: 99% of runs finish without a technical failure. The other 1% is your <strong>error budget</strong> for 30 days. The <strong>burn rate</strong> says how fast you're using it. At 1, the budget lasts exactly 30 days. At 14.4, an hour eats 2% of it.</p>
+    <p>Google's suggestion: page at a rate of 14.4 over one hour or 6 over six hours, and open a ticket at 1 over three days. With a 1% budget, 14.4 means that 14.4% of runs are failing. Each rule also looks at a shorter window, so that the alarm stops soon after the problem does. The charm of it: short blips stay quiet, disasters ring within minutes, and slow leaks still get noticed.</p>
+  </div>
+  <h3>Alarms on a judged score are noisy</h3>
+  <p>It's tempting to use the judge's pass rate in the same way. But OrderDesk judges 1,000 conversations a day, about 40 an hour. With 40, the rate jumps around by chance alone. How often would it ring for nothing?</p>
+
+  <div class="widget" id="pager">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Set the alarm</h4></div>
+    <p class="small muted">Normally 92% of the judged conversations pass. A real problem would push that down to 84%. The rate is checked once an hour.</p>
+    <div class="ctl"><label for="pg-n">Judged per hour</label><input type="range" id="pg-n" min="0" max="5" step="1" value="1"><output id="pg-n-out" for="pg-n">40</output></div>
+    <div class="ctl"><label for="pg-d">Ring if below normal by more than</label><input type="range" id="pg-d" min="3" max="10" step="1" value="5"><output id="pg-d-out" for="pg-d">5 points</output></div>
+    <div class="choice-row" role="group" aria-label="How long must it last"><button type="button" class="btn" data-w="1" aria-pressed="true">One hour is enough</button><button type="button" class="btn" data-w="2" aria-pressed="false">Two in a row</button></div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="pg-f">70</b><span>false alarms a month</span></div>
+      <div class="stat"><b class="big-num" id="pg-h">1.6</b><span>hours until a real drop is found</span></div>
+    </div>
+    <p class="widget-out" id="pg-out">Rings if the rate is more than 5 points below normal in one hour. That's 70 false alarms a month, and a real drop of 8 points is found after 1.6 hours on average. Judging costs about $7 a day.</p>
+  </div>
+
+  <p>With the first settings the phone rings about <strong>70 times a month for nothing</strong>. After two weeks everybody ignores it. That's called <strong>alert fatigue</strong>, and it's more dangerous than having no alert, because you believe you have one. Now press “two in a row”. The false alarms fall to about 7, and a real drop is still found within about four hours. Then raise the number of judged conversations and watch both get better.</p>
+  <p>So: rules and crashes can page within minutes. Judged quality belongs in tickets, over a day or more, or in a page only if the drop is large and lasts. If you have a <strong>small service</strong>, say 300 conversations a day, hourly rates are hopeless. Use rules on everything, read 20 conversations a day yourself, and run the nightly suite against the live setup as a steady signal.</p>
+  <p class="muted small">This is a good place for a break. The first half was about watching. The second half is about changing things safely, and about what to do when it goes wrong.</p>
+
+  <h2 id="guardrails" data-short="Guardrails as live evals">Guardrails: evaluation that can still stop it</h2>
+  <p>Everything so far looks at a conversation <em>after</em> it happened. A <strong>guardrail</strong> (Chapter 21) looks <em>before</em> the answer or the action goes out, and can stop it. It's the same grader in another place. The place decides everything: now it costs waiting time for every customer, and a mistake by the grader is a mistake by the product.</p>
+  <h3>Decision: before or after?</h3>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Check</th><th>When</th><th>Default, and why</th></tr></thead>
+      <tbody>
+        <tr><td>Code rule on an action that can't be undone (amount, recipient, approval)</td><td>Before</td><td><strong>Block.</strong> Takes milliseconds and prevents real harm</td></tr>
+        <tr><td>Small, fast classifier for attacks or personal data</td><td>Before</td><td><strong>Block or ask</strong>, if you've measured its false alarms on your own traffic</td></tr>
+        <tr><td>Large judge for tone, completeness, policy wording</td><td>After, on a sample</td><td><strong>Observe.</strong> Too slow and too often wrong to stand in the way</td></tr>
+        <tr><td>Large judge for a rare, expensive action</td><td>Before, only for that action</td><td><strong>Send to a person</strong> if in doubt. Few cases, high stakes</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Then decide what happens when the guardrail itself is down. <strong>Fail open</strong> means: let everything through. <strong>Fail closed</strong> means: stop. The sensible default is to fail closed for money and personal data, and open for tone. What you mustn't do is find out during the outage which one you've built.</p>
+  <h3>Measuring a guardrail in production</h3>
+  <p>It leaves two piles, and you need a random sample from both. From the <em>blocked</em> pile you learn how many were harmless: those are customers you turned away. From the <em>passed</em> pile you learn what slips through. Most teams only read the first pile, because it's short. Add the share of blocked customers who then reached a person, and the waiting time that the check adds at p95.</p>
+
+  <h2 id="release" data-short="Careful releases">Releasing carefully: shadow, canary, everyone</h2>
+  <p>However good your suite is, a new version will meet situations it doesn't contain. So don't give it to everybody at once. Give it to a few, watch, and then to more.</p>
+  <div class="box primer">
+    <span class="box-label">Supporting concept · canary release</span>
+    <p>Miners used to take a canary underground, because the bird reacted to bad air before people did. In software, a <strong>canary</strong> is a small group that gets the new version first, for a limited time, while everybody else keeps the old one (the <strong>control</strong>). If the new version is bad, few people are hurt. Suppose it fails for 20% of requests. Given to everybody, 20% of all requests fail. Given to 5%, it's 1%.</p>
+  </div>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 318" role="img" aria-label="A staircase of five steps. Shadow, 0 percent, three days, shows crashes, tool choice and cost. 1 percent for a day shows gross faults. 5 percent for a week shows quality and handovers. 50 percent for two weeks shows whether it is better. Then everyone, with the old version ready. From every step a broken stop rule leads back to the old version.">
+        <defs><marker id="f246-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        <rect class="n-plain" x="16" y="150" width="128" height="104" rx="6"/>
+        <text class="t-b" x="80" y="172" text-anchor="middle">Shadow</text>
+        <text class="t-sm t-b" x="80" y="190" text-anchor="middle">0%</text>
+        <text class="t-sm t-muted" x="80" y="207" text-anchor="middle">3 days</text>
+        <text class="t-sm" x="80" y="226" text-anchor="middle">crashes, tool</text>
+        <text class="t-sm" x="80" y="242" text-anchor="middle">choice, cost</text>
+        <path class="e-line" d="M116 147 V136 H152" fill="none" marker-end="url(#f246-ah)"/>
+        <rect class="n-plain" x="155" y="122" width="128" height="132" rx="6"/>
+        <text class="t-b" x="219" y="144" text-anchor="middle">Tiny</text>
+        <text class="t-sm t-b" x="219" y="162" text-anchor="middle">1%</text>
+        <text class="t-sm t-muted" x="219" y="179" text-anchor="middle">1 day</text>
+        <text class="t-sm" x="219" y="198" text-anchor="middle">gross faults</text>
+        <path class="e-line" d="M255 119 V108 H291" fill="none" marker-end="url(#f246-ah)"/>
+        <rect class="n-plain" x="294" y="94" width="128" height="160" rx="6"/>
+        <text class="t-b" x="358" y="116" text-anchor="middle">Canary</text>
+        <text class="t-sm t-b" x="358" y="134" text-anchor="middle">5%</text>
+        <text class="t-sm t-muted" x="358" y="151" text-anchor="middle">1 week</text>
+        <text class="t-sm" x="358" y="170" text-anchor="middle">quality,</text>
+        <text class="t-sm" x="358" y="186" text-anchor="middle">handovers</text>
+        <path class="e-line" d="M394 91 V80 H430" fill="none" marker-end="url(#f246-ah)"/>
+        <rect class="n-plain" x="433" y="66" width="128" height="188" rx="6"/>
+        <text class="t-b" x="497" y="88" text-anchor="middle">Half</text>
+        <text class="t-sm t-b" x="497" y="106" text-anchor="middle">50%</text>
+        <text class="t-sm t-muted" x="497" y="123" text-anchor="middle">2 weeks</text>
+        <text class="t-sm" x="497" y="142" text-anchor="middle">is it better?</text>
+        <path class="e-line" d="M533 63 V52 H569" fill="none" marker-end="url(#f246-ah)"/>
+        <rect class="n-accent" x="572" y="38" width="128" height="216" rx="6"/>
+        <text class="t-b" x="636" y="60" text-anchor="middle">Everyone</text>
+        <text class="t-sm t-b" x="636" y="78" text-anchor="middle">100%</text>
+        <text class="t-sm t-muted" x="636" y="95" text-anchor="middle">from then on</text>
+        <text class="t-sm" x="636" y="114" text-anchor="middle">keep the old</text>
+        <text class="t-sm" x="636" y="130" text-anchor="middle">one ready</text>
+        <path class="e-red" d="M640 254 V284 H80 V257" fill="none" marker-end="url(#f246-ah)"/>
+        <text class="t-sm t-b t-red" x="360" y="304" text-anchor="middle">a stop rule is broken: everybody back to the old version, within minutes</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 24.6</b> A release in steps. Each step answers a question that the one before couldn't. The durations fit OrderDesk's traffic; with less traffic they get longer.</figcaption>
+  </figure>
+
+  <p>Five rules make the difference between a canary and a hopeful rollout:</p>
+  <ol>
+    <li><strong>Compare with the control at the same time</strong>, never with last week. Monday isn't Sunday, and January isn't November.</li>
+    <li><strong>Show both groups separately.</strong> If a canary with 5% fails for one request in five, the overall figure moves by one point. You won't see it.</li>
+    <li><strong>Write the stop rules down before you start.</strong> For example: any refund without approval, crashes 1 point above control, handovers 3 points above control for any kind of request. Afterwards everybody finds a reason to continue.</li>
+    <li><strong>One canary at a time.</strong> Two overlapping changes make every result ambiguous.</li>
+    <li><strong>Wait for the slow signals.</strong> An hour shows crashes. A day shows judged quality. Repeat contacts need a week.</li>
+  </ol>
+  <h3>What is special about agents</h3>
+  <ul>
+    <li><strong>The unit of release is a bundle</strong>: prompt, model, tool definitions, settings and index. Version them together, and roll them back together.</li>
+    <li><strong>Assign the customer, not the message.</strong> Otherwise somebody talks to two different agents within one conversation. Let running conversations finish on the version they started with.</li>
+    <li><strong>Rolling back doesn't undo actions.</strong> You can restore yesterday's prompt in a minute. The 60 wrong refunds stay paid. So start with small amounts or with human approval, and keep a list of everything that the canary changed.</li>
+    <li><strong>Shadow mode sees only the first step.</strong> Chapter 20 explained why: nothing really happens, so from the first action onwards the imagined world and the real one part ways. Shadow runs are excellent for routing, tool choice, crashes, cost and time, and weak for whole conversations. Never give them real write access.</li>
+    <li><strong>Memory must fit both versions.</strong> If the new version writes notes that the old one can't read, there's no way back.</li>
+  </ul>
+  <h3>One release from start to finish</h3>
+  <p>In Chapter 23, OrderDesk chose model B. Offline it was 5.8 points better. Here is how it reaches the customers:</p>
+
+  <div class="stepper" data-stepper data-step-label="Step">
+    <div class="stepper-bar">
+      <button type="button" class="btn" data-step-prev>← Back</button>
+      <span class="stepper-count" data-step-count>8 steps</span>
+      <button type="button" class="btn primary" data-step-next>Next →</button>
+    </div>
+    <div class="step-frame">
+      <h4>Step 1 · write the rules first</h4>
+      <p class="step-code">main metric: repeat contact within 7 days · stop: refund without approval, crashes +1 point, handovers +3 points for any kind of request</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we do</span>Name the main metric and the stop rules, and who may press the button. Before anybody has seen a number.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>Finding excuses later.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 2 · shadow, three days</h4>
+      <p class="step-code">1,500 conversations copied to B · same first action in 94% · 90 differ, 60 read: B better 31, equal 20, worse 9</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we learn</span>Nothing crashes, cost is as expected, and the differences are mostly in B's favour.</div>
+        <div class="sg-check"><span class="sg-label">It can't show</span>What customers would have answered. B's actions were only recorded.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 3 · 1% of customers, one day</h4>
+      <p class="step-code">400 conversations · no broken rule · 1 crash</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we learn</span>No gross fault. Zero wrong refunds in 400 still allows up to 0.75%.</div>
+        <div class="sg-check"><span class="sg-label">Careful with</span>Feeling safe. This step only catches disasters.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 4 · 5%, one week</h4>
+      <p class="step-code">14,000 conversations · judge: 90.6% against 89.9% (+0.7, −1.9 to +3.3) · handovers for exchanges: 11% against 8% (+3.0, +1.3 to +4.7)</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we decide</span>Stop. The overall numbers look fine, but exchanges have reached the limit we wrote down.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>An average that hides one group.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 5 · find the cause</h4>
+      <p class="step-code">40 handovers read · in 26, B gives up as soon as an item is out of stock, and doesn't offer another colour</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we do</span>One line added to the prompt, four new tasks in the suite, all suites run again. It's a new version, so it starts at 1% again.</div>
+        <div class="sg-check"><span class="sg-label">Careful with</span>Continuing at 5% with a patched version, as if nothing had happened.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 6 · 5% again, one week</h4>
+      <p class="step-code">handovers for exchanges: 8.2% against 8.0% · no stop rule broken</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we learn</span>The repair works on real customers too.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>A repair that only helps in the suite.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 7 · 50%, two weeks</h4>
+      <p class="step-code">customers 200,400 and 199,600 (fine) · repeat contact 13.2% against 14.0% (−0.8, −1.0 to −0.6) · cost 1.9¢ against 2.1¢</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we conclude</span>B is better for customers, by a little, and not dearer. Offline it was 5.8 points better. Real life is smaller.</div>
+        <div class="sg-check"><span class="sg-label">Checked first</span>Group sizes, then the main metric, then everything else.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 8 · everyone, and back to the suite</h4>
+      <p class="step-code">A stays ready for two weeks · 23 failures from the canary, 19 of them new tasks</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What we keep</span>A note: offline +5.8, live −0.8 repeat contacts. With each release we learn how well the suite predicts.</div>
+        <div class="sg-check"><span class="sg-label">Next time</span>The suite knows about sold-out exchanges.</div>
+      </div>
+    </div>
+  </div>
+
+  <details class="pause">
+    <summary>Pause and recall: a canary with 1% of OrderDesk's traffic ran for a day without a single wrong refund. What can you claim?</summary>
+    <div><p>1% of 40,000 is 400 conversations. By the rule of three (Chapter 18), zero in 400 still allows a rate of up to 3 ÷ 400 = 0.75%. For all customers that would be up to 300 cases a day. You can claim that there's no <em>gross</em> fault. For rare harm you need more conversations, a rule that blocks it, or both.</p></div>
+  </details>
+
+  <h2 id="ab-tests" data-short="A/B tests">A/B tests: is it better, or just not broken?</h2>
+  <p>A canary asks “is it doing harm?”. An <strong>A/B test</strong> asks “is it better, and by how much?”. The mechanics are similar: split the customers at random, give each group a version, compare. The random split is the magic. Since only chance decided who got what, the groups are alike in every other way, and a difference must come from the version.</p>
+  <h3>You need far more than offline</h3>
+  <p>In a suite, both versions do the <em>same</em> tasks, so you can compare in pairs (Chapter 18). Live, each customer meets only one version. All the differences between customers become noise. A rule of thumb, for a rate p and a difference d that you want to be able to see:</p>
+  <div class="formula">customers in each group ≈ 16 × p × (1 − p) ÷ d²</div>
+  <p>For a rate near 80% and a difference of 3 points, that's about 2,800 in each group. For 2 points it's 6,400, for 1 point 25,600, and for half a point about 102,000. At OrderDesk that's a week or two. At a service with 300 conversations a day, 2 points take six weeks. <strong>If you're small, compare offline in pairs, and use the live release only to check for harm.</strong></p>
+  <h3>Four ways to be fooled</h3>
+  <ul>
+    <li><strong>Peeking.</strong> You look every day and stop when it looks good. Chapter 18 showed what that does to false alarms. Fix the end date first, and use whole weeks.</li>
+    <li><strong>The groups aren't what you think.</strong> You wanted 50 : 50 and got 50,600 and 49,400. It looks harmless, but by chance alone it would happen about once in 7,000 tests. Something loses customers from one group. This is called <strong>sample ratio mismatch</strong>. Microsoft found it in about 6% of its tests. In one of them, the losing version turned out to be the winner: its most active users had been filtered out as robots. Check the counts <em>before</em> you look at any result.</li>
+    <li><strong>Counting conversations instead of customers.</strong> One person with 12 conversations isn't 12 independent witnesses. Split by customer, and calculate by customer.</li>
+    <li><strong>Twenty metrics.</strong> One of them will win by luck. Name <em>one</em> main metric beforehand, and a few that mustn't get worse: harm, cost, waiting time, handovers.</li>
+  </ul>
+  <p>Expect modest success. At Microsoft, only about a third of the ideas tested improved what they were meant to improve. The rest changed nothing or made it worse. These were ideas that experienced people had thought good enough to build.</p>
+  <h3>“It won offline and lost online”</h3>
+  <p>A favourite interview question, and a common Tuesday. Work through these before you blame either side:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Possible reason</th><th>How to check</th></tr></thead>
+      <tbody>
+        <tr><td>The suite doesn't look like the traffic</td><td>Re-weight the offline result by the live mix of requests</td></tr>
+        <tr><td>The live setup is different (index, limits, timeouts, model version)</td><td>Run the suite against the live setup</td></tr>
+        <tr><td>Better answers, but slower or longer</td><td>Compare waiting time, and how many leave before the end</td></tr>
+        <tr><td>The judge rewards what customers don't care about</td><td>Read 30 conversations that the judge liked and the customer didn't</td></tr>
+        <tr><td>Luck, or a broken test</td><td>Intervals on both sides, and the group counts</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The live result decides about the release. The offline suite then gets repaired, because it gave a wrong prediction. If you run both for a year, you can even measure how often they agree. That number tells you how far to trust the suite.</p>
+  <p>You may also hear of <strong>interleaving</strong>, where one person sees results from both versions mixed together. It needs far fewer people, and it's good for lists, such as search results. For an agent that acts, it rarely fits: you can't refund half an order with each version.</p>
+  <h3>How a large team does it</h3>
+  <p>Intercom has described how changes to its support agent Fin reach customers, in three gates. First a <em>backtest</em>: a few thousand past conversations are replayed through the old and the new version. Then a randomised A/B test with one main metric chosen in advance, in whole weeks. Then a rollout from 0% to 1% and upwards, with health checks at each step. The company deploys about 200 times a day, so this isn't slow by nature. Two details are worth keeping. A change that looked like an obvious improvement, giving the agent the whole chat history, was stopped by the check for invented facts, and needed two more months. And human labels showed that one group of judges was <em>too strict</em>, and had been blocking good changes.</p>
+
+  <h2 id="privacy" data-short="Privacy in traces">Privacy: your traces are full of people</h2>
+  <p>A trace store is a second customer database that nobody planned as one. European data protection law asks for three things that fit here: collect only what's needed, for a stated purpose, and keep it no longer than necessary. (This is engineering advice, not legal advice. Bring in your privacy team early. They often know a simpler way.)</p>
+  <ul>
+    <li><strong>Clean on the way in.</strong> Replace names, addresses, card numbers and passwords <em>before</em> the text is stored. Use the same stand-in for the same person throughout (<code>&lt;NAME_1&gt;</code>), so a judge can still follow who is who.</li>
+    <li><strong>Check the cleaner.</strong> It's a classifier and misses things. Take a random sample every month and count.</li>
+    <li><strong>Different ages for different parts.</strong> A sensible start: text for 30 days, numbers and versions for a year, chosen and cleaned test cases for as long as they're useful.</li>
+    <li><strong>Few readers, and a log of who read what.</strong></li>
+    <li><strong>Deletion by customer must work</strong>, also in copies, in labelling files and in your test suite. That's why every trace has a pseudonym you can look up.</li>
+    <li><strong>The judge is a recipient too.</strong> If it runs at another company, customers' text goes there. Your contract has to cover it.</li>
+  </ul>
+  <p>There's a real tension here. Strict rules protect people and make debugging harder. In a report on three faults in 2025, Anthropic says that its own privacy controls limited engineers' access to conversations, and that this slowed down the search. The answer isn't to loosen the rules, but to make reporting easy: a “send this conversation” button gives you permission and an example at once.</p>
+
+  <h2 id="loop" data-short="From trace to test">From trace to test: closing the loop</h2>
+  <p>A failure that you fix without a test will be back. Here is the path from the live trace into the suite, and it should take a day, not a quarter:</p>
+  <ol>
+    <li><strong>Find it</strong>: a rule, a complaint, a low score or a random read.</li>
+    <li><strong>Find the first wrong step</strong> (Chapter 04), and give the failure a name from your list of categories (Chapter 19).</li>
+    <li><strong>Clean it</strong> of personal data, and rebuild the starting state: the order, the date, the documents <em>as they were</em>.</li>
+    <li><strong>Agree on the right answer</strong> with somebody who knows the policy. Sometimes the agent was right and the customer was cross.</li>
+    <li><strong>Make a small family</strong>, not a single copy: a variant or two, and an opposite case where the action <em>would</em> be right.</li>
+    <li><strong>See it fail on the old version, and pass on the new one.</strong> Then it joins the regression suite.</li>
+  </ol>
+  <p>Don't add everything. A suite made only of last month's accidents forgets the ordinary day. Keep the regression cases beside the balanced suite and report them separately.</p>
+
+  <h2 id="incident" data-short="Solve an incident">Your turn: all evals pass, and complaints doubled</h2>
+  <p>It's Monday morning. Complaints about OrderDesk have doubled since Thursday. The nightly suite shows 93%, as always. Nobody released anything. Support is on the phone and wants to know what's going on. You have time for <strong>four</strong> checks before the meeting. Which ones, and what's your diagnosis?</p>
+
+  <div class="widget" id="solve">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Four checks, one diagnosis</h4></div>
+    <p class="small muted">First choose what to look at.</p>
+    <div class="choice-row" role="group" aria-label="Checks"><button type="button" class="btn" data-ev="suite" aria-pressed="false">Nightly suite, last two weeks</button><button type="button" class="btn" data-ev="topic" aria-pressed="false">Complaints by topic</button><button type="button" class="btn" data-ev="read" aria-pressed="false">Read 20 complaints</button><button type="button" class="btn" data-ev="tools" aria-pressed="false">Tool errors</button><button type="button" class="btn" data-ev="judge" aria-pressed="false">Live judge score</button><button type="button" class="btn" data-ev="mix" aria-pressed="false">Mix of requests</button><button type="button" class="btn" data-ev="log" aria-pressed="false">Change log, all teams</button><button type="button" class="btn" data-ev="docs" aria-pressed="false">Documents the agent found</button></div>
+    <ul class="call-log" id="ic-log"></ul>
+    <p class="small muted">Then commit yourself.</p>
+    <div class="choice-row" role="group" aria-label="Diagnosis"><button type="button" class="btn" data-dx="model" aria-pressed="false">The model got worse</button><button type="button" class="btn" data-dx="judge" aria-pressed="false">The judge is too lenient</button><button type="button" class="btn" data-dx="cust" aria-pressed="false">More difficult customers</button><button type="button" class="btn" data-dx="tool" aria-pressed="false">A tool is failing</button><button type="button" class="btn" data-dx="docs" aria-pressed="false">The agent reads an outdated document</button></div>
+    <p class="widget-out" id="ic-out" aria-live="polite">0 of 4 checks used.</p>
+    <div class="choice-row"><button type="button" class="btn" id="ic-reset">Start again</button></div>
+  </div>
+
+  <details class="pause">
+    <summary>The full solution, after you've tried it</summary>
+    <div>
+      <p><strong>What happened.</strong> On Thursday the shop shortened its return period from 60 to 30 days and updated the policy page. The agent's search index still held the old page. So the agent promised refunds for orders between 30 and 60 days old, and the payment team refused them.</p>
+      <p><strong>Why nothing rang.</strong> The nightly suite uses its own frozen copy of the policy, so it stayed green. (On the live index it would have passed too: its expected answers were just as old.) The judge compares the answer with the document that the agent found, so an outdated document gives a perfect grade. Chapter 14 called this “faithful to a bad source”. Both instruments worked as built. Neither compares the document with reality.</p>
+      <p><strong>Stop the harm first.</strong> Hand returns between 30 and 60 days to people at once. That takes minutes and doesn't need the root cause to be proven. Then rebuild the index, find the affected customers from the traces, and decide with the business to honour the promises that were made.</p>
+      <p><strong>Make it last.</strong> A check that compares the version of each indexed document with the live page, with a ticket after a few hours. An index update that is triggered by a policy change. Expected answers in the suite that name the policy version they rely on, so a new policy marks them for review. An alert on complaints <em>by topic</em>: refunds rose fivefold, while the total only doubled. And a named person who tells the agent team about policy changes.</p>
+    </div>
+  </details>
+  <p>That also answers the third prediction. Outdated documents are one possibility. A failing tool, a changed model for part of the traffic, new kinds of customer or a problem outside the agent are others. The method is always the same: <strong>is it real? how bad? stop the harm, then ask what changed, and find the first wrong step.</strong> Google's reliability engineers insist on that order: first stop the impact, then look for the cause.</p>
+
+  <h2 id="real-incidents" data-short="Three real incidents">Three that really happened</h2>
+  <p>Companies rarely publish such stories. These three did, and each contradicts a comfortable belief:</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Incident</th><th>What the checks said</th><th>What was going on</th><th>Lesson</th></tr></thead>
+      <tbody>
+        <tr><td><strong>OpenAI, April 2025</strong><br>GPT-4o became flattering. Withdrawn four days after the rollout began</td><td>Offline evals “generally looked good”. The users in the A/B test liked it. Some expert testers said it “felt” slightly off</td><td>A new training signal from thumbs, together with other changes, had weakened what kept flattery in check. No eval looked for it</td><td>Good numbers don't outvote people who say something's wrong. Behaviour can be a reason to stop a release</td></tr>
+        <tr><td><strong>Anthropic, August and September 2025</strong><br>Three faults in the servers, overlapping</td><td>The evals “simply didn't capture the degradation users were reporting”</td><td>In the worst hour, 16% of the requests to one model went to wrongly set-up servers. Each fault looked different on each platform, so the reports seemed contradictory</td><td>Test the real production system continuously, not only the model. Link user reports to changes</td></tr>
+        <tr><td><strong>Anthropic, March and April 2026</strong><br>Claude Code felt less capable</td><td>Internal use and evals didn't reproduce it at first</td><td>Three changes, each hitting other users at other times. One only affected sessions that had been idle for over an hour. Two unrelated experiments hid it from most internal users</td><td>Run a broader suite for every prompt change, release gradually, and let your own staff use exactly what customers use</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Look for what the three have in common. Users noticed first. The evals weren't wrong; they were looking elsewhere. And several changes overlapped, so the picture was confusing. In the third case, a broader set of evals did show a loss of 3% from one added line in the prompt. The test existed. It hadn't been run.</p>
+
+  <h2 id="metrics-table" data-short="Decisions and defaults">Decisions and defaults, on one page</h2>
+  <p>If you have to set this up next week, start here and change what doesn't fit:</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Decision</th><th>Start with</th><th>Because</th><th>Change it when</th></tr></thead>
+      <tbody>
+        <tr><td>What to store</td><td>Every trace. Text in a separate store, 30 days</td><td>Storage is cheap, and you can't go back</td><td>Over about 1,000 traces a second: tail sampling</td></tr>
+        <tr><td>What rules check</td><td>Everything that moves money or data</td><td>Rare harm doesn't show up in samples</td><td>Never</td></tr>
+        <tr><td>What a judge reads</td><td>1,000 random a day, plus everything flagged</td><td>±2 points a day, ±3 a week for a group of 5%</td><td>You need smaller groups, or have under 1,000 a day (then take them all)</td></tr>
+        <tr><td>What people read</td><td>30 random and 20 flagged a day</td><td>Finds new failures, and checks the judge</td><td>New launch: ten times as many for a week</td></tr>
+        <tr><td>Who gets woken</td><td>Only for harm, crashes and cost</td><td>Judged scores are noisy by the hour</td><td>The drop is large and lasts two hours</td></tr>
+        <tr><td>Main live metric</td><td>Solved, and no repeat contact within 7 days</td><td>Hard to cheat</td><td>Your product has a better definition of “done”</td></tr>
+        <tr><td>Release</td><td>Shadow, 1%, 5%, 50%, all, with written stop rules</td><td>Limits how many people a mistake reaches</td><td>Urgent fix: skip steps, never the stop rules</td></tr>
+        <tr><td>A/B test</td><td>For changes that customers will notice</td><td>Only it measures the effect on customers</td><td>Too little traffic: paired offline comparison</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>When the monitoring itself breaks</h3>
+  <p>Your monitoring is software too, and it fails quietly. A chart that stops moving looks like good news.</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>What breaks</th><th>How you'd notice</th><th>First action</th><th>Lasting fix</th></tr></thead>
+      <tbody>
+        <tr><td>Traces go missing</td><td>Fewer traces than requests at the front door</td><td>Mark the numbers as incomplete</td><td>Compare both counts every hour</td></tr>
+        <tr><td>The judge times out on long conversations</td><td>Share of “no grade” rises, and only the easy ones are graded</td><td>Report “no grade” as its own number</td><td>Retry, longer limits, never drop silently</td></tr>
+        <tr><td>The judge's version changes</td><td>Grades on the frozen pile move</td><td>Pause comparisons across that date</td><td>Pin the version; run old and new side by side before switching</td></tr>
+        <tr><td>Alert fatigue</td><td>Pages closed without any action</td><td>Delete or downgrade the noisiest one</td><td>Review monthly: which pages led to an action?</td></tr>
+        <tr><td>Personal data in the store</td><td>The monthly sample of the cleaner</td><td>Lock access, delete, tell the privacy team</td><td>Clean before storing, test with planted fake data</td></tr>
+        <tr><td>The dashboard mixes versions</td><td>A jump on the day of a release that no group explains</td><td>Split by version</td><td>No chart without a version filter</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box pitfall">
+    <span class="box-label">Pitfalls</span>
+    <ul>
+      <li><strong>“We have dashboards, so we have evaluation.”</strong> Speed, errors and tokens say how the machine runs. A wrong answer can be fast and cheap.</li>
+      <li><strong>Rates from flagged conversations.</strong> A targeted sample finds problems. It can't tell you how common they are.</li>
+      <li><strong>Celebrating the last few days.</strong> Late results aren't in yet.</li>
+      <li><strong>A nightly suite on its own copy of the world.</strong> It stays green while the real documents age. The same happens if its expected answers age with them.</li>
+      <li><strong>No version on the trace.</strong> Then “what changed?” can't be answered, and every incident takes days.</li>
+      <li><strong>Trusting a rollback.</strong> It restores the agent, not the refunds.</li>
+      <li><strong>Learning only from failures you know.</strong> Keep reading random conversations, even in good weeks.</li>
+    </ul>
+  </div>
+
+  <h2 id="interview-questions" data-short="Production questions">Three production questions, three kinds of answer</h2>
+  <p>These answers differ in order as much as in content. Notice how the senior answers start with the customer, give a number, and say what they'd give up. Answer each question aloud before you read on.</p>
+  <h3>1. “Your evals pass, but complaints doubled this week. What do you do?”</h3>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><th scope="row">Weak</th><td>“I'd look at the prompt, improve it and add more tests.” <em>(Acts before knowing anything.)</em></td></tr>
+        <tr><th scope="row">Good</th><td>“I'd read 20 of the complaints, look for a common cause, check recent releases and tool errors, fix it, and add those cases to the suite.”</td></tr>
+        <tr><th scope="row">Senior</th><td>“First: is it real, and who is hurt? Complaints by topic and per conversation, since traffic may have doubled too. If one topic stands out, I hand that topic to people now, before I know the cause. Then: what changed? Our versions, the model, tools, documents, the customers, in that order, from the traces. The suite passing is a clue: the cause is something that the suite doesn't contain or keeps a copy of. Afterwards I'd ask why customers told us before our monitoring did, and fix that as well as the bug.”</td></tr>
+        <tr><th scope="row">Follow-up</th><td>“The provider says the model hasn't changed. How would you check?” → Fixed tasks every night against the live model, with the history of results. If those and the settings are stable, believe them and look at the inputs.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>2. “A million conversations a day. How do you monitor quality?”</h3>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><th scope="row">Weak</th><td>“An LLM judge on every conversation, and a dashboard.” <em>(No cost, no purpose, no action.)</em></td></tr>
+        <tr><th scope="row">Good</th><td>“Rules on everything, a judge on 1%, thumbs, and alerts if the score falls.”</td></tr>
+        <tr><th scope="row">Senior</th><td>“I start from the smallest group that we must be able to see. If that's 0.5% of traffic, 10,000 judged a day give 50 of it, ±8 points a day and ±3 a week. At about 0.75¢ each that's $75 a day, against $7,500 for everything. Rules run on all traffic, since harm that happens once in 5,000 won't show up in a sample. People read 50 a day and check the judge. Only harm, crashes and cost can wake somebody. What I give up: a slow loss of 2 points in a small group takes weeks to see.”</td></tr>
+        <tr><th scope="row">Follow-up</th><td>“How do you know the judge is right?” → A random 200 labelled by people every week or two, agreement separately for passes and failures, a frozen pile every night, a pinned version.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>3. “The new version wins by 4 points offline and loses the A/B test. Which do you believe?”</h3>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><th scope="row">Weak</th><td>“The A/B test, because it's real.” <em>(Right half the time, for no reason.)</em></td></tr>
+        <tr><th scope="row">Good</th><td>“I'd check whether both results are significant, and whether the suite represents real traffic.”</td></tr>
+        <tr><th scope="row">Senior</th><td>“I don't release, because the live result decides about customers. But first I check that the test is sound: group sizes, one main metric, whole weeks. Then I look for the reason. Re-weighted by the live mix, does the win disappear? Is the new version slower? Do customers leave? I'd read 30 conversations where the judge and the customer disagree. Whatever I find, the suite made a wrong prediction, so it gets repaired. Otherwise the next decision will be wrong too.”</td></tr>
+        <tr><th scope="row">Follow-up</th><td>“You have only 300 conversations a day. Now what?” → No A/B test for small effects: 2 points would take six weeks. Paired comparison on past conversations, then a canary that only looks for harm.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p>For any “how would you monitor…” question, a frame of five words helps: <strong>record, look, decide, release, learn</strong>. What's on the trace? Who looks at how many, chosen how? What triggers which action? How does a change reach customers? How does a failure become a test? Then add one number and one thing you'd leave out in the first version. Leaving something out on purpose sounds like experience, because it is.</p>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <ul>
+      <li><strong>One format for traces</strong>, offline and online. The same graders then run on both.</li>
+      <li><strong>Grades attached to traces</strong>, with grader version and time, and possible to add weeks later.</li>
+      <li><strong>A reason for every sample</strong>: random, flagged by which rule, or complaint. Rates are calculated from random ones only.</li>
+      <li><strong>A frozen pile for each judge</strong>, graded every night.</li>
+      <li><strong>“Add to suite” from a trace</strong>, with cleaning, state and approval built in.</li>
+      <li><strong>A count of what's missing</strong>: traces expected, received, graded.</li>
+      <li><strong>Design question:</strong> should the same service grade offline runs and live traffic? One service means one truth. Two mean that a flood of live traffic can't block your releases. Chapter 26 comes back to it.</li>
+    </ul>
+    <p><strong>What to try in your own project:</strong> build the incident above on purpose. Change a policy document without updating the index, and see which of your instruments notices. If none does, you've found your next task.</p>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapters 21 and 18.</p>
+  <div class="mcq-set" data-quiz="24">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag recall">Recall</span> What is missing in online evaluation, compared with offline?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Traces of what the agent did</button>
+        <button type="button" class="mcq-opt" data-correct>A right answer to compare with</button>
+        <button type="button" class="mcq-opt">A way to measure cost and time</button>
+        <button type="button" class="mcq-opt">A judge that can read conversations</button>
+      </div>
+      <div class="mcq-why" hidden><p>Real customers don't bring the solution along. That's why you combine rules, judges, behaviour, feedback and late results.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag recall">Recall</span> Which item on a trace matters most when quality suddenly falls?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The number of tokens in each model call</button>
+        <button type="button" class="mcq-opt">The customer's rating</button>
+        <button type="button" class="mcq-opt">The length of the conversation</button>
+        <button type="button" class="mcq-opt" data-correct>The versions of prompt, model, tools and documents</button>
+      </div>
+      <div class="mcq-why" hidden><p>The first question in every incident is “what changed?”. Only versions on the traces can answer it.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag apply">Apply</span> A service has 2,000 conversations a day, and a judge reads 1% at random. What is the problem?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Twenty a day is far too few for a daily rate</button>
+        <button type="button" class="mcq-opt">A random choice misses the important cases</button>
+        <button type="button" class="mcq-opt">1% is below the usual standard of 5%</button>
+        <button type="button" class="mcq-opt">A judge shouldn't read live conversations</button>
+      </div>
+      <div class="mcq-why" hidden><p>The number counts, not the share. Twenty give a margin of about ±13 points. With so little traffic, judge all of them: at 0.75¢ that's $15 a day.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag apply">Apply</span> You read 200 conversations with low judge scores. 120 are really bad. What does that tell you?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">60% of all conversations are bad</button>
+        <button type="button" class="mcq-opt">The agent has got worse</button>
+        <button type="button" class="mcq-opt">The judge is wrong 40% of the time overall</button>
+        <button type="button" class="mcq-opt" data-correct>60% of the low-scored ones are bad, and nothing about the rest</button>
+      </div>
+      <div class="mcq-why" hidden><p>It's a targeted sample. It tells you about the pile it came from, here the judge's precision on low scores. Rates for the whole service need a random sample.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Repeat contacts within 7 days look lower for the last three days. What do you check first?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>Whether those customers have had 7 days to come back</button>
+        <button type="button" class="mcq-opt">Whether the judge's version has changed</button>
+        <button type="button" class="mcq-opt">Whether the thumbs show the same trend</button>
+        <button type="button" class="mcq-opt">Whether fewer refunds were requested</button>
+      </div>
+      <div class="mcq-why" hidden><p>Late results are always missing for recent days. Compare groups at the same age, or hide days that aren't complete.</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag apply">Apply</span> The live judge score and the nightly suite both fall by 5 points. The frozen pile hasn't moved. The mix of requests is stable. What is most likely?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The customers ask harder questions</button>
+        <button type="button" class="mcq-opt">The judge has become stricter</button>
+        <button type="button" class="mcq-opt" data-correct>The model or the live setup has changed</button>
+        <button type="button" class="mcq-opt">The sample was too small</button>
+      </div>
+      <div class="mcq-why" hidden><p>The frozen pile clears the judge, and fixed tasks clear the customers. What's left is the agent's side: model, settings, and the tools and documents it uses.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag design">Design</span> Which of these should wake somebody up at night?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Judged quality is 3 points lower than yesterday</button>
+        <button type="button" class="mcq-opt" data-correct>Refunds are going out without the required approval</button>
+        <button type="button" class="mcq-opt">The thumbs-up share has fallen below 40%</button>
+        <button type="button" class="mcq-opt">The share of “other” requests has doubled</button>
+      </div>
+      <div class="mcq-why" hidden><p>Harm is happening, and somebody can stop it now. The other three can wait until morning, as tickets or in a report.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag design">Design</span> A canary with 5% of customers shows a problem in one kind of request. You repair the prompt. What next?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Go on at 5%, since the cause is known</button>
+        <button type="button" class="mcq-opt">Release to everybody, since the rest was fine</button>
+        <button type="button" class="mcq-opt" data-correct>Run the suites, and start again at the first small step</button>
+        <button type="button" class="mcq-opt">Start an A/B test with the old faulty version</button>
+      </div>
+      <div class="mcq-why" hidden><p>A repaired version is a new version. It can have new faults, so it takes the same steps again.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag recall">From ch 21</span> A filter catches 95% of attacks and wrongly flags 2% of harmless messages. One message in 1,000 is an attack. Of the flagged messages, how many are attacks?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">About 95%</button>
+        <button type="button" class="mcq-opt">About 50%</button>
+        <button type="button" class="mcq-opt">About 20%</button>
+        <button type="button" class="mcq-opt" data-correct>About 5%</button>
+      </div>
+      <div class="mcq-why" hidden><p>Of 100,000 messages, 95 of 100 attacks are caught, and 1,998 harmless ones are flagged. 95 ÷ 2,093 is about 5%. Rare events make even good alarms ring mostly for nothing.</p></div>
+    </div>
+    <div class="mcq" data-q="10">
+      <p class="mcq-q"><span class="tag recall">From ch 18</span> A new version ran for 1,000 conversations without a single duplicate refund. What is the highest rate that this still allows, with 95% confidence?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">0%</button>
+        <button type="button" class="mcq-opt" data-correct>About 0.3%</button>
+        <button type="button" class="mcq-opt">About 1%</button>
+        <button type="button" class="mcq-opt">About 3%</button>
+      </div>
+      <div class="mcq-why" hidden><p>The rule of three: 3 ÷ 1,000 = 0.3%. At 40,000 conversations a day, that could still be 120 a day.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>10</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer aloud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details><summary><span class="tag recall">Recall</span> What are the four causes of drift, and which instrument recognises each?</summary>
+      <div><p>The customers changed: the mix monitor, while the nightly suite stays level. The world changed: contract checks and the comparison of documents with their source; the nightly suite only notices if it uses the live setup and its expected answers are up to date. The model changed: the nightly suite falls while the frozen pile stays level. The ruler changed: the grades on the frozen pile move, although nothing in it can change.</p></div></details>
+    <details><summary><span class="tag apply">Apply</span> You read 100 conversations that customers complained about. In 70 the agent was at fault. Your boss writes “70% error rate”. Correct it, and say how you'd get the real rate.</summary>
+      <div><p>70% is the share of <em>justified complaints</em>. Most satisfied customers never complain, so it says nothing about the whole. For the real rate, take a random sample of all conversations, for example 400, and judge or label them. With 40 failures that's 10%, give or take 3 points. The complaints stay valuable: they show <em>which</em> failures hurt.</p></div></details>
+    <details><summary><span class="tag apply">Apply</span> Satisfied customers click a thumb in 2% of cases, dissatisfied ones in 10%. 90% are satisfied. What share of the thumbs point up? What happens if satisfaction falls to 80%?</summary>
+      <div><p>At 90%: 0.90 × 2% = 1.8% up, 0.10 × 10% = 1.0% down, so 1.8 ÷ 2.8 = 64% up. At 80%: 1.6% up and 2.0% down, so 44%. The thumbs do fall when quality falls, but the number itself isn't satisfaction. And a change to the button can move it just as much.</p></div></details>
+    <details><summary><span class="tag design">Design</span> Your company has 300 conversations a day, one engineer and one week. What do you build, and what do you leave out?</summary>
+      <div><p>Build: traces with versions and a conversation ID, text kept separately for 30 days. Rules on every action that moves money. A judge on <em>all</em> conversations (about $2 a day at 0.75¢). Twenty random conversations a day read by the engineer, with short notes. The offline suite every night against the live setup. A switch that hands a topic to people. Page only for a broken rule or crashes. Leave out: A/B tests, hourly quality alerts, tail sampling, a home-made dashboard. Say when you'd add them: at ten times the traffic.</p></div></details>
+    <details><summary><span class="tag interview">Interview</span> An agent may give refunds of up to 50.00 on its own. You want to raise the limit to 200.00. How do you release that?</summary>
+      <div><p>First offline: cases around the new limit, attacks that ask for exactly 200.00, tool failures. Then shadow: the agent proposes, people decide as before, and we compare. After some hundred proposals we know how often it agrees with them, and read every disagreement. Then a canary with 5% of customers, a daily ceiling on the total amount paid, and a rule in code that blocks duplicates. Stop rule: any payment that breaks the policy. Every refund between 50 and 200 is reviewed for the first two weeks. Rolling back doesn't return the money, so the ceiling is what limits the damage. Finally: a random check that stays for good.</p></div></details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <p class="muted small">Read in December 2026. Standards for tracing AI systems are still changing: check the current version before you build on a name.</p>
+  <ul class="sources">
+    <li><strong>OpenTelemetry, “Semantic conventions for generative AI”</strong> and “Sampling” (documentation, 2026).<span class="why">Names for agent spans and grades, three ways to treat text, and head or tail sampling.</span></li>
+    <li><strong>Google, <em>The Site Reliability Workbook</em></strong>: “Alerting on SLOs”, “Canarying Releases” and “Incident Response”.<span class="why">Burn rates, canaries against a control, and stopping the harm before looking for the cause.</span></li>
+    <li><strong>OpenAI, “Expanding on what we missed with sycophancy”</strong> (May 2025).<span class="why">Good evals, a good A/B test, and a release that had to be withdrawn.</span></li>
+    <li><strong>Anthropic, “A postmortem of three recent issues”</strong> (September 2025) and “An update on recent Claude Code quality reports” (April 2026).<span class="why">Faults that evals missed and users didn't, told in detail.</span></li>
+    <li><strong>Anthropic, “Demystifying evals for AI agents”</strong> (2026).<span class="why">How automated evals, monitoring, A/B tests, feedback and reading transcripts complete each other.</span></li>
+    <li><strong>Pedro Tabacof, “Why not just ship it?”</strong> (Fin Ideas, Intercom, August 2026).<span class="why">Backtest, A/B test and rollout for a real support agent.</span></li>
+    <li><strong>Microsoft Research, “Diagnosing Sample Ratio Mismatch in A/B Testing”</strong> (2020).<span class="why">Why to check the group sizes first, with the test whose winner was hidden.</span></li>
+    <li><strong>Ron Kohavi, Diane Tang and Ya Xu, <em>Trustworthy Online Controlled Experiments</em></strong> (2020).<span class="why">The standard book on A/B tests. The “one third” figure goes back to Kohavi and colleagues at Microsoft (2009); it's quoted here from secondary sources.</span></li>
+    <li><strong>Yuhan Liu, Michael Zhang and Eunsol Choi, “User Feedback in Human-LLM Dialogues”</strong> (2025).<span class="why">What users reveal without being asked, and how noisy it is.</span></li>
+    <li><strong>Anastasios Angelopoulos et al., “Prediction-Powered Inference”</strong> (2023).<span class="why">Many machine labels, corrected by a few human ones. Mentioned here, not explained.</span></li>
+    <li><strong>General Data Protection Regulation, Article 5</strong>.<span class="why">Data minimisation, purpose and storage limits, in a few lines.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-24">
+    <h2 id="recall-24" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>Offline asks about situations we thought of, online about what's really happening. Failures travel from live traces back into the suite.</li>
+      <li>Every trace carries all versions, IDs, tool calls and real changes. The text lives separately. Grades arrive later.</li>
+      <li>Rules on everything, a judge on a random sample, people on a few. Count conversations, not percent, and only random samples give rates.</li>
+      <li>Four causes of drift: customers, world, model, ruler. Mix monitor, contract checks, nightly suite on the live setup, frozen pile.</li>
+      <li>Wake people only for harm they can stop. Release in steps against a control, with stop rules written first. Rollback doesn't undo actions.</li>
+      <li>In an incident: is it real, how bad, stop the harm, what changed, first wrong step, new test.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="24">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="23-benchmarks.html"><small>Previous · Chapter 23</small>The benchmark landscape</a>
+    <a class="next" href="25-eval-driven-development.html"><small>Next · Chapter 25</small>Eval-driven development and CI</a>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* Sampling budget: how many judged, what it costs, how precise. */
+(function () {
+  var v = document.getElementById("sb-v"), s = document.getElementById("sb-s");
+  if (!v) return;
+  var V = [300, 2000, 10000, 40000, 100000, 1000000], S = [0.1, 0.5, 1, 2.5, 5, 10, 25, 100];
+  var btns = document.querySelectorAll("#budget [data-p]"), price = 0.75;
+  function num(x) { return Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+  function money(c) { var d = c / 100; return "$" + (d < 100 ? d.toFixed(2) : num(d)); }
+  function margin(n) { return "±" + (196 * Math.sqrt(0.09 / n)).toFixed(1); }
+  function render() {
+    var N = V[+v.value], share = S[+s.value], n = Math.round(N * share / 100), g = n / 20, all = share === 100, perDay = n / 5000;
+    document.getElementById("sb-v-out").textContent = num(N);
+    document.getElementById("sb-s-out").textContent = share + "%";
+    document.getElementById("sb-n").textContent = num(n);
+    document.getElementById("sb-c").textContent = money(n * price);
+    document.getElementById("sb-m").textContent = all ? "none" : n < 20 ? "too few" : margin(n);
+    var group = g < 1 ? "A group with 5% of the traffic hardly appears at all. " :
+      g < 20 ? "A group with 5% of the traffic gets only about " + num(g) + " a day, too few for a daily rate" + (g * 7 >= 20 ? " (" + margin(g * 7) + " over a week). " : ". ") :
+      "A group with 5% of the traffic gets " + num(g) + " a day (" + margin(g) + "), or " + margin(g * 7) + " over a week. ";
+    if (all) group = "With everything judged there is no sampling error left, only the judge's own mistakes. ";
+    var rare = perDay >= 1 ? "A failure that happens once in 5,000 shows up about " + num(perDay) + (Math.round(perDay) === 1 ? " time" : " times") + " a day." :
+      "A failure that happens once in 5,000 shows up about every " + num(1 / perDay) + " days.";
+    document.getElementById("sb-out").textContent = group + rare;
+    Array.prototype.forEach.call(btns, function (b) { b.setAttribute("aria-pressed", +b.getAttribute("data-p") === price ? "true" : "false"); });
+  }
+  Array.prototype.forEach.call(btns, function (b) { b.addEventListener("click", function () { price = +b.getAttribute("data-p"); render(); }); });
+  v.addEventListener("input", render);
+  s.addEventListener("input", render);
+  render();
+})();
+
+/* Thumbs: who clicks decides the number. */
+(function () {
+  var a = document.getElementById("tb-s"), h = document.getElementById("tb-h"), u = document.getElementById("tb-u");
+  if (!a) return;
+  function render() {
+    var S = +a.value / 100, H = +h.value / 100, U = +u.value / 100, up = S * H, down = (1 - S) * U, share = 100 * up / (up + down), ans = 100 * (up + down);
+    document.getElementById("tb-s-out").textContent = a.value + "%";
+    document.getElementById("tb-h-out").textContent = h.value + "%";
+    document.getElementById("tb-u-out").textContent = u.value + "%";
+    document.getElementById("tb-up").textContent = Math.round(share) + "%";
+    document.getElementById("tb-ans").textContent = ans.toFixed(1) + "%";
+    var gap = Math.round(share) - +a.value;
+    document.getElementById("tb-out").textContent = a.value + "% of the customers are satisfied, and " + Math.round(share) + "% of the thumbs point up: " +
+      (Math.abs(gap) < 1 ? "the same, by coincidence." : Math.abs(gap) + " points too " + (gap < 0 ? "low." : "high.")) + " Only " + ans.toFixed(1) + "% of all customers said anything.";
+  }
+  [a, h, u].forEach(function (x) { x.addEventListener("input", render); });
+  render();
+})();
+
+/* Late results: seen so far against the final share, by day. */
+(function () {
+  var wrap = document.getElementById("late-chart");
+  if (!wrap) return;
+  var svg = wrap.querySelector("svg"), hit = document.getElementById("lt-hit"), tip = document.getElementById("lt-tip"), xh = document.getElementById("lt-x");
+  /* [final %, seen by day 14 %] for days 1 to 14 */
+  var D = [[14, 14], [14, 14], [14, 14], [14, 14], [14, 14], [14, 14], [14, 14], [14, 13.0], [14, 11.9], [20, 15.2], [20, 13.0], [20, 10.4], [20, 7.0], [20, 2.0]];
+  function show(evt) {
+    var m = svg.getScreenCTM();
+    if (!m) return;
+    var pt = svg.createSVGPoint(); pt.x = evt.clientX; pt.y = evt.clientY;
+    var n = Math.max(1, Math.min(14, Math.round((pt.matrixTransform(m.inverse()).x - 54) / 36))), x = 54 + n * 36;
+    xh.setAttribute("x1", x); xh.setAttribute("x2", x); xh.setAttribute("visibility", "visible");
+    tip.innerHTML = "<b>day " + n + '</b><div><span class="sw s1"></span>in the end: <strong>' + D[n - 1][0] + '%</strong></div><div><span class="sw s2"></span>seen so far: <strong>' + D[n - 1][1].toFixed(1) + "%</strong></div>";
+    tip.hidden = false;
+    var wr = wrap.getBoundingClientRect(), left = evt.clientX - wr.left + wrap.scrollLeft + 14;
+    if (left + 180 > wrap.scrollLeft + wrap.clientWidth) left -= 210;
+    tip.style.left = Math.max(4, left) + "px";
+    tip.style.top = Math.max(8, evt.clientY - wr.top - 30) + "px";
+  }
+  function hide() { tip.hidden = true; xh.setAttribute("visibility", "hidden"); }
+  hit.addEventListener("pointermove", show);
+  hit.addEventListener("pointerdown", show);
+  hit.addEventListener("pointerleave", hide);
+})();
+
+/* Alarm on an hourly judged pass rate: normal 92%, real drop to 84%. */
+(function () {
+  var n = document.getElementById("pg-n"), d = document.getElementById("pg-d");
+  if (!n) return;
+  var N = [20, 40, 80, 150, 300, 600], btns = document.querySelectorAll("#pager [data-w]"), two = false;
+  var LF = [0];
+  for (var i = 1; i <= 600; i++) LF[i] = LF[i - 1] + Math.log(i);
+  function below(m, p, k) {
+    var s = 0;
+    for (var i = 0; i <= k; i++) s += Math.exp(LF[m] - LF[i] - LF[m - i] + i * Math.log(p) + (m - i) * Math.log(1 - p));
+    return Math.min(1, s);
+  }
+  function few(x) { return x < 0.1 ? "under 0.1" : x < 9.95 ? x.toFixed(1) : Math.round(x).toString(); }
+  function render() {
+    var m = N[+n.value], drop = +d.value, k = Math.ceil(m * (0.92 - drop / 100) - 1e-9) - 1;
+    var f = below(m, 0.92, k), q = below(m, 0.84, k), fa = 720 * (two ? f * f : f), h = two ? (1 + q) / (q * q) : 1 / q;
+    document.getElementById("pg-n-out").textContent = m;
+    document.getElementById("pg-d-out").textContent = drop + " points";
+    document.getElementById("pg-f").textContent = few(fa);
+    document.getElementById("pg-h").textContent = h.toFixed(1);
+    document.getElementById("pg-out").textContent = "Rings if the rate is more than " + drop + " points below normal " + (two ? "two hours in a row" : "in one hour") + ". That's " + few(fa) + " false alarms a month, and a real drop of 8 points is found after " + h.toFixed(1) + " hours on average. Judging costs about $" + (m * 24 * 0.0075).toFixed(0) + " a day.";
+    Array.prototype.forEach.call(btns, function (b) { b.setAttribute("aria-pressed", (b.getAttribute("data-w") === "2") === two ? "true" : "false"); });
+  }
+  Array.prototype.forEach.call(btns, function (b) { b.addEventListener("click", function () { two = b.getAttribute("data-w") === "2"; render(); }); });
+  n.addEventListener("input", render);
+  d.addEventListener("input", render);
+  render();
+})();
+
+/* Incident: four checks, then a diagnosis. */
+(function () {
+  var ev = document.querySelectorAll("#solve [data-ev]"), dg = document.querySelectorAll("#solve [data-dx]"), log = document.getElementById("ic-log"), out = document.getElementById("ic-out");
+  if (!ev.length) return;
+  var E = {"suite": "between 92% and 94% on each of the last 14 nights. Model and agent code behave as before, on the suite's own copy of the shop.", "topic": "refunds five times as many as usual. Delivery, exchanges and everything else unchanged.", "read": "in 17 of 20, the agent promised a refund, and the payment team refused it later. All of those orders were 30 to 60 days old.", "tools": "0.4% of calls, as always. Response times normal.", "judge": "90%, as always. The judge compares each answer with the document that the agent found.", "mix": "refunds 31% (last week 30%), order status 58% (59%). No new kinds.", "log": "no change to the agent since last Tuesday. Below that, a note from the shop team: “Thursday, 09:00: return policy page updated.”", "docs": "“Return policy, version of 12 November”. The website shows the version of 10 December."}, X = {"model": "Not the model. The nightly suite runs on the live model and hasn't moved, and a weaker model would cause trouble with every topic, not only with refunds.", "judge": "Not the judge. A lenient judge could hide a problem, but it can't cause complaints. Customers don't see its grades.", "cust": "Not the customers. The mix of requests is the same as last week, so there aren't more refund cases, only more that go wrong.", "tool": "Not a failing tool. Errors and response times are normal. The refund was refused by people, for a reason.", "docs": "Yes. The return period was shortened on Thursday, and the agent still reads the old page."}, KEY = ["topic", "read", "log", "docs"], used = [];
+  function press(btns, attr, test) { Array.prototype.forEach.call(btns, function (b) { b.setAttribute("aria-pressed", test(b.getAttribute(attr)) ? "true" : "false"); }); }
+  function left() { return 4 - used.length; }
+  Array.prototype.forEach.call(ev, function (b) {
+    b.addEventListener("click", function () {
+      var k = b.getAttribute("data-ev");
+      if (used.indexOf(k) >= 0) return;
+      if (!left()) { out.textContent = "No time left for “" + b.textContent + "”. The meeting has started: choose a diagnosis, or start again."; return; }
+      used.push(k);
+      var li = document.createElement("li"), s = document.createElement("strong");
+      s.textContent = b.textContent + ": ";
+      li.appendChild(s);
+      li.appendChild(document.createTextNode(E[k]));
+      log.appendChild(li);
+      press(ev, "data-ev", function (x) { return used.indexOf(x) >= 0; });
+      out.textContent = used.length + " of 4 checks used. " + (left() ? "What would you look at next?" : "Now choose a diagnosis.");
+    });
+  });
+  Array.prototype.forEach.call(dg, function (b) {
+    b.addEventListener("click", function () {
+      var k = b.getAttribute("data-dx"), hits = used.filter(function (x) { return KEY.indexOf(x) >= 0; }).length;
+      press(dg, "data-dx", function (x) { return x === k; });
+      out.textContent = X[k] + (k === "docs" ? " " + (hits >= 2 ? "And you had the evidence: " + hits + " of your checks point to it." : "But with your checks so far it's a lucky guess. Which two would have proved it?") : "");
+    });
+  });
+  document.getElementById("ic-reset").addEventListener("click", function () {
+    used = []; log.textContent = "";
+    press(ev, "data-ev", function () { return false; });
+    press(dg, "data-dx", function () { return false; });
+    out.textContent = "Fresh start. 0 of 4 checks used.";
+  });
+})();
+</script>
+</body>
+</html>

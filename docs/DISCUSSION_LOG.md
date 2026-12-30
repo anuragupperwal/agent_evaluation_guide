@@ -471,3 +471,102 @@ It has five interactives (length of a run, cost of a failure, fair or unfair com
 **Follow-up: does it work once the guide is online?** Yes. Tested on a local imitation of the web host (site in a subfolder, pages also reachable without `.html`). That turned up one bug, now fixed: adding a highlight on an address without `.html` lost that chapter's highlights. Highlights belong to the address they were made on, so ones made on the local copy need Export and Import to reach the online copy.
 
 **Change: a small pen first.** The user selects text while reading, so the full colour bar popping up every time got in the way. Now a selection shows only a small round pen in the right margin, level with the last selected line, so it covers no text. Clicking it opens the colours under the text. The keys 1, 2 and 3 still work directly. On a phone there is no margin, so the pen sits just below the end of the selection. Tested with real mouse input and simulated touch in Chrome, and with `hlcheck` on all 22 chapters.
+
+## 2026-12-29: Accounts and sync, plan only
+
+**Asked.** How much work is it to tie highlights to a user account across devices? Then: "yup firebase sounds right for this", also for quiz scores, progress and anything else that is stored, "but don't implement, rather prepare a plan", so that a smaller model can build it.
+
+**Decided.** Firebase with Google sign-in, optional for readers. Highlights, notes, quiz answers, "done" ticks and known topics sync; the theme doesn't.
+
+**Written.** `docs/sync/PLAN.md` (six phases, each with a check) and drafts in `docs/sync/drafts/`. The merge logic passes its 16 tests. The sign-in script, the changes to `guide.js` and the two-browser test haven't been run: the user stopped that run and asked for the plan only. Nothing in the live guide changed.
+
+**Open.** The owner creates the Firebase project (Phase 4) and gives a contact address for the privacy page (Phase 5).
+
+## 2026-12-29: README and licences
+
+Added at the user's request: `README.md` with a screenshot (`assets/readme-screenshot.png`), `LICENSE` (MIT, for the code) and `LICENSE-CONTENT` (CC BY 4.0, for text and diagrams).
+
+## 2026-12-30: Session 23, Chapter 23
+
+**Request.** "build the next chapter".
+
+**Built.** Chapter 23, "The benchmark landscape" (L4, 80 min). Part 4 is complete. It covers:
+- **Three jumps** from a published number to your own decision, and what goes wrong at each.
+- **Six questions** for reading any benchmark.
+- **SWE-bench as a life story:** hard at first, then the standard, then full and leaked.
+- **A map of the main agent benchmarks,** and what each one leaves out.
+- **Time horizons:** what "four hours" means, and why it isn't a promise.
+- **How benchmarks break:** impossible tasks, free points, fooled graders, leaked answers.
+- **Leaderboards:** the scaffold behind the model name, and publishing only the best run.
+- **Public or your own:** public results narrow the field, your own tasks decide.
+
+It has five interactives (closest benchmark, time horizon, broken tasks, six conclusions to judge, one decision from start to finish) and a chart you can point at.
+
+**Checked online:** OpenAI's three posts on SWE-bench, Epoch AI, METR, the study by Zhu et al., the Berkeley post on exploiting benchmarks, "The Leaderboard Illusion" (in part), and the papers or pages for SWE-bench, τ-bench and its fixes, GAIA, Terminal-Bench 2.0 and BFCL. Abstracts only: WebArena, OSWorld, τ²-bench, MLE-bench, AgentBench, AgentDojo, BrowseComp, GDPval, SWE-bench Pro. METR's figure for Opus 4.6 (14.5 hours) came from a search result quoting METR; another source reports a later correction to about 12 hours, not confirmed. The models and numbers in the walkthrough are invented and marked as such.
+
+**README** updated: chapters 01–23 published.
+
+**Next:** Chapter 24, "From observability to online evals", which opens Part 5. Prompt: "build the next chapter".
+
+## 2026-12-30: Ready for production questions?
+
+**Asked.** Does the guide prepare for production-level interview questions and for building a production-quality project, or only for theory?
+
+**Answer.** Partly. Chapters 1–23 teach many production problems, but incident practice, running at scale, and trade-offs with people were missing.
+
+**Decided.**
+- The user builds the hands-on project themselves; the guide gives everything readable and simulates real problems.
+- Chapters 24–26 become more practical: decisions with a default, failures, sizing numbers, a simulated problem, and weak, good and senior interview answers.
+- New Chapter 28, "Production incidents". The interview bank moves to 29 and gets follow-up questions and compared answers.
+
+**Added by Claude to support this:** a practice pack of made-up traces with planted faults, and a coverage check of 60+ production questions against the whole guide before Chapter 29.
+
+**When.** As the chapters are built, with no reminder needed: it's in `PROGRESS.md`, which is read before every chapter. Nothing in the guide itself changed yet.
+
+**Next:** Chapter 24. Prompt: "build the next chapter".
+
+## 2026-12-30: Session 24, Chapter 24
+
+**Request.** "build the next chapter".
+
+**Built.** Chapter 24, "From observability to online evals" (L5, 100 min), the first one to the new production standard. It covers:
+- **What to record,** and why versions on every trace matter most.
+- **Sampling:** rules on everything, a judge on some, people on a few, with the cost and precision of each.
+- **Signals without an answer key,** and how thumbs and recent days mislead.
+- **Drift:** telling customers, world, model and judge apart.
+- **Alerts** that people won't learn to ignore.
+- **Careful releases:** shadow, canary, stop rules, and what a rollback can't undo.
+- **A/B tests:** how many customers, four ways to be fooled, and "won offline, lost online".
+- **Privacy,** and turning a live failure into a test.
+- **An incident to solve** with four checks, then three real ones from OpenAI and Anthropic.
+- **Decisions with defaults,** how monitoring itself breaks, and three interview questions with weak, good and senior answers.
+
+**Checked online:** OpenTelemetry's conventions, Google's Site Reliability Workbook (three chapters), post-mortems by OpenAI (2025) and Anthropic (2025 and 2026), Anthropic's guide to agent evals, Intercom's release process, Microsoft on sample ratio mismatch, the user feedback study, and GDPR Article 5. From search results only: Microsoft's "one third of ideas" figure and prediction-powered inference. All OrderDesk numbers are invented and marked.
+
+**Corrected during the build:** the first draft said that running the nightly suite on the live index would have caught the outdated policy. It wouldn't, if the suite's expected answers are just as old.
+
+**Home page and README** now say 29 chapters, with "Production incidents" as Chapter 28.
+
+**Next:** Chapter 25, "Eval-driven development and CI". Prompt: "build the next chapter".
+
+## 2026-12-30: Session 25, Chapter 25
+
+**Request.** "build the next chapter".
+
+**Built.** Chapter 25, "Eval-driven development and CI" (L5, 100 min), to the production standard. It covers:
+- **The daily loop:** read failures, one change with a hypothesis, measure in pairs, keep only clear gains. A worked week shows five changes, two of them kept.
+- **Which suite runs when,** from a one-minute smoke test to the release suite, with costs.
+- **Rules for a gate,** and why "don't know" and "no result" are needed next to pass and block.
+- **Flaky tasks,** and what retries hide.
+- **Versions:** one number for the whole bundle, and a plan for a model that is retired in 60 days.
+- **Overfitting to the suite:** how +23 points in the release notes can be +4 in reality.
+- **People:** who owns what, overrides, and how to say no with evidence.
+- **An incident to solve** with three checks: a harmless change turns the gate red.
+- **Tools:** what to own, what to rent, and a dated table.
+- **Decisions with defaults,** how the gate itself breaks, and three interview questions.
+
+**Checked online:** Google on flaky tests, GitHub on evaluating Copilot, the retirement pages of OpenAI and Anthropic, the CI documentation of promptfoo and DeepEval, announcements about Promptfoo and Langfuse, tool licences, and one paper on gains that shrink on fresh tasks (partly read). Abstracts only: three papers (two on models that change over time, one on leaderboards). From search results only: the GEPA paper. The tool table is dated, because it will age fastest. All OrderDesk numbers are invented and marked.
+
+**Corrected during the review:** an arrow ran through a label in Figure 25.1, and text touched the box edges in Figures 25.4 and 25.5. The automatic check reported none of them.
+
+**Next:** Chapter 26, "Designing an agentic evaluation framework". Prompt: "build the next chapter".
