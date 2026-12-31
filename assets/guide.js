@@ -14,7 +14,13 @@
     try { return window.localStorage.getItem(key); } catch (e) { return null; }
   }
   function write(key, value) {
-    try { window.localStorage.setItem(key, value); } catch (e) { /* storage unavailable */ }
+    try { window.localStorage.setItem(key, value); } catch (e) { return; /* storage unavailable */ }
+    if (key !== THEME_KEY) document.dispatchEvent(new Event("t2v-changed"));   /* sync.js listens */
+  }
+  /* Call fn when the stores were changed from outside this page: by sync.js or by another tab. */
+  function onOutsideChange(fn) {
+    document.addEventListener("t2v-synced", fn);
+    window.addEventListener("storage", fn);
   }
   function readJSON(key, fallback) {
     try {
@@ -119,6 +125,18 @@
       });
     });
     refreshScore(state);
+    /* The state is kept in memory, so it must be read again, or the next click would undo what was synced. */
+    onOutsideChange(function () {
+      var fresh = load();
+      if (JSON.stringify(fresh.answers) === JSON.stringify(state.answers)) return;
+      state = fresh;
+      each(items, function (item, qi) {
+        var a = state.answers[item.getAttribute("data-q") || String(qi + 1)];
+        clear(item);
+        if (a && typeof a.pick === "number") show(item, a.pick);
+      });
+      refreshScore(state);
+    });
     if (resetBtn) {
       resetBtn.addEventListener("click", function () {
         state = { answers: {}, total: items.length };
@@ -243,6 +261,11 @@
       each(checks, function (cb) { cb.checked = saved.indexOf(cb.getAttribute("data-sec")) !== -1; });
       render();
     }
+    onOutsideChange(function () {
+      var now = store()[ch] || [];
+      each(checks, function (cb) { cb.checked = now.indexOf(cb.getAttribute("data-sec")) !== -1; });
+      render();
+    });
     each(checks, function (cb) {
       cb.addEventListener("change", function () {
         var all = store();
@@ -294,6 +317,7 @@
     if (toggle) {
       var ch = toggle.getAttribute("data-chapter");
       toggle.checked = doneList().indexOf(ch) !== -1;
+      onOutsideChange(function () { toggle.checked = doneList().indexOf(ch) !== -1; });
       toggle.addEventListener("change", function () {
         var list = doneList().filter(function (x) { return x !== ch; });
         if (toggle.checked) list.push(ch);
@@ -306,16 +330,15 @@
 
     /* Home page progress: explained chapters and quiz scores */
     var rows = document.querySelectorAll("[data-ch]");
-    if (rows.length) {
+    function showProgress() {
       var done = doneList();
       var quiz = quizStore();
       var count = 0;
       each(rows, function (r) {
         var id = r.getAttribute("data-ch");
-        if (done.indexOf(id) !== -1) {
-          r.classList.add("is-done");
-          count++;
-        }
+        r.classList.toggle("is-done", done.indexOf(id) !== -1);
+        if (done.indexOf(id) !== -1) count++;
+        r.classList.remove("has-score");
         var q = quiz[id];
         if (q && q.answers) {
           var keys = Object.keys(q.answers);
@@ -332,6 +355,7 @@
       var out = document.getElementById("progress-count");
       if (out) out.textContent = String(count);
     }
+    if (rows.length) { showProgress(); onOutsideChange(showProgress); }
   });
 })();
 
@@ -396,10 +420,12 @@
     try { return clean(JSON.parse(window.localStorage.getItem(KEY) || "null")); } catch (e) { return clean(null); }
   }
   function save(s) {
-    try { window.localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch (e) {
+    try { window.localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {
       toast("This browser didn't save that. Its storage is blocked or full.");
       return false;
     }
+    document.dispatchEvent(new Event("t2v-changed"));   /* sync.js listens */
+    return true;
   }
   /* Take out the items with ids in `gone`, put in `added`, in one write. */
   function swap(n, info, gone, added) {
@@ -597,7 +623,16 @@
       x.addEventListener("mousedown", function (e) { e.preventDefault(); });
       document.body.appendChild(x);
     });
-    function hideBar() { pen.hidden = true; bar.hidden = true; pick = null; }
+    var stale = false;   /* synced while text was selected: repaint later, because repainting drops the selection */
+    function hideBar() {
+      pen.hidden = true; bar.hidden = true; pick = null;
+      if (stale) { stale = false; render(); }
+    }
+    document.addEventListener("t2v-synced", function () {
+      if (pick) { stale = true; return; }
+      if (openId !== null && !find(openId)) { openId = null; pop.hidden = true; }   /* removed on another device */
+      render();
+    });
 
     /* The pen sits in the margin, level with the last selected line, so it covers no text.
        On a narrow screen there is no margin: it goes under the end of that line. */
@@ -901,6 +936,7 @@
     });
     window.addEventListener("storage", function (e) { if (e.key === KEY || e.key === null) render(); });
     window.addEventListener("pageshow", function (e) { if (e.persisted) render(); });
+    document.addEventListener("t2v-synced", render);
     render();
   }
 
@@ -910,5 +946,19 @@
     count();
     if (main && toggle) initChapter(main, toggle.getAttribute("data-chapter"));
     if (list) initList(list);
+  });
+})();
+
+/* ---------- account and sync: loaded only on a web address and only when it is set up ----------
+   sync-config.js sets window.T2V_FIREBASE. Without it, or on a copy opened from disk, nothing changes. */
+(function () {
+  if (!/^https?:$/.test(location.protocol)) return;
+  var me = document.currentScript, base = me ? me.src.replace(/guide\.js.*$/, "") : "";
+  if (!base) return;
+  ["sync-config.js", "sync-core.js", "sync.js", "account.js"].forEach(function (f) {
+    var s = document.createElement("script");
+    s.src = base + f;
+    s.async = false;   /* keep this order */
+    document.head.appendChild(s);
   });
 })();

@@ -33,7 +33,7 @@ Evalcraft puts it into one path, in plain language. You need basic programming a
 - **Highlights and notes** in three colours, collected on one page, with export and import
 - **Light and dark themes**, and pages that work on a phone
 
-No account or installation is needed. Your highlights, notes and progress stay in your browser.
+No account or installation is needed: your highlights, notes and progress stay in your browser. If you want them on your other devices too, you can sign in with Google. See [what is stored](https://anuragupperwal.github.io/agent_evaluation_guide/privacy.html).
 
 ## Where to start
 

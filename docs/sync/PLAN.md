@@ -1,5 +1,7 @@
 # Accounts and sync: implementation plan
 
+**Update, 2026-12-31: all phases are built. The owner set up the Firebase project (`evalcraft-guide`, database in `asia-south1`) and the config is filled in, so sync is on as soon as this is published. What's left: the owner's checks under Phase 4.** The plan below is kept as written. Lines marked **Done** or **Changed** were added after the build, and "What the build added" is at the end. The line under this one is the status from before the build.
+
 Status: **planned, not built** (2026-12-29). Written so that a smaller model can build it.
 Goal: a reader signs in with Google, and their highlights, notes, quiz answers and progress follow them to every device. Signing in is optional. Signed out, the guide works exactly as today.
 
@@ -67,6 +69,8 @@ Two things to write from scratch: `assets/account.js` with its styles (Phase 3),
 
 ## Phase 1: the merge logic and the hooks
 
+**Done.** 16 merge tests pass.
+
 1. Copy `sync-core.js` and `synccore.test.mjs` to their places.
 2. `git apply --check docs/sync/drafts/guide.js.patch`, then `git apply` it. If `guide.js` has changed since and it doesn't apply, make the same edits by hand:
    - `write()` and the highlights' `save()` fire `t2v-changed` after a successful write (not for the theme).
@@ -83,6 +87,8 @@ Two things to write from scratch: `assets/account.js` with its styles (Phase 3),
 
 ## Phase 2: sign-in and sync, against a local Firebase
 
+**Done.** Four edge cases were fixed in `sync.js` (see the end).
+
 No Firebase account is needed: Google's emulators run on this computer.
 
 1. Copy `sync.js`, `synccheck.mjs` and the `firebase/` folder to their places.
@@ -97,6 +103,12 @@ No Firebase account is needed: Google's emulators run on this computer.
 **Check:** "all sync checks passed", twice in a row. It covers: first sign-in joins both sides, edits, deletions, quiz reset, offline and back, a second person on the same browser, clearing on sign-out, account deletion, and that others can't read, write or list the data.
 
 ## Phase 3: the account button and box
+
+**Done**, in `assets/account.js`. **Changed** from the table below:
+- "Remove them from this browser" asks for its second click in a view of its own.
+- Signed out with status `offline` or `error`, the only button is "Reload and try again": a browser may remember a failed library load until the page is reloaded.
+- "Sign out" in the `choose` view signs out at once and keeps the data.
+- The signed-out view also says that what's already in the browser is added to the account.
 
 Write `assets/account.js`. If `window.T2VSync` is missing, it does nothing.
 
@@ -126,6 +138,12 @@ Styles go at the end of `assets/style.css`, with the existing tokens, in light a
 
 ## Phase 4: the real Firebase project (owner, then model)
 
+**Set up, except for the checks at the end of this phase.** Checked from outside: Google sign-in is on, `localhost` and the site's domain are authorized, strangers get 403, and clicking the button reaches Google's sign-in page. A real sign-in and a real copy haven't been seen yet. Notes from before the setup:
+- In step 3, add `localhost` too if you want to try it from your own computer.
+- With the config, give the model the contact address for the privacy page and the database region.
+- The model also replaces `CONTACT-ADDRESS` in `privacy.html`, adds the region there, updates the README sentence "Your highlights, notes and progress stay in your browser", and runs `python3 -I tools/check.py .`.
+- On the live site, only Chrome has been tested so far, so the Safari and Firefox check matters.
+
 **Owner, in console.firebase.google.com.** Menu names may differ a little.
 1. Create a project, for example "Evalcraft". Google Analytics: off. Stay on the free Spark plan; no card is needed.
 2. Authentication → Sign-in method → turn on **Google**. Set the public name to "Evalcraft" and choose a support email. Readers can see both.
@@ -150,6 +168,8 @@ If sign-in says `auth/unauthorized-domain`, step 3 is missing or misspelt.
 
 ## Phase 5: words and the privacy page
 
+**Done, with changes.** `privacy.html` is written, with the contact address and the region filled in. It also says that sign-in details are processed in the United States, as Firebase Authentication runs only there. Steps 2–4 were **not** done as edits: `account.js` rewords the "saved in this browser" sentences and adds the privacy links when the page runs, and only while sync is on. So nothing claims an account before there is one, and no chapter was edited. The check `grep "this browser only"` below therefore still finds matches, as it should. `check.py` also fails now if sync is on while the contact address is missing, or if `emulator` is in the config.
+
 1. `privacy.html`, same head and top bar as `highlights.html`. Plain language, one short paragraph each: signing in is optional; what is stored (name, email and account ID from Google; highlighted text, notes, quiz answers, progress); where (Google Firebase, with the chosen region); what for (only to show it on your devices; no ads, no analytics, no selling); who can see it (you, and technically the site's owner as administrator; so don't put secrets in notes); how to delete it; a contact address **from the owner: ask, don't invent one**; the date. This is a plain notice, not legal advice: the owner should check what the law requires for their readers.
 2. In all 22 or more chapters and in the skeleton in `docs/STUDY_GUIDE_PLAYBOOK.md`, replace "Saved in this browser only. It updates the count on the guide's home page." with "Saved in this browser, and in your account if you sign in. It updates the count on the guide's home page."
 3. `highlights.html`, footer: "Highlights are saved in this browser, and in your account if you sign in. Without an account, clearing the site's data deletes them, so use Export now and then to keep a copy. Import adds the highlights from such a file to the ones you already have."
@@ -160,6 +180,8 @@ Publish the privacy page **together with or before** the filled-in config, not a
 **Check:** `check.py` 0 findings, `chain.py` OK, `grep -r "this browser only" chapters` finds nothing, phone width fine.
 
 ## Phase 6: records
+
+**Done.**
 
 - `PROGRESS.md`: shared files, the two new checks, a log line.
 - `docs/STUDY_GUIDE_PLAYBOOK.md` §6.5: sync in three lines, and the new storage key `t2v-sync` in the list of keys to rename.
@@ -183,3 +205,22 @@ Empty `apiKey` in `assets/sync-config.js` and publish. The button disappears, an
 ## Sources, read on 2026-12-29
 
 Firebase documentation: pricing; Firestore quotas; API keys; Google sign-in on the web; best practices for redirect sign-in; alternative web setup; emulator installation. That new projects don't authorize `localhost` by default came from a search result. Console menu names and the note on built-in browsers are from memory.
+
+## What the build added (2026-12-31)
+
+**Sign-in window.** On desktop browsers Firebase loads a helper frame only after the click. In tests the window opened 1.6–3.2 s after the click, close to where Chrome blocks it. `sync.js` now loads the frame before the button is enabled, for readers who are signed out, and the window opens in 2 ms. This relies on an internal Firebase name (`_shouldInitProactively`): check it when changing the library version.
+
+**Fixed in `sync.js`, beyond the draft**
+- Signing out with "remove" while offline did nothing and didn't say why.
+- After another tab signed out and cleared the browser, an open page could put the data back.
+- Signing out during a sync could show a false error.
+- Changes made while signed out got the time of the next sync, not the time they were made.
+- Closing Google's window during account deletion showed an error code.
+
+**One more rule that must stay true:** 6. A page whose browser was cleared by another tab writes nothing into it or into the account.
+
+**Checks.** `node tools/synccore.test.mjs` (16 tests) and `node tools/synccheck.mjs` (56 checks, including the account box, the real sign-in window against the emulator, narrow screens and "switched off"). `SHOTS=<folder>` saves screenshots. Port 9384 and 9383 are used besides those listed in Phase 2.
+
+**Not tested:** the real Firebase service, Safari, Firefox, a real phone. The second Google sign-in before account deletion is skipped on the emulator.
+
+**The drafts** in `docs/sync/drafts/` are the versions from before the build. The files in `assets/`, `tools/` and `firebase/` are the current ones: don't copy the drafts over them.

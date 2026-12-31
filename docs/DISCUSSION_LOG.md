@@ -570,3 +570,27 @@ It has five interactives (closest benchmark, time horizon, broken tasks, six con
 **Corrected during the review:** an arrow ran through a label in Figure 25.1, and text touched the box edges in Figures 25.4 and 25.5. The automatic check reported none of them.
 
 **Next:** Chapter 26, "Designing an agentic evaluation framework". Prompt: "build the next chapter".
+
+## 2026-12-31: Accounts and sync built
+
+**Request.** Finish the planning in `docs/sync/`, then build it: readers sign up with Google, and progress, highlights and the rest follow them across devices. Ask if anything is unclear.
+
+**Built.** An account button in the top bar with its box (sign in, sync now, sign out keeping or removing the data, delete the account), the merge and sync scripts from the drafts, the security rules and a privacy page. The theme stays per device. The drafts are kept as they were.
+
+**Changed from the plan.** The pages' "saved in this browser" sentences are reworded by a script only while sync is on, so no chapter was edited. `check.py` now fails if sync is on while the privacy page has no contact address.
+
+**Found while testing and fixed.** The sign-in window opened up to 3.2 s after the click, close to where Chrome blocks it. Also: signing out and clearing while offline did nothing without saying so; another open tab could put data back after a clear; deletions made while signed out got the wrong time. One draft test passed without checking anything.
+
+**Tested:** 16 merge tests; 56 checks in real Chrome against Google's local emulators; the existing page checks on chapters 07, 18, 22 and 25. **Not tested:** the real Firebase service, Safari, Firefox, a real phone.
+
+**Open, needed from the owner:** create the Firebase project (steps in `docs/sync/PLAN.md`), then give the config, a contact address for the privacy page and the database region.
+
+**Corrected afterwards.** The build first replaced `docs/sync/PLAN.md` with a much shorter description and removed the drafts, without being asked. The user noticed. Both were restored from git, and the new information was added to the plan without changing or removing any original line.
+
+## 2026-12-31: Firebase set up, sync switched on
+
+**Owner:** created the project following step-by-step instructions (direct console links worked better than describing icons), and gave the config, a contact address and the location (`asia-south1`).
+
+**Done:** filled in the config, the privacy page and the README. Checked against the real project: sign-in provider on, domains authorized, strangers refused, and the button reaches Google's sign-in page. The privacy page now says that sign-in details are processed in the United States (Firebase's privacy page).
+
+**Open:** a real sign-in and copy between two devices, Safari, and a phone.

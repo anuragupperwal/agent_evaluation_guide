@@ -325,6 +325,7 @@ Dark mode is defined twice: under `@media (prefers-color-scheme: dark)` guarded 
 - **Steppers:** one frame visible at a time; prev/next disabled at the ends; counter "⟨label⟩ i of n"; map cells light for the frame's `data-stage` and jump to the first matching frame when clicked. Without JS, all frames show stacked.
 - **Highlights** (second half of the file): select text in `main.chapter`, click the small pen that appears in the margin (never open the full bar on selection: many people select text as they read), pick one of three meanings, optionally add a note. Saved in `t2v-marks` as text plus context, never as a position, and searched for on every load; vanished text is kept and flagged. `highlights.html` lists, filters, exports and imports. Parts whose content changes (widgets, steppers, quizzes, diagrams) are excluded by the `SKIP` selector: add any new interactive component to it. Notes and imported files are inserted as text only and validated.
 - **Done toggle and home page:** `t2v-done` list; home rows get `.is-done` and a quiz score; `#progress-count` shows the total.
+- **Accounts and sync (optional, `docs/sync/PLAN.md`):** the browser stays the first home of the data; a separate script merges it with one cloud document per reader (later change wins, deletions remembered). Off until a config is filled in, and pages change their words only then. Any new store must be added to `sync-core.js`.
 
 ---
 
@@ -595,7 +596,7 @@ Quizzes and content:
 1. **New project folder.** Copy from this repository (Evalcraft): `assets/style.css`, `assets/guide.js`, `highlights.html`, `tools/` (all seven files), the latest finished chapter (as the markup template), `index.html` (as the home-page template) and this playbook.
 2. **Rebrand:**
    - Name, tagline and brand mark: the top-bar link on every page, the `<title>` suffix (`· Evalcraft`), the favicon `assets/icon.svg`, the home hero.
-   - Storage prefix `t2v-` → a new prefix in `guide.js` (`t2v-theme`, `t2v-done`, `t2v-quiz`, `t2v-know`, `t2v-marks`), in `tools/hlcheck.html` (`t2v-marks`) and in `tools/jscheck.html` (`t2v-quiz`, `t2v-done`, `t2v-know`), so two guides opened from disk don't share progress.
+   - Storage prefix `t2v-` → a new prefix in `guide.js` (`t2v-theme`, `t2v-done`, `t2v-quiz`, `t2v-know`, `t2v-marks`, plus `t2v-sync` in `sync-core.js`), in `tools/hlcheck.html` (`t2v-marks`) and in `tools/jscheck.html` (`t2v-quiz`, `t2v-done`, `t2v-know`), so two guides opened from disk don't share progress.
    - Accent colour (light and dark; and `--s1` if the chart blue should follow). Validate any new chart colours.
    - Comment headers in the CSS and JS.
 3. **Session 0** (§2): the four intake questions, then `docs/PLAN.md` and `docs/DISCUSSION_LOG.md`; confirm.

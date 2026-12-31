@@ -179,13 +179,28 @@ def check(guide, path, defined):
     return summary, out
 
 
+def sync_problems(guide):
+    """What must be true before accounts are switched on (see docs/sync/PLAN.md)."""
+    def text(name):
+        path = os.path.join(guide, name)
+        return open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+    config = text(os.path.join("assets", "sync-config.js"))
+    out = []
+    if re.search(r'apiKey:\s*["\'][^"\']', config):
+        if "CONTACT-ADDRESS" in text("privacy.html"):
+            out.append("privacy.html: sync is switched on, but CONTACT-ADDRESS isn't filled in")
+    if re.search(r"emulator\s*:", config):
+        out.append("assets/sync-config.js: 'emulator' is for the automatic tests only")
+    return out
+
+
 def main():
     guide = sys.argv[1]
     defined = css_classes(os.path.join(guide, "assets", "style.css"))
     files = sys.argv[2:]
     if not files:
         files = [os.path.join(guide, "index.html")]
-        for extra in ("highlights.html", "glossary.html"):
+        for extra in ("highlights.html", "privacy.html", "glossary.html"):
             g = os.path.join(guide, extra)
             if os.path.exists(g):
                 files.append(g)
@@ -198,6 +213,9 @@ def main():
         for pr in problems:
             print("   - " + pr)
         bad += bool(problems)
+    for pr in sync_problems(guide):
+        print("   - " + pr)
+        bad += 1
     print(f"\n{len(files)} files, {bad} with findings")
 
 
