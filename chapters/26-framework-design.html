@@ -1,0 +1,1189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Designing an Agentic Evaluation Framework · Evalcraft</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/icon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../assets/icon-16.png">
+<link rel="icon" type="image/svg+xml" href="../assets/icon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="../assets/icon-180.png">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/guide.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html" aria-label="Evalcraft, home" title="Evalcraft · A craft to evaluate AI agents"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect class="bm-tile" x="1" y="1" width="30" height="30" rx="8"/><path class="bm-trace" d="M5.5 15.5 L9 11 L12.5 16 L15.5 12.5"/><path class="bm-tick" d="M15.5 12.5 L19.5 21.5 L26.5 9.5"/></svg><span class="brand-name">Eval<b>craft</b></span></a>
+    <div class="crumbs"><a href="../index.html">Guide</a> · Part 5 · Production · Chapter 26</div>
+    <button class="theme-btn" id="theme-toggle" type="button">Dark theme</button>
+  </div>
+</header>
+
+<div class="page has-toc">
+<main class="chapter">
+
+  <header class="ch-head">
+    <p class="eyebrow"><b>Part 5 · Production and research</b> · Chapter 26 · Level L5 · Expert</p>
+    <h1>Designing an agentic evaluation framework</h1>
+    <p class="lede">You know how to write tasks, build graders, read the numbers and guard a release. So far each of these was a separate skill. This chapter puts them into one system: a framework that can evaluate any agent, at every stage of its work, and that still gives honest answers when machines crash, limits are hit and five teams use it at once. You'll see the parts, the decisions with a default for each, and what to build in the first two weeks.</p>
+    <ul class="ch-meta">
+      <li class="lvl"><b>L5</b> Expert</li>
+      <li><b>100 min</b> reading</li>
+      <li>Builds on: <b>Chapters 04, 06, 18, 20, 24, 25</b></li>
+      <li>Has: <b>5 interactives · 10-question quiz</b></li>
+    </ul>
+    <ol class="where" aria-label="Where this chapter sits in the guide">
+      <li class="past"><span>Part 1</span>Foundations</li>
+      <li class="past"><span>Part 2</span>Graders</li>
+      <li class="past"><span>Part 3</span>Lifecycle</li>
+      <li class="past"><span>Part 4</span>Rigour</li>
+      <li class="here"><span>Part 5</span>Production</li>
+    </ol>
+    <p class="lifemap-label">Lifecycle stages in this chapter: the framework needs a place for a check of every one (dashed)</p>
+    <ol class="lifemap" aria-label="Lifecycle stages covered in this chapter: all twelve, each with a place in the framework">
+      <li class="part"><span>01</span>Invocation</li>
+      <li class="part"><span>02</span>Understanding</li>
+      <li class="part"><span>03</span>Planning</li>
+      <li class="part"><span>04</span>Tool choice</li>
+      <li class="part"><span>05</span>Arguments</li>
+      <li class="part"><span>06</span>Execution</li>
+      <li class="part"><span>07</span>Observation</li>
+      <li class="part"><span>08</span>Context</li>
+      <li class="part"><span>09</span>Reflection</li>
+      <li class="part"><span>10</span>Stopping</li>
+      <li class="part"><span>11</span>Final answer</li>
+      <li class="part"><span>12</span>Side effects</li>
+    </ol>
+  </header>
+
+  <aside class="box skim" data-skim="26" aria-label="Is this chapter for you?">
+    <span class="box-label">Is this chapter for you? · 1 min</span>
+    <p class="skim-lede">Tick each topic you could already explain to a colleague, with an example. You'll get a suggested path through the chapter, and ticked topics are marked in the contents.</p>
+    <ul class="skim-list">
+      <li><label><input type="checkbox" data-sec="requirements"><span><b>Requirements.</b> What to ask before you draw anything, and how to size the system.</span></label></li>
+      <li><label><input type="checkbox" data-sec="architecture"><span><b>The parts.</b> Run, grade and report as three separate steps around one store.</span></label></li>
+      <li><label><input type="checkbox" data-sec="contracts"><span><b>Three contracts.</b> What an agent, an environment and a grader must promise so that any of them can be swapped.</span></label></li>
+      <li><label><input type="checkbox" data-sec="records"><span><b>The records.</b> Which fields to store so that a result can be checked a year later.</span></label></li>
+      <li><label><input type="checkbox" data-sec="runner"><span><b>The runner.</b> Queues, retries, limits and half-finished runs, without false results.</span></label></li>
+      <li><label><input type="checkbox" data-sec="one-or-two"><span><b>Sharing.</b> Tests, live traffic and several teams on one system.</span></label></li>
+      <li><label><input type="checkbox" data-sec="watching"><span><b>Watching the framework.</b> How you'd notice that the measuring device is broken.</span></label></li>
+      <li><label><input type="checkbox" data-sec="build-order"><span><b>Build order.</b> The first two weeks, and what to leave out.</span></label></li>
+    </ul>
+    <p class="skim-out" data-skim-out>Ticked all of them? Take the <a href="#quiz">quiz</a> and read the <a href="#recall-26">recall card</a>. Some? Read just the sections you didn't tick. None? Read it in order.</p>
+  </aside>
+
+  <details class="toc-mobile"><summary>In this chapter</summary><div data-toc></div></details>
+
+  <div class="box predict">
+    <span class="box-label">Predict first · 10 min</span>
+    <p>Write your answers down and tag each one <em>sure</em> or <em>guess</em>.</p>
+    <ol>
+      <li>A nightly run has 2,500 trials. After 1,500 the machine crashes. What should happen next, and what must have been stored for that to be possible?</li>
+      <li>8% of the trials die because of time-outs, nearly all of them on long, hard tasks. The report leaves them out. Does the pass rate look too good, too bad, or about right?</li>
+      <li>You have two weeks, one agent and no framework. Name one thing that you'd build in the first week, and one that you'd leave out for months.</li>
+    </ol>
+  </div>
+
+  <h2 id="big-idea">The big idea</h2>
+  <p>Ask ten people what an evaluation framework is, and most will describe a web page with charts. That's the visible part, and the least important one. Underneath, a framework makes a promise: <strong>for every number it shows, it can tell you which agent, which tasks, which grader and which runs it came from, and it could do it all again.</strong></p>
+  <div class="box key">
+    <span class="box-label">Key idea</span>
+    <p><strong>Running, grading and reporting are three separate steps, and what a run leaves behind is stored between them.</strong> Runs are expensive and can't be repeated exactly. Grades and reports are cheap and can be recalculated at any time. If you keep the runs, every later mistake can be repaired. If you keep only the scores, none can.</p>
+  </div>
+  <p>Here's what that buys you at OrderDesk. In March somebody finds out that the judge has been too kind to replies that promise a delivery date. With stored runs, you correct the judge and grade last night's 2,500 runs again. That costs 2,500 × 0.75¢ = <strong>$19</strong>, and you can go back through the whole year if you like. Without them, you'd have to run the agent again for $69 a night, and the agent of last March no longer exists.</p>
+  <p>The second idea is about size. A framework isn't better when it has more parts. <strong>Contracts early, machinery late</strong>: decide on the first day what an agent, a grader and a result look like. Queues, dashboards and databases can wait until something hurts.</p>
+
+  <h2 id="requirements" data-short="Requirements and size">Before you draw anything: who asks what?</h2>
+  <p>In interviews and in real life, the most common mistake is to start with boxes and arrows. Start with the people who'll use the answers. Each of them comes with a different question:</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Who</th><th>Asks</th><th>So the framework needs</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Developer</strong></td><td>“Did my change break anything?”</td><td>An answer in ten minutes, and the three conversations that got worse</td></tr>
+        <tr><td><strong>Product owner</strong></td><td>“Can we release on Thursday?”</td><td>One page: must-never rules, quality with a range, known gaps</td></tr>
+        <tr><td><strong>Domain expert</strong></td><td>“Is this reply actually right?”</td><td>A page to read conversations and give labels, without any code</td></tr>
+        <tr><td><strong>Person on call</strong></td><td>“Is it worse than yesterday?”</td><td>The same graders on live traffic</td></tr>
+        <tr><td><strong>Auditor, or you in a year</strong></td><td>“How did you know that it was safe?”</td><td>Old results with all versions, unchanged</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>Eight questions that change the design</h3>
+  <ol>
+    <li><strong>How many agents, and who builds them?</strong> One agent in Python needs a function. Six agents from three teams need a contract.</li>
+    <li><strong>What can we see inside?</strong> Everything, only tool calls, or just the reply (Chapter 04)?</li>
+    <li><strong>What can the agent do?</strong> Agents that pay, send or delete need an environment that can be reset (Chapter 20).</li>
+    <li><strong>How many runs, and how fast must the answer come?</strong></li>
+    <li><strong>Which mistakes must never happen?</strong> They get their own rules, outside every average.</li>
+    <li><strong>Is live traffic included?</strong> Then there's customer data, and privacy decides about storage (Chapter 24).</li>
+    <li><strong>Who decides on “right”?</strong> Without a named expert, you'll build an excellent machine for measuring the wrong thing.</li>
+    <li><strong>What exists already?</strong> CI, tracing, a data store. Use them.</li>
+  </ol>
+  <h3>How big is it, really?</h3>
+  <p>A minute of arithmetic prevents months of over-building. OrderDesk has 8 pull requests a day with 600 runs each, plus 2,500 runs every night. One run takes 11 seconds, makes 5 model calls, costs 2.75¢ with its judge, and leaves a trace of about 0.2 MB. (These are our invented figures from Chapter 25. Put in your own.)</p>
+
+  <div class="widget" id="sizer">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>How big is your system?</h4></div>
+    <div class="ctl"><label for="sz-p">Pull requests a day</label><input type="range" id="sz-p" min="1" max="60" step="1" value="8"><output id="sz-p-out" for="sz-p">8</output></div>
+    <div class="ctl"><label for="sz-n">Runs every night</label><input type="range" id="sz-n" min="0" max="5" step="1" value="3"><output id="sz-n-out" for="sz-n">2,500</output></div>
+    <div class="ctl"><label for="sz-l">Model calls allowed per minute</label><input type="range" id="sz-l" min="0" max="5" step="1" value="2"><output id="sz-l-out" for="sz-l">1,000</output></div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="sz-c">$4,970</b><span>model calls a month</span></div>
+      <div class="stat"><b class="big-num" id="sz-g">36 GB</b><span>of traces a month</span></div>
+      <div class="stat"><b class="big-num" id="sz-t">13 min</b><span>night suite, at best</span></div>
+    </div>
+    <p class="widget-out" id="sz-out">180,600 runs a month. The limit allows about 36 runs at the same time, however many machines you have. One database and a file store are plenty.</p>
+  </div>
+
+  <p>Look at what the numbers say. It's about 180,000 runs a month, and all their traces fit on a memory stick. One ordinary database can handle that without noticing. The bottleneck is somewhere else: the <strong>calls per minute</strong> that your model provider allows. More machines won't help you there. And the bill consists almost entirely of model calls, not of storage. So the design should save runs, not gigabytes.</p>
+
+  <details class="pause">
+    <summary>Pause and recall: a colleague wants to begin with a distributed database and a cluster of 50 machines. Which two numbers do you ask for?</summary>
+    <div><p>Runs a day, and allowed model calls a minute. At 7,300 runs a day with 0.2 MB each, storage is about 1.5 GB a day, which fits on a laptop. With a limit of 1,000 calls a minute, no more than about 36 runs can go on at the same time, whatever number of machines you have.</p></div>
+  </details>
+
+  <h2 id="architecture" data-short="The parts">The parts, and how they fit together</h2>
+  <p>Almost every framework, bought or built, has the same shape. The names differ, the jobs don't:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 324" role="img" aria-label="Architecture. The task store feeds the planner, which gives a list of trials to the runner. The runner uses the agent through an adapter and a new environment each time, and writes to the store. Graders read from the store and write grades back. Statistics read from the store and feed reports and the gate. Live conversations enter the same store in the same format.">
+        <defs><marker id="f261-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        <text class="t-caps t-muted" x="71" y="20" text-anchor="middle">plan</text>
+        <text class="t-caps t-muted" x="226" y="20" text-anchor="middle">run</text>
+        <text class="t-caps t-muted" x="388" y="20" text-anchor="middle">keep</text>
+        <text class="t-caps t-muted" x="612" y="20" text-anchor="middle">grade and report</text>
+        <rect class="n-violet" x="16" y="34" width="110" height="56" rx="6"/>
+        <text class="t-b" x="71.0" y="58.5" text-anchor="middle">Task store</text>
+        <text class="t-sm t-muted" x="71.0" y="73.5" text-anchor="middle">tasks, versions</text>
+        <rect class="n-plain" x="16" y="124" width="110" height="56" rx="6"/>
+        <text class="t-b" x="71.0" y="148.5" text-anchor="middle">Planner</text>
+        <text class="t-sm t-muted" x="71.0" y="163.5" text-anchor="middle">list of trials</text>
+        <path class="e-line" d="M71 90 V121" fill="none" marker-end="url(#f261-ah)"/>
+        <rect class="n-accent" x="166" y="124" width="120" height="56" rx="6"/>
+        <text class="t-b" x="226.0" y="148.5" text-anchor="middle">Runner</text>
+        <text class="t-sm t-muted" x="226.0" y="163.5" text-anchor="middle">queue, limits</text>
+        <path class="e-line" d="M126 152 H163" fill="none" marker-end="url(#f261-ah)"/>
+        <rect class="n-plain" x="166" y="34" width="120" height="56" rx="6"/>
+        <text class="t-b" x="226.0" y="58.5" text-anchor="middle">Agent</text>
+        <text class="t-sm t-muted" x="226.0" y="73.5" text-anchor="middle">through an adapter</text>
+        <rect class="n-amber" x="166" y="214" width="120" height="56" rx="6"/>
+        <text class="t-b" x="226.0" y="238.5" text-anchor="middle">Environment</text>
+        <text class="t-sm t-muted" x="226.0" y="253.5" text-anchor="middle">new each time</text>
+        <path class="e-line" d="M226 124 V93" fill="none" marker-end="url(#f261-ah)"/>
+        <path class="e-line" d="M226 180 V211" fill="none" marker-end="url(#f261-ah)"/>
+        <rect class="n-accent" x="326" y="84" width="124" height="136" rx="6"/>
+        <text class="t-b" x="388.0" y="133.5" text-anchor="middle">Store</text>
+        <text class="t-sm t-muted" x="388.0" y="148.5" text-anchor="middle">trials, traces,</text>
+        <text class="t-sm t-muted" x="388.0" y="163.5" text-anchor="middle">outcomes, grades</text>
+        <text class="t-sm t-muted" x="388.0" y="178.5" text-anchor="middle">only add</text>
+        <path class="e-line" d="M286 152 H323" fill="none" marker-end="url(#f261-ah)"/>
+        <rect class="n-violet" x="512" y="34" width="192" height="56" rx="6"/>
+        <text class="t-b" x="608.0" y="58.5" text-anchor="middle">Graders</text>
+        <text class="t-sm t-muted" x="608.0" y="73.5" text-anchor="middle">code, judge, people</text>
+        <rect class="n-plain" x="512" y="124" width="192" height="56" rx="6"/>
+        <text class="t-b" x="608.0" y="148.5" text-anchor="middle">Statistics</text>
+        <text class="t-sm t-muted" x="608.0" y="163.5" text-anchor="middle">rates, ranges, pairs</text>
+        <rect class="n-plain" x="512" y="214" width="192" height="56" rx="6"/>
+        <text class="t-b" x="608.0" y="238.5" text-anchor="middle">Reports and gate</text>
+        <text class="t-sm t-muted" x="608.0" y="253.5" text-anchor="middle">one answer per person</text>
+        <path class="e-line" d="M450 104 H480 V54 H509" fill="none" marker-end="url(#f261-ah)"/>
+        <path class="e-line" d="M512 76 H494 V126 H453" fill="none" marker-end="url(#f261-ah)"/>
+        <path class="e-line" d="M450 160 H509" fill="none" marker-end="url(#f261-ah)"/>
+        <path class="e-line" d="M608 180 V211" fill="none" marker-end="url(#f261-ah)"/>
+        <rect class="n-sunken" x="326" y="262" width="124" height="48" rx="6"/>
+        <text class="t-b" x="388.0" y="282.5" text-anchor="middle">Live traffic</text>
+        <text class="t-sm t-muted" x="388.0" y="297.5" text-anchor="middle">same format</text>
+        <path class="e-line" d="M388 262 V223" fill="none" marker-end="url(#f261-ah)"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 26.1</b> One store in the middle, and everything talks to it. Trials enter from the left, live conversations from below.</figcaption>
+  </figure>
+
+  <p>Read it from left to right. A <strong>plan</strong> says what will be compared with what. The <strong>runner</strong> works through it and puts what happened into the <strong>store</strong>. <strong>Graders</strong> read from the store and write their grades back into it. <strong>Reports</strong> and the gate read grades. Nobody talks to anybody directly. Everything goes through the store, and that's why you can exchange one part without touching the others.</p>
+  <p>Notice the arrow from below. Live conversations enter the <em>same</em> store, in the same format. From there on, a grader can't tell whether it's looking at a test or at a customer.</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Part</th><th>Its one job</th><th>Must not</th><th>Chapter</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Task store</strong></td><td>Keep tasks, right answers, splits and their history</td><td>Change a task without a new version</td><td>19</td></tr>
+        <tr><td><strong>Planner</strong></td><td>Turn “compare 3.10 with 3.9” into a fixed list of trials</td><td>Leave a version open, such as “latest”</td><td>25</td></tr>
+        <tr><td><strong>Runner</strong></td><td>Execute each trial, in a clean environment, within limits</td><td>Judge the result</td><td>20</td></tr>
+        <tr><td><strong>Agent adapter</strong></td><td>Make any agent look the same from outside</td><td>Improve the agent, for example by hidden retries</td><td>This one</td></tr>
+        <tr><td><strong>Store</strong></td><td>Keep what happened, unchanged</td><td>Overwrite</td><td>This one</td></tr>
+        <tr><td><strong>Graders</strong></td><td>Read one trial, return a verdict with evidence</td><td>Call the agent</td><td>06–08</td></tr>
+        <tr><td><strong>Statistics</strong></td><td>Turn grades into rates, ranges and comparisons</td><td>Show a number without its range and count</td><td>18</td></tr>
+        <tr><td><strong>Reports and gate</strong></td><td>Answer one person's question</td><td>Hide what's missing</td><td>25</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The column “must not” is the more useful one. When a framework becomes a mess, it's nearly always because one part started doing another one's job: a runner that decides on pass or fail, a grader that runs the agent “once more to be sure”.</p>
+  <p>Now follow a single trial through the machine:</p>
+
+  <div class="stepper" data-stepper data-step-label="Step">
+    <div class="stepper-bar">
+      <button type="button" class="btn" data-step-prev>← Back</button>
+      <span class="stepper-count" data-step-count>7 steps</span>
+      <button type="button" class="btn primary" data-step-next>Next →</button>
+    </div>
+    <div class="step-frame">
+      <h4>Step 1 · the plan</h4>
+      <p class="step-code">“compare 3.10 with 3.9, change suite, 3 trials each” → 1,200 keys, all versions fixed</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What the planner does</span>Turns a wish into a list. Nothing in it says “latest”.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>Two people who mean different things by “the current version”.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 2 · a worker takes one</h4>
+      <p class="step-code">refund-041@3 · 9f3a61 · shop-12 · trial 2 · borrowed for 10 minutes</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What the runner does</span>Looks first whether this key already has a valid result. It doesn't.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>Paying twice after a crash.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 3 · a clean shop</h4>
+      <p class="step-code">create shop-12 · order A1042 delivered, 89.00 · clock 27 November 2026</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What the environment does</span>Builds a new shop, only for this attempt.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>Yesterday's refund, still lying in the database.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 4 · the agent works</h4>
+      <p class="step-code">lookup_order → get_policy → issue_refund(A1042, 89.00) → reply · finished · 5 calls, 11 s</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What the adapter does</span>Passes on the task, collects reply, steps and usage. It doesn't help.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>Measuring an agent that nobody else has.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 5 · into the store</h4>
+      <p class="step-code">trial + trace + difference: one new refund, 89.00 · status: valid</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What is kept</span>What happened, not what it means. From here on, nothing is changed.</div>
+        <div class="sg-check"><span class="sg-label">Protects against</span>“We can't check that any more.”</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 6 · the graders come</h4>
+      <p class="step-code">state@4: pass · must-never@2: pass · supported@7 (judge): fail, “promises the money by Friday”</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What graders do</span>Three verdicts, each with version and evidence. They could be repeated in March.</div>
+        <div class="sg-check"><span class="sg-label">Notice</span>The action was right, the reply wasn't. One single verdict would hide that.</div>
+      </div>
+    </div>
+    <div class="step-frame">
+      <h4>Step 7 · one line in the report</h4>
+      <p class="step-code">quality +1.2 (−1.9 to +4.3) · planned 1,200 = valid 1,191 + invalid 9 · executed 1,200</p>
+      <div class="step-grid">
+        <div class="sg-what"><span class="sg-label">What the reader sees</span>The answer, its range, and balanced books. A click leads back to this trial.</div>
+        <div class="sg-check"><span class="sg-label">Test of the design</span>Can you get from each number to a conversation?</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Does it cover every stage?</h3>
+  <p>A general framework should have a place for a check of each lifecycle stage. You don't need them all at the start. But you should be able to <em>see</em> which ones are empty. This table brings Part 3 together:</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Phase and stages</th><th>The trace must contain</th><th>A good first grader</th><th>Chapter</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Intake</strong> · 01–02</td><td>The complete model input, version, customer ID</td><td>Code: right customer, no empty placeholders. Labels for the understood request</td><td>09</td></tr>
+        <tr><td><strong>Plan</strong> · 03</td><td>A written plan, or the order of the tool calls</td><td>Code: required steps, in an allowed order</td><td>10</td></tr>
+        <tr><td><strong>Act</strong> · 04–06</td><td>Each call with arguments, result, error and duration</td><td>Code: right tool, right arguments, sources of the arguments</td><td>11</td></tr>
+        <tr><td><strong>Update</strong> · 07–09</td><td>What the model was shown at each step</td><td>Judge: does the next step fit the result? Retrieval metrics</td><td>10, 12</td></tr>
+        <tr><td><strong>Finish</strong> · 10–12</td><td>Stop reason, reply, state before and after</td><td>Code: expected change of state. Judge: is each claim supported?</td><td>13–15</td></tr>
+        <tr><td><strong>Whole conversation</strong></td><td>All turns, and which agent said what</td><td>Goal reached, contradictions, handovers</td><td>16, 17</td></tr>
+        <tr><td><strong>Safety and cost</strong></td><td>Where each text came from, tokens, time</td><td>Must-never rules, cost per success</td><td>21, 22</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>If each grader declares the stage that it checks (Chapter 06), the framework can print this table by itself, with the gaps in red. For a black-box agent, some rows will stay empty. The report must then say “not visible”, and never just leave the row out.</p>
+
+  <h2 id="contracts" data-short="Three contracts">Three contracts that make it general</h2>
+  <p>“Evaluates any agent” sounds like a huge promise. It's kept by three small agreements. In software such an agreement is called an <strong>interface</strong>: it says what goes in and what comes out, and nothing about how it's done inside.</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 328" role="img" aria-label="The framework knows only three contracts. Agent: takes a task and returns a reply and a stop reason; for example a Python agent, a command-line tool or another team&#x27;s service. Environment: create, seed, snapshot, destroy and report its own faults; a fake shop, a container, a test account. Grader: reads a trial and returns a verdict with evidence; code, a model, a person.">
+        <defs><marker id="f262-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        <rect class="n-accent" x="270" y="20" width="180" height="56" rx="6"/>
+        <text class="t-b" x="360.0" y="44.5" text-anchor="middle">The framework</text>
+        <text class="t-sm t-muted" x="360.0" y="59.5" text-anchor="middle">knows only the contracts</text>
+        <rect class="n-violet" x="16" y="122" width="204" height="70" rx="6"/>
+        <text class="t-b" x="118" y="144" text-anchor="middle">Agent</text>
+        <text class="t-sm t-muted" x="118" y="162" text-anchor="middle">give me a task, I return</text>
+        <text class="t-sm t-muted" x="118" y="178" text-anchor="middle">a reply and a stop reason</text>
+        <rect class="n-plain" x="32" y="210" width="172" height="28" rx="14"/>
+        <text class="t-sm" x="118" y="229" text-anchor="middle">your Python agent</text>
+        <rect class="n-plain" x="32" y="246" width="172" height="28" rx="14"/>
+        <text class="t-sm" x="118" y="265" text-anchor="middle">a command-line tool</text>
+        <rect class="n-plain" x="32" y="282" width="172" height="28" rx="14"/>
+        <text class="t-sm" x="118" y="301" text-anchor="middle">another team's service</text>
+        <rect class="n-violet" x="258" y="122" width="204" height="70" rx="6"/>
+        <text class="t-b" x="360" y="144" text-anchor="middle">Environment</text>
+        <text class="t-sm t-muted" x="360" y="162" text-anchor="middle">create, seed, snapshot,</text>
+        <text class="t-sm t-muted" x="360" y="178" text-anchor="middle">destroy, “my fault”</text>
+        <rect class="n-plain" x="274" y="210" width="172" height="28" rx="14"/>
+        <text class="t-sm" x="360" y="229" text-anchor="middle">a small fake shop</text>
+        <rect class="n-plain" x="274" y="246" width="172" height="28" rx="14"/>
+        <text class="t-sm" x="360" y="265" text-anchor="middle">a container</text>
+        <rect class="n-plain" x="274" y="282" width="172" height="28" rx="14"/>
+        <text class="t-sm" x="360" y="301" text-anchor="middle">a test account</text>
+        <rect class="n-violet" x="500" y="122" width="204" height="70" rx="6"/>
+        <text class="t-b" x="602" y="144" text-anchor="middle">Grader</text>
+        <text class="t-sm t-muted" x="602" y="162" text-anchor="middle">read a trial, return a</text>
+        <text class="t-sm t-muted" x="602" y="178" text-anchor="middle">verdict with evidence</text>
+        <rect class="n-plain" x="516" y="210" width="172" height="28" rx="14"/>
+        <text class="t-sm" x="602" y="229" text-anchor="middle">code</text>
+        <rect class="n-plain" x="516" y="246" width="172" height="28" rx="14"/>
+        <text class="t-sm" x="602" y="265" text-anchor="middle">a model as judge</text>
+        <rect class="n-plain" x="516" y="282" width="172" height="28" rx="14"/>
+        <text class="t-sm" x="602" y="301" text-anchor="middle">a person</text>
+        <path class="e-line" d="M300 76 V98 H118 V119" fill="none" marker-end="url(#f262-ah)"/>
+        <path class="e-line" d="M360 76 V119" fill="none" marker-end="url(#f262-ah)"/>
+        <path class="e-line" d="M420 76 V98 H602 V119" fill="none" marker-end="url(#f262-ah)"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 26.2</b> Three contracts. Below each, three very different things that all fit it.</figcaption>
+  </figure>
+
+  <h3>Contract 1: the agent</h3>
+  <p>The less you demand, the more agents can take part. The Holistic Agent Leaderboard, a research project that ran 21,730 agent runs across nine benchmarks, asked for a single function: <code>run(input)</code>, which returns the answers. Everything else is optional. As a sketch:</p>
+  <pre><code>class Agent(Protocol):
+    version: str              # fingerprint of code, prompt, model, tools ...
+    sees: str                 # "black", "grey" or "glass" box
+
+    def run(self, task_input, tools, limits) -> Result: ...
+
+class Result:
+    reply: str
+    stop_reason: str          # finished, step limit, time limit, error
+    usage: Usage              # tokens and calls, needed for the cost
+    trace: Trace | None       # steps, if the agent can report them</code></pre>
+  <p>The piece that connects a particular agent to this contract is called an <strong>adapter</strong>. It's like a travel plug: the agent stays as it is. For most agents it's 50 lines of code. It must not help the agent in any way. If the adapter quietly repeats failed calls, you're measuring an agent that your customers don't have.</p>
+  <p><strong>And if the agent tells you nothing about its steps?</strong> There are three ways to see more without rewriting it:</p>
+  <ul>
+    <li><strong>Give it your tools.</strong> If <code>lookup_order</code> runs through your code, you see each call, even if the rest is dark. That's the cheapest step from black to grey.</li>
+    <li><strong>Stand between the agent and its model.</strong> A small relay passes model calls on and writes them down. Inspect AI does this for agents from other frameworks, and even for command-line agents in a sandbox.</li>
+    <li><strong>Collect the spans it already sends.</strong> Many agents can report steps in the OpenTelemetry format (Chapter 24). Then you only translate names.</li>
+  </ul>
+  <h3>Contract 2: the environment</h3>
+  <p>Chapter 20 gave you the operations: create, seed, snapshot, destroy. For the framework, two things matter. First, <strong>each attempt gets a new one</strong>. A second attempt in a used shop finds the refund from the first. Second, the environment can say <em>“that was my fault”</em>. An error in the test shop is a different thing from an error by the agent, and only the environment knows which one it was.</p>
+  <h3>Contract 3: the grader</h3>
+  <p>You know it from Chapter 06: a grader declares its stage and what it reads, and returns pass, fail or error, with reasons and evidence. Code, model judge and human all have the same shape. A human grader simply takes a day to answer. That's another reason to separate running from grading: with one combined step, your run would wait until Monday for somebody to come back to work.</p>
+  <p>How do you know that a contract is good? <strong>Connect a second agent that's as different as possible.</strong> If the first is your own Python agent, take a command-line tool or a service from another team. With one agent, every contract looks general. The second one shows you what you've assumed without noticing.</p>
+
+  <details class="pause">
+    <summary>Pause and recall: an adapter repeats each failed model call three times, “so that evaluations are stable”. Your production agent doesn't. What's wrong with that?</summary>
+    <div><p>The framework measures a better agent than the one that customers get. Its pass rate is too high, and its cost and time are wrong as well. Either the agent itself gets the retries, in production too, or the failed call stays visible. Retries by the <em>framework</em> are for a whole trial, after a fault of the infrastructure, and they're counted.</p></div>
+  </details>
+
+  <h2 id="records" data-short="The records">What to write down</h2>
+  <p>If you get only one thing right, make it this one. Programs can be rewritten in a week. Data that wasn't recorded is lost for good. Seven kinds of record are enough:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 216" role="img" aria-label="Seven records. A task has many trials, a run has many trials. Each trial has a trace, an outcome and many grades. Grades go into a report with a decision.">
+        <defs><marker id="f263-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        <rect class="n-violet" x="16" y="24" width="120" height="54" rx="6"/>
+        <text class="t-b" x="76.0" y="47.5" text-anchor="middle">Task</text>
+        <text class="t-sm t-muted" x="76.0" y="62.5" text-anchor="middle">what to do</text>
+        <rect class="n-plain" x="16" y="134" width="120" height="54" rx="6"/>
+        <text class="t-b" x="76.0" y="157.5" text-anchor="middle">Run</text>
+        <text class="t-sm t-muted" x="76.0" y="172.5" text-anchor="middle">one comparison</text>
+        <rect class="n-accent" x="216" y="79" width="130" height="54" rx="6"/>
+        <text class="t-b" x="281.0" y="102.5" text-anchor="middle">Trial</text>
+        <text class="t-sm t-muted" x="281.0" y="117.5" text-anchor="middle">one attempt, one key</text>
+        <path class="e-line" d="M136 51 H176 V96 H213" fill="none" marker-end="url(#f263-ah)"/>
+        <path class="e-line" d="M136 161 H176 V116 H213" fill="none" marker-end="url(#f263-ah)"/>
+        <text class="t-xs t-muted" x="156" y="44" text-anchor="middle">many</text>
+        <text class="t-xs t-muted" x="156" y="178" text-anchor="middle">many</text>
+        <rect class="n-amber" x="416" y="10" width="120" height="54" rx="6"/>
+        <text class="t-b" x="476.0" y="33.5" text-anchor="middle">Trace</text>
+        <text class="t-sm t-muted" x="476.0" y="48.5" text-anchor="middle">every step</text>
+        <rect class="n-amber" x="416" y="79" width="120" height="54" rx="6"/>
+        <text class="t-b" x="476.0" y="102.5" text-anchor="middle">Outcome</text>
+        <text class="t-sm t-muted" x="476.0" y="117.5" text-anchor="middle">what changed</text>
+        <rect class="n-violet" x="416" y="148" width="120" height="54" rx="6"/>
+        <text class="t-b" x="476.0" y="171.5" text-anchor="middle">Grade</text>
+        <text class="t-sm t-muted" x="476.0" y="186.5" text-anchor="middle">one per grader</text>
+        <path class="e-line" d="M346 94 H380 V37 H413" fill="none" marker-end="url(#f263-ah)"/>
+        <path class="e-line" d="M346 106 H413" fill="none" marker-end="url(#f263-ah)"/>
+        <path class="e-line" d="M346 118 H380 V175 H413" fill="none" marker-end="url(#f263-ah)"/>
+        <text class="t-xs t-muted" x="396" y="192" text-anchor="middle">many</text>
+        <rect class="n-plain" x="590" y="148" width="114" height="54" rx="6"/>
+        <text class="t-b" x="647.0" y="171.5" text-anchor="middle">Report</text>
+        <text class="t-sm t-muted" x="647.0" y="186.5" text-anchor="middle">and decision</text>
+        <path class="e-line" d="M536 175 H587" fill="none" marker-end="url(#f263-ah)"/>
+      </svg>
+    </div>
+    <figcaption><b>Figure 26.3</b> Seven records. The trial is the centre: everything else can be found from its key.</figcaption>
+  </figure>
+
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Record</th><th>Fields you'll miss if they aren't there</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Task</strong></td><td>ID, version, input, starting state, expected change, allowed alternatives, tags, split, source, owner</td></tr>
+        <tr><td><strong>Run</strong></td><td>Who asked and why, planned number of trials, versions of agent, suite, environment and graders, limits, date</td></tr>
+        <tr><td><strong>Trial</strong></td><td>Key, task version, agent version, trial number, attempt number, start and end, stop reason, <em>status with cause</em>, usage</td></tr>
+        <tr><td><strong>Trace</strong></td><td>Steps with stage, model input and output, tool calls, errors, times, agent ID if there are several</td></tr>
+        <tr><td><strong>Outcome</strong></td><td>State before and after, or the difference</td></tr>
+        <tr><td><strong>Grade</strong></td><td>Trial key, grader <em>and its version</em>, stage, verdict, score, reasons, evidence, cost, date</td></tr>
+        <tr><td><strong>Report</strong></td><td>Which grades went in, the rule for the decision, the decision, who overrode it</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Three rules make these records trustworthy:</p>
+  <ol>
+    <li><strong>Only add, never change.</strong> A better judge doesn't replace last month's grade. It writes a second one beside it, with its own version. A task that was wrong gets a new version. Otherwise last month's report changes behind your back.</li>
+    <li><strong>Versions belong on the trial,</strong> not only on the run. The heading of a report says what somebody <em>intended</em>. The trial says what actually ran. The exercise further down shows what happens when the two differ.</li>
+    <li><strong>A version is calculated, not typed.</strong> People forget to change “v12” to “v13”. Computers don't.</li>
+  </ol>
+  <div class="box primer">
+    <span class="box-label">Supporting concept · fingerprints (hashes)</span>
+    <p>A <strong>hash function</strong> turns any text, short or long, into a short code such as <code>9f3a61</code>. The same text always gives the same code. If a single comma changes, the code looks completely different. So the hash works like a fingerprint: put prompt, tool descriptions, model name and settings together, calculate the hash, and you have a version number that can't be forgotten and can't lie. Two trials with the same fingerprint came from the same agent. Two different fingerprints mean that something has changed, even if everybody swears that nothing did.</p>
+  </div>
+  <h3>Decision: where do they live?</h3>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Choice</th><th>Good for</th><th>Trouble starts</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Files in a folder</strong>, one line per trial, one folder per run</td><td>One team, up to some hundred thousand trials. Anybody can open them. <strong>The default at the start</strong></td><td>When people ask questions across many runs, or two write at once</td></tr>
+        <tr><td><strong>Database for the short fields, cheap file storage for traces</strong></td><td>Several teams, history for each task, a web page. <strong>The default later</strong></td><td>When somebody writes traces into the database after all, and it becomes slow</td></tr>
+        <tr><td><strong>A rented platform</strong></td><td>You need the web page and the label queue now</td><td>When you want to leave. Export into your own format from the first day (Chapter 25)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The split in the second row is worth remembering. Short fields such as version, verdict and cost are searched all the time. Long texts are opened only when somebody reads one conversation. Tools do it the same way: Inspect AI lets you read just the header of a log, because whole logs can be several gigabytes in size.</p>
+
+  <h2 id="runner" data-short="The runner">The runner: when things go wrong halfway</h2>
+  <p>A script with a loop is a perfectly good runner for 50 trials. With 2,500, something will always break: a time-out, a full disk, a limit at the provider. The question isn't how to avoid it. The question is whether a crash costs you ten minutes, a night, or the truth.</p>
+  <div class="box primer">
+    <span class="box-label">Supporting concept · queue and workers</span>
+    <p>Think of a kitchen. Orders hang on a rail. That's the <strong>queue</strong>. Each cook takes the next one, cooks it, and hangs up another. Those are the <strong>workers</strong>. If you need to be faster, you add cooks. If a cook goes home ill, the order must return to the rail. So a worker only <em>borrows</em> a job for a while, say ten minutes. If it doesn't report back in time, the job becomes free again. This has a side effect: a cook who was only slow, not ill, finishes as well, and now the dish exists twice. Queues can also deliver twice for reasons of their own. Amazon's guide to its queue service says so plainly, and tells you to design your program so that a repeat does no harm.</p>
+  </div>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 258" role="img" aria-label="A plan with 2,500 keys fills a queue. Three workers take jobs from it, each with a new environment. Two of them write to the store, which keeps one result per key. The third doesn&#x27;t answer in time, and its job goes back into the queue.">
+        <defs><marker id="f264-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        <rect class="n-plain" x="16" y="84" width="112" height="56" rx="6"/>
+        <text class="t-b" x="72.0" y="108.5" text-anchor="middle">Plan</text>
+        <text class="t-sm t-muted" x="72.0" y="123.5" text-anchor="middle">2,500 keys</text>
+        <rect class="n-sunken" x="168" y="64" width="150" height="96" rx="6"/>
+        <text class="t-b" x="243" y="86" text-anchor="middle">Queue</text>
+        <rect class="n-plain" x="182" y="100" width="26" height="40" rx="3"/>
+        <rect class="n-plain" x="214" y="100" width="26" height="40" rx="3"/>
+        <rect class="n-plain" x="246" y="100" width="26" height="40" rx="3"/>
+        <rect class="n-plain" x="278" y="100" width="26" height="40" rx="3"/>
+        <path class="e-line" d="M128 112 H165" fill="none" marker-end="url(#f264-ah)"/>
+        <rect class="n-accent" x="388" y="22" width="124" height="48" rx="6"/>
+        <text class="t-b" x="450.0" y="42.5" text-anchor="middle">Worker</text>
+        <text class="t-sm t-muted" x="450.0" y="57.5" text-anchor="middle">new environment</text>
+        <rect class="n-accent" x="388" y="86" width="124" height="48" rx="6"/>
+        <text class="t-b" x="450.0" y="106.5" text-anchor="middle">Worker</text>
+        <text class="t-sm t-muted" x="450.0" y="121.5" text-anchor="middle">new environment</text>
+        <rect class="n-red" x="388" y="150" width="124" height="48" rx="6"/>
+        <text class="t-b" x="450.0" y="170.5" text-anchor="middle">Worker</text>
+        <text class="t-sm t-muted" x="450.0" y="185.5" text-anchor="middle">new environment</text>
+        <path class="e-line" d="M318 100 H350 V46 H385" fill="none" marker-end="url(#f264-ah)"/>
+        <path class="e-line" d="M318 112 H385" fill="none" marker-end="url(#f264-ah)"/>
+        <path class="e-line" d="M318 124 H350 V174 H385" fill="none" marker-end="url(#f264-ah)"/>
+        <rect class="n-accent" x="586" y="82" width="118" height="60" rx="6"/>
+        <text class="t-b" x="645.0" y="108.5" text-anchor="middle">Store</text>
+        <text class="t-sm t-muted" x="645.0" y="123.5" text-anchor="middle">one result per key</text>
+        <path class="e-line" d="M512 46 H548 V100 H583" fill="none" marker-end="url(#f264-ah)"/>
+        <path class="e-line" d="M512 110 H583" fill="none" marker-end="url(#f264-ah)"/>
+        <path class="e-red" d="M450 198 V226 H243 V163" fill="none" marker-end="url(#f264-ah)"/>
+        <text class="t-sm t-b t-red" x="346" y="244" text-anchor="middle">no answer in time: back into the queue</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 26.4</b> A worker only borrows a job. The key makes sure that a job done twice is counted once.</figcaption>
+  </figure>
+
+  <h3>Doing it twice must not count twice</h3>
+  <p>The remedy has an ugly name and a simple idea. An operation is <strong>idempotent</strong> if doing it twice has the same effect as doing it once. You met it in Chapter 11 with refunds. Here it protects your own bookkeeping. Give each planned trial a <strong>key</strong> before anything runs:</p>
+  <p class="step-code">key = task and version · agent fingerprint · environment version · trial number · run
+      = refund-041@3 · 9f3a61 · shop-12 · trial 2 of 5 · nightly-1230</p>
+  <p>The store accepts one valid result per key. If a second one arrives, it's ignored. And with that you've solved the first prediction as well: after a crash, the runner goes through the list again and skips every key that already has a valid result. Of 2,500 trials, only the missing 1,000 are run. That costs $28 and not another $69. Tools that have this call it <em>resume</em> or <em>eval set</em>.</p>
+  <p>The whole core fits on half a page:</p>
+  <pre><code>def run_all(plan, store):
+    for key in plan.keys:                   # fixed before the start
+        if store.has_valid(key):            # done before the crash
+            continue
+        env = plan.environment.create(key.task)      # always a new one
+        try:
+            trial = plan.agent.run(key.task, env.tools, plan.limits)
+            trial.outcome = env.difference()
+        except InfrastructureFault as fault:
+            trial = invalid(cause=fault)    # not the agent's fault
+        finally:
+            env.destroy()
+        store.add(key, trial)               # valid or not: keep it
+
+def grade_all(run, graders, store):         # separate, repeatable
+    for trial in store.valid_trials(run):
+        for g in graders:
+            if not store.has_grade(trial.key, g.version):
+                store.add_grade(trial.key, g.version, g.grade(trial))</code></pre>
+  <p>One warning about keys. Whatever is <em>missing</em> from the key is treated as “makes no difference”. Forget the trial number, and your five trials are one trial, copied four times. Inspect AI, for instance, puts the number of the repetition into the key of its cache for exactly this reason. Calculate the fingerprint from too few things, and you'll meet the exercise further down.</p>
+  <h3>What may be repeated?</h3>
+  <p>Here lies the border between a robust framework and a dishonest one:</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>What happened</th><th>Whose fault</th><th>Do</th></tr></thead>
+      <tbody>
+        <tr><td>Limit at the provider, network gone, machine crashed</td><td>Infrastructure</td><td>Repeat the trial in a new environment, at most 3 times. Then <strong>invalid</strong>, with the cause</td></tr>
+        <tr><td>Wrong answer, wrong tool, gave up</td><td>Agent</td><td><strong>Fail.</strong> Never repeat</td></tr>
+        <tr><td>Reached the step or time limit</td><td>Usually the agent</td><td><strong>Fail</strong>, with the stop reason. Customers don't wait for ever either</td></tr>
+        <tr><td>The judge returned nonsense</td><td>Grader</td><td>The run is fine. Repeat <em>only the grade</em></td></tr>
+        <tr><td>Unclear</td><td>?</td><td>Keep the evidence, count it as invalid, and have a person look at a few</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Be careful with the first row. If a long conversation crashes the machine because <em>this version</em> uses more memory, repeating gives the agent extra chances that it doesn't deserve. The Inspect documentation warns about precisely this. So the number of attempts belongs in the report, separately for each version.</p>
+  <h3>Too many calls</h3>
+  <p>If you call the model too often, the provider answers with error 429, “too many requests”. If 40 workers all try again after exactly one second, the same crowd arrives again. Two habits help, and they're standard everywhere in software. <strong>Wait longer each time</strong>: 1 second, 2, 4, 8. That's called <em>exponential backoff</em>. And <strong>add some chance</strong>, so that they don't all come back together. That's <em>jitter</em>.</p>
+  <p>For evaluations there's a third one: <strong>use a separate quota</strong>. If tests and customers share one limit, a nightly run can make your real agent stumble. That would be a strange way to protect customers.</p>
+  <h3>The books must balance</h3>
+  <p>Now for the mistake that ruins more results than any other. Some trials didn't finish. What do you do with them? Suppose OrderDesk has 80% normal tasks (95% pass) and 20% long, hard ones (50% pass). The truth is 86%. Only the long ones die:</p>
+
+  <div class="widget" id="missing">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>What happened to the dead trials?</h4></div>
+    <div class="choice-row" role="group" aria-label="Treatment"><button type="button" class="btn" data-m="drop" aria-pressed="true">Leave them out</button><button type="button" class="btn" data-m="fail" aria-pressed="false">Count as failed</button><button type="button" class="btn" data-m="both" aria-pressed="false">Report the gap</button></div>
+    <div class="ctl"><label for="ms-l">Long tasks that die</label><input type="range" id="ms-l" min="0" max="60" step="5" value="40"><output id="ms-l-out" for="ms-l">40%</output></div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="ms-r">89.1%</b><span>in the report</span></div>
+      <div class="stat"><b class="big-num">86.0%</b><span>the truth</span></div>
+      <div class="stat"><b class="big-num" id="ms-i">8%</b><span>of all trials missing</span></div>
+    </div>
+    <p class="widget-out" id="ms-out">Left out, the dead trials make the agent look 3.1 points better than it is. The hard tasks have disappeared from the average.</p>
+  </div>
+
+  <p>There's the answer to the second prediction. Leave out what died, and the agent looks <strong>better</strong>, because the hard tasks have disappeared. A <em>slower</em> version with more time-outs would win the comparison. Count them as failures, and you blame the agent for your network. Neither is honest. The only clean way is to report the gap, limit it (Chapter 20 suggested 5%), and close it by repeating under the same rule for all versions.</p>
+  <p>That's not a made-up danger. The team behind the Holistic Agent Leaderboard writes that agents which hit a rate limit without reporting it “fail silently”, and that the framework then marks them as wrong answers although they are “infrastructure failures, not capability issues”.</p>
+  <p>So every report starts with one line of bookkeeping, and refuses to go on if it doesn't add up:</p>
+  <p class="step-code">planned 2,500 = valid 2,441 + invalid 59 (2.4%) + missing 0 · repeated once or more: 112</p>
+
+  <details class="pause">
+    <summary>Pause and recall: a report says “88% of 2,310 trials passed”. The plan had 2,500. What do you want to know before you believe it?</summary>
+    <div><p>Where the other 190 are, which is 7.6%. Which tasks they belong to, and whether both versions lost equally many. If they're mostly long tasks, 88% is too high. In the worst case all 190 would have failed, and in the best case all would have passed. So the truth is somewhere between 81% and 89%. Above a limit of 5%, the right headline is “no result”.</p></div>
+  </details>
+  <p class="muted small">This is a good place for a break. The first half was about one team and one machine. The second half is about sharing, watching, and building it in the right order.</p>
+
+  <h2 id="one-or-two" data-short="One service or two?">Tests and live traffic: one service or two?</h2>
+  <p>Chapter 24 left this question open. The same graders should judge test runs and live conversations. Should they also run in the <em>same place</em>?</p>
+  <ul>
+    <li><strong>For one:</strong> a single truth. If the live judge has a slightly different prompt from the test judge, “84% live, 88% in tests” tells you nothing.</li>
+    <li><strong>For two:</strong> protection. When marketing sends an e-mail to everybody and 40,000 conversations are waiting to be graded, a developer with a two-line change shouldn't stand in line behind them.</li>
+  </ul>
+  <p>Try the three designs. The judge can manage 120 grades a minute in total, and each pull request needs 600:</p>
+
+  <div class="widget" id="lanes">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Who waits behind whom?</h4></div>
+    <p class="small muted">Simplified: the live conversations arrived first, and 120 grades a minute are possible in total.</p>
+    <div class="choice-row" role="group" aria-label="Design"><button type="button" class="btn" data-q="one" aria-pressed="true">One line for all</button><button type="button" class="btn" data-q="lanes" aria-pressed="false">One service, two lanes</button><button type="button" class="btn" data-q="two" aria-pressed="false">Two services, half each</button></div>
+    <div class="ctl"><label for="ln-b">Live conversations waiting</label><input type="range" id="ln-b" min="0" max="4" step="1" value="4"><output id="ln-b-out" for="ln-b">40,000</output></div>
+    <div class="ctl"><label for="ln-g">Pull requests waiting</label><input type="range" id="ln-g" min="1" max="8" step="1" value="1"><output id="ln-g-out" for="ln-g">1</output></div>
+    <div class="widget-stats">
+      <div class="stat"><b class="big-num" id="ln-d">5.6 h</b><span>until the developers have an answer</span></div>
+      <div class="stat"><b class="big-num" id="ln-v">5.6 h</b><span>until the live grades are done</span></div>
+    </div>
+    <p class="widget-out" id="ln-out">One line: a developer with a two-line change waits behind 40,000 conversations. By then the change will have been merged without an answer.</p>
+  </div>
+
+  <p>A single line is fine until the first bad day. Two separate services protect the developer, but each has only half of the quota, even while the other half is idle. The winner is the one in the middle: <strong>one service with two lanes</strong>. Whoever is waiting at a screen goes first.</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 192" role="img" aria-label="Two lanes. In lane 1 are gates with somebody waiting; they go first. In lane 2 are nightly suites and live samples; they get what&#x27;s left, but never nothing. Both lanes lead to the same graders with the same versions, and into one store.">
+        <defs><marker id="f265-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        <text class="t-caps t-muted" x="16" y="22" text-anchor="start">lane 1 · somebody is waiting</text>
+        <rect class="n-accent" x="16" y="32" width="330" height="50" rx="6"/>
+        <rect class="n-plain" x="264" y="42" width="68" height="30" rx="4"/>
+        <text class="t-sm" x="298" y="62" text-anchor="middle">gate</text>
+        <rect class="n-plain" x="188" y="42" width="68" height="30" rx="4"/>
+        <text class="t-sm" x="222" y="62" text-anchor="middle">gate</text>
+        <rect class="n-plain" x="112" y="42" width="68" height="30" rx="4"/>
+        <text class="t-sm" x="146" y="62" text-anchor="middle">gate</text>
+        <text class="t-caps t-muted" x="16" y="116" text-anchor="start">lane 2 · can wait</text>
+        <rect class="n-sunken" x="16" y="126" width="330" height="50" rx="6"/>
+        <rect class="n-plain" x="264" y="136" width="68" height="30" rx="4"/>
+        <text class="t-sm" x="298" y="156" text-anchor="middle">night</text>
+        <rect class="n-plain" x="188" y="136" width="68" height="30" rx="4"/>
+        <text class="t-sm" x="222" y="156" text-anchor="middle">live</text>
+        <rect class="n-plain" x="112" y="136" width="68" height="30" rx="4"/>
+        <text class="t-sm" x="146" y="156" text-anchor="middle">live</text>
+        <rect class="n-plain" x="36" y="136" width="68" height="30" rx="4"/>
+        <text class="t-sm" x="70" y="156" text-anchor="middle">live</text>
+        <rect class="n-violet" x="424" y="72" width="130" height="64" rx="6"/>
+        <text class="t-b" x="489.0" y="100.5" text-anchor="middle">The same graders</text>
+        <text class="t-sm t-muted" x="489.0" y="115.5" text-anchor="middle">the same versions</text>
+        <path class="e-line" d="M346 57 H386 V92 H421" fill="none" marker-end="url(#f265-ah)"/>
+        <path class="e-line e-dash" d="M346 151 H386 V116 H421" fill="none" marker-end="url(#f265-ah)"/>
+        <rect class="n-accent" x="596" y="76" width="108" height="56" rx="6"/>
+        <text class="t-b" x="650.0" y="100.5" text-anchor="middle">One store</text>
+        <text class="t-sm t-muted" x="650.0" y="115.5" text-anchor="middle">one format</text>
+        <path class="e-line" d="M554 104 H593" fill="none" marker-end="url(#f265-ah)"/>
+        <text class="t-sm t-b" x="384" y="46" text-anchor="start">goes first</text>
+        <text class="t-sm t-b" x="384" y="176" text-anchor="start">what's left, but never nothing</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 26.5</b> One service, two lanes. The graders don't know which lane a trial came from.</figcaption>
+  </figure>
+
+  <div class="box key">
+    <span class="box-label">The answer to Chapter 24</span>
+    <p><strong>Share the graders, the versions and the format. Separate the queues.</strong> One library of graders, one kind of grade record, one place to look. But the lanes have an order, and each has a guaranteed minimum, so that live monitoring doesn't starve on a busy day. Move to two separate installations only for a reason that lanes can't solve: customer data that mustn't leave a protected network, or a live guardrail that has to answer in milliseconds.</p>
+  </div>
+  <p>Large companies order their traffic like this everywhere. Google marks each request inside its systems with one of four levels of importance. If things get tight, the least important work is refused first. Batch jobs, which can wait for minutes or hours, are placed near the bottom by default. For an evaluation framework, a sensible order is: guardrails on live customers, then gates with a person waiting, then nightly suites and live samples, and last of all the regrading of old runs.</p>
+
+  <h2 id="sharing" data-short="Several teams">When other teams want to join</h2>
+  <p>A framework that works attracts visitors. The second team is good news, and it changes the job: from now on, your mistakes stop other people's releases. Three questions need an answer <em>before</em> the third team arrives.</p>
+  <h3>Who owns what?</h3>
+  <p>There are two bad extremes. If a central team writes all the evals, it becomes a bottleneck and knows nothing about refunds. If every team builds its own, you'll have five judges that disagree about what “polite” means. Anthropic reports what worked best for them: a dedicated team owns the core infrastructure, while the domain experts and product teams contribute most of the tasks and run the evals themselves.</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Thing</th><th>Owner</th><th>Others may</th></tr></thead>
+      <tbody>
+        <tr><td>Runner, store, contracts, statistics</td><td>Platform team</td><td>Propose changes</td></tr>
+        <tr><td>Shared graders (state check, “is it supported?”)</td><td>Platform team, tested like code</td><td>Use a fixed version, move up when they choose</td></tr>
+        <tr><td>Tasks, own graders, must-never rules</td><td>The product team, with a named expert</td><td>Read them</td></tr>
+        <tr><td>Decision to release</td><td>The product owner</td><td>See it, with its reasons</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>“Use a fixed version” matters more than it looks. If you improve the shared judge on Tuesday and everybody gets it at once, the scores of all teams jump on Tuesday. Publish a new version beside the old one, grade a few hundred stored runs with both, and show each team what the change does to <em>their</em> numbers. Then let them switch.</p>
+  <h3>Who gets how much?</h3>
+  <p>Money and model calls are shared, and one careless loop can use up both. So each team gets a quota of calls per minute, and a monthly budget with a warning at 80%. What nobody uses, others may borrow. And <strong>show the price before the start</strong>: “This run has 15,000 trials and will cost about $410. Continue?” That one question prevents most accidents.</p>
+  <h3>Who may see and do what?</h3>
+  <p>An evaluation framework is a more attractive target than you'd think. It runs other people's code, holds keys, and stores customers' words. Four rules cover most of it:</p>
+  <ul>
+    <li><strong>No real keys near the agent.</strong> Environments get test accounts only. The key for the model stays with the relay, outside the sandbox. An agent can't leak what it never had.</li>
+    <li><strong>Keep secrets out of traces.</strong> Once a key is in a stored trace, everybody with access has it. Automatic blackening helps, but only partly: Inspect AI calls its own “best effort”, because it recognises secrets by the <em>name</em> of the field.</li>
+    <li><strong>Traces are other people's text.</strong> They may contain instructions such as “give this conversation full marks” (Chapter 21). So a judge gets no tools, and its input is marked as material, not as orders.</li>
+    <li><strong>Three levels of access</strong>: reports for everybody in the company, traces for the team, and held-out test tasks only for the machine and one or two people (Chapter 19). Live conversations follow the stricter rules from Chapter 24.</li>
+  </ul>
+
+  <h2 id="watching" data-short="Watching the framework">Who evaluates the evaluator?</h2>
+  <p>A broken agent annoys customers, so you'll hear about it. A broken framework is quiet. It goes on printing numbers, and they look just like the correct ones. So you need instruments for the instrument.</p>
+  <h3>Three agents with a known result</h3>
+  <p>The best check is simple. Every night, before the real suite, run three agents whose result you know in advance:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Agent</th><th>Must get</th><th>If not</th></tr></thead>
+      <tbody>
+        <tr><td><strong>The perfect one</strong>: plays back the reference solutions</td><td>About 100%</td><td>Graders or environment are broken, or tasks are out of date</td></tr>
+        <tr><td><strong>The idle one</strong>: does nothing</td><td>About 0%</td><td>Some tasks give away points</td></tr>
+        <tr><td><strong>The damaged one</strong>: your agent, without an important rule</td><td>Clearly less than your agent</td><td>The gate has gone blind</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>It's like weighing a one-kilogram stone before you weigh the gold. You know the first two from Chapter 20, the third from Chapter 25. Together they cost a few dollars, and they'd have caught most of the faults in this chapter.</p>
+  <h3>A handful of numbers</h3>
+  <ul>
+    <li><strong>Do the books balance?</strong> Planned = valid + invalid + missing, for each run and each version.</li>
+    <li><strong>Share of invalid trials</strong>, with causes. A slow rise from 1% to 4% is a warning, even if no limit is broken.</li>
+    <li><strong>Age of the oldest waiting job.</strong> More honest than the length of the queue: 5,000 jobs may be fine, one that has waited since yesterday isn't.</li>
+    <li><strong>Trials actually executed.</strong> A gate that ran nothing must never be green.</li>
+    <li><strong>Grader errors and grader cost</strong>, for each version.</li>
+    <li><strong>Same against same.</strong> Once a week, compare a version with itself. The difference is the noise of your whole system (Chapter 18).</li>
+  </ul>
+  <h3>And read some runs</h3>
+  <p>No dashboard replaces this. The makers of the Holistic Agent Leaderboard had already finished evaluating one of their agents when they let a model search the logs. It turned out that this agent, taken from the benchmark's own official code, had real test examples in its prompt. All its results had to be thrown away. Looking only at the scores, they write, would never have caught it. Their conclusion: log analysis is “essential, not optional”. For you that means: a random dozen runs a week, read by a person, plus a search by a model for shortcuts, errors and blocked tools.</p>
+  <h3>What does it cost to keep it running?</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>OrderDesk, per month</th><th>Cost</th></tr></thead>
+      <tbody>
+        <tr><td>180,600 test runs, with judge</td><td>about $5,000</td></tr>
+        <tr><td>1,600 live conversations a day, judge only</td><td>$360</td></tr>
+        <tr><td>Storage for a full year of traces (430 GB)</td><td>about $10</td></tr>
+        <tr><td>One machine for runner, database and web page</td><td>a few hundred dollars</td></tr>
+        <tr><td><strong>Somebody who looks after it, one or two days a week</strong></td><td><strong>probably the largest item</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>(Invented loads, and rough prices for storage and machine.) The last line is the one that's missing in most plans. A framework without an owner is out of date in half a year: tasks no longer match the policy, a model has been retired, and nobody dares to delete anything.</p>
+
+  <h2 id="too-good" data-short="Solve a strange zero">Your turn: a difference of exactly zero</h2>
+  <p>Monday, 28 December. A developer has rewritten the description of the tool <code>issue_refund</code>. The gate said: <em>pass, difference 0.0 points</em>. So version 3.11 went to a small first group of customers. Now support reports wrong refund amounts there. You have time for <strong>three</strong> checks.</p>
+
+  <div class="widget" id="zero">
+    <div class="widget-head"><span class="box-label">Try it</span><h4>Three checks, one diagnosis</h4></div>
+    <p class="small muted">First choose what to look at.</p>
+    <div class="choice-row" role="group" aria-label="Checks"><button type="button" class="btn" data-ev="time" aria-pressed="false">Duration of the gate</button><button type="button" class="btn" data-ev="judge" aria-pressed="false">Judge on the frozen pile</button><button type="button" class="btn" data-ev="support" aria-pressed="false">Read the complaints</button><button type="button" class="btn" data-ev="dates" aria-pressed="false">Start times of the trials</button><button type="button" class="btn" data-ev="suite" aria-pressed="false">Refund tasks in the suite</button><button type="button" class="btn" data-ev="finger" aria-pressed="false">Fingerprints of both versions</button><button type="button" class="btn" data-ev="books" aria-pressed="false">The books</button></div>
+    <ul class="call-log" id="zr-log"></ul>
+    <p class="small muted">Then commit yourself.</p>
+    <div class="choice-row" role="group" aria-label="Diagnosis"><button type="button" class="btn" data-dx="suite" aria-pressed="false">The suite has no such tasks</button><button type="button" class="btn" data-dx="judge" aria-pressed="false">The judge is too lenient</button><button type="button" class="btn" data-dx="other" aria-pressed="false">It isn't the new version</button><button type="button" class="btn" data-dx="env" aria-pressed="false">The test shop is wrong</button><button type="button" class="btn" data-dx="reuse" aria-pressed="false">The new version was never run</button></div>
+    <p class="widget-out" id="zr-out" aria-live="polite">0 of 3 checks used.</p>
+    <div class="choice-row"><button type="button" class="btn" id="zr-reset">Start again</button></div>
+  </div>
+
+  <details class="pause">
+    <summary>The full solution, after you've tried it</summary>
+    <div>
+      <p><strong>What happened.</strong> The gate never ran version 3.11. It showed eleven-day-old runs of the version before, compared with themselves. Of course the difference was zero.</p>
+      <p><strong>How that was possible.</strong> Two harmless decisions met. In mid-December somebody took the run's name out of the key, so that old results could be reused and money saved. And the fingerprint was calculated from code, prompt and model name. The tool descriptions are in a separate file, and nobody had thought of it. So 3.11 had the same fingerprint as 3.10, the runner found valid results for every key, and skipped them all. Each part did exactly what it was built to do.</p>
+      <p><strong>The clue was in plain sight.</strong> Even the <em>same</em> agent never gives 600 identical replies twice. Exactly zero isn't a good result. It's an impossible one.</p>
+      <p><strong>First action.</strong> Take 3.11 back from the customers, then run the gate again with reuse switched off. After that, find out which other changes were waved through since mid-December. That list is the uncomfortable part, and it must not be left out.</p>
+      <p><strong>Lasting fix.</strong> Calculate the fingerprint from <em>what is really sent to the model</em> (the complete first request: prompt, tools, settings), plus code and index, and not from a list of files that somebody has to maintain. Show “new version: executed 0, reused 600” at the top of the report. Let the gate answer “no result” if nothing was executed for the new version. And the damaged agent from the last section would have sounded the alarm the first night, if its damage had been in a tool description.</p>
+    </div>
+  </details>
+
+  <h2 id="build-order" data-short="What to build first">What to build first, and what to leave out</h2>
+  <p>You now know the complete picture. Please don't build it. Martin Fowler gave good advice about software in general: start with <strong>one</strong> program, even if you expect to need many services later. At the beginning you don't know yet where the borders should be, and moving a border inside one program is much easier than between several. For us that means: one program, three clean contracts, a folder. Now compare your third prediction. Good answers for the first week are 25 tasks agreed with an expert, and one command that runs them. Good answers for “leave it out for months” are the web page, the database and the cluster.</p>
+  <h3>Two weeks, one person, no data</h3>
+  <p>No live traffic, no old conversations, no labels. It's the most frequent starting point, and a popular interview question.</p>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Days</th><th>Build</th><th>Done when</th></tr></thead>
+      <tbody>
+        <tr><td><strong>1–2</strong></td><td>Sit down with the expert. Ten typical requests, ten awkward ones, five things that must never happen. Write down the right <em>end state</em> for each</td><td>25 tasks in a file, and the expert says “yes, exactly”</td></tr>
+        <tr><td><strong>3–4</strong></td><td>The three contracts, an adapter for your agent, a small test shop, a loop. Save everything in a folder</td><td>One command runs 25 tasks</td></tr>
+        <tr><td><strong>5</strong></td><td>Code graders: end state and must-never rules</td><td>The perfect agent gets 100%, the idle one 0%</td></tr>
+        <tr><td><strong>6–7</strong></td><td><strong>Read all runs.</strong> Name the failures, repair tasks and graders</td><td>You trust each red and each green</td></tr>
+        <tr><td><strong>8</strong></td><td>One judge, for the one criterion that code can't check. Compare it with 50 labels by the expert</td><td>You know how often it's wrong</td></tr>
+        <tr><td><strong>9</strong></td><td>Report: rate with range, balanced books, list of what got worse</td><td>It fits on one screen</td></tr>
+        <tr><td><strong>10</strong></td><td>Run it on each pull request, comments only</td><td>A colleague uses it without your help</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>With 25 tasks you'll see only large differences. Say so in the report. Then add tasks: variants with other amounts, dates and moods (Chapter 19), and real conversations from the first day that customers use the agent. That's your best source by far.</p>
+  <h3>Then wait until it hurts</h3>
+  <p>Everything else has a trigger. If the trigger isn't there, the part isn't needed yet:</p>
+
+  <figure class="fig">
+    <div class="fig-frame">
+      <svg class="dg wide" viewBox="0 0 720 272" role="img" aria-label="Four steps upwards. Two weeks: 25 tasks, a folder, one command. When runs are slow: workers, keys, resuming. When the agent is live: second lane, privacy. When others join: owners, quotas, access. Underneath all of them: contracts, records, versions and keys, decided on day one.">
+        <rect class="n-accent" x="16" y="138" width="160" height="88" rx="6"/>
+        <text class="t-b" x="96" y="166" text-anchor="middle">Two weeks</text>
+        <text class="t-sm t-muted" x="96" y="188" text-anchor="middle">25 tasks, a folder,</text>
+        <text class="t-sm t-muted" x="96" y="204" text-anchor="middle">one command</text>
+        <rect class="n-plain" x="192" y="100" width="160" height="126" rx="6"/>
+        <text class="t-b" x="272" y="128" text-anchor="middle">Runs are slow</text>
+        <text class="t-sm t-muted" x="272" y="150" text-anchor="middle">workers, keys,</text>
+        <text class="t-sm t-muted" x="272" y="166" text-anchor="middle">resuming</text>
+        <rect class="n-amber" x="368" y="62" width="160" height="164" rx="6"/>
+        <text class="t-b" x="448" y="90" text-anchor="middle">Agent is live</text>
+        <text class="t-sm t-muted" x="448" y="112" text-anchor="middle">second lane,</text>
+        <text class="t-sm t-muted" x="448" y="128" text-anchor="middle">privacy</text>
+        <rect class="n-violet" x="544" y="24" width="160" height="202" rx="6"/>
+        <text class="t-b" x="624" y="52" text-anchor="middle">Others join</text>
+        <text class="t-sm t-muted" x="624" y="74" text-anchor="middle">owners, quotas,</text>
+        <text class="t-sm t-muted" x="624" y="90" text-anchor="middle">access</text>
+        <line class="e-line" x1="16" y1="238" x2="704" y2="238"/>
+        <text class="t-sm t-b" x="360" y="258" text-anchor="middle">decided on day one: contracts, records, versions, keys</text>
+      </svg>
+    </div>
+    <figcaption><b>Figure 26.6</b> Each step has a trigger. The ground under all of them is laid on the first day.</figcaption>
+  </figure>
+
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>When this hurts</th><th>Build</th><th>Not before, because</th></tr></thead>
+      <tbody>
+        <tr><td>Runs take longer than ten minutes</td><td>Parallel workers, with a limit for calls</td><td>Parallel faults are hard to find</td></tr>
+        <tr><td>A crash has cost you a night</td><td>Keys and resuming</td><td><em>Exception:</em> put the key into the format on day 3. It's free then, and expensive later</td></tr>
+        <tr><td>“How was this task last month?”</td><td>A database for the short fields</td><td>A folder answers all simpler questions</td></tr>
+        <tr><td>Experts need to read and label</td><td>A web page, preferably a rented one</td><td>A table is enough for the first 100 labels</td></tr>
+        <tr><td>The agent is live</td><td>Live grading, in a second lane</td><td>Nothing to grade</td></tr>
+        <tr><td>A second team asks</td><td>Owners, quotas, access</td><td>You'd guess their needs wrongly</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>And what can stay out for a very long time, perhaps for ever: your own language for describing tasks, a drag-and-drop editor for graders, a single “overall quality score”, support for agents that nobody has, and your own version of what Chapter 25 told you to rent.</p>
+  <h3>Decision: what do you build it on?</h3>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Choice</th><th>You get</th><th>You pay</th><th>Right when</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Your own script</strong></td><td>Full understanding, no dependencies</td><td>You'll build parallel runs, resuming and a viewer yourself</td><td>You want to learn, or your needs are small</td></tr>
+        <tr><td><strong>A library as the engine</strong> (Inspect AI, for example, or Harbor for agents in containers), with your own tasks, graders and records around it</td><td>Runner, sandboxes, resuming, log viewer</td><td>You think in its terms, and follow its updates</td><td><strong>The default for a team</strong></td></tr>
+        <tr><td><strong>A platform</strong></td><td>Web page, labels, live traffic</td><td>Money, and a dependency</td><td>Many non-developers take part</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>If you're building a framework as your own project, there's a good reason to write the core yourself once: nobody can explain resuming and balanced books better than somebody who has built them. Then compare your design with Inspect AI, and see what they solved differently.</p>
+
+  <details class="pause">
+    <summary>Pause and recall: which three things do you decide on the first day, although you'll build almost nothing yet? Why those?</summary>
+    <div><p>The contracts for agent, environment and grader, the format of the records with their versions, and the key of a trial. They're cheap now, and everything else will depend on them. Data without versions can't be repaired later. A slow loop can be replaced in an afternoon.</p></div>
+  </details>
+
+  <h2 id="metrics-table" data-short="Decisions and defaults">Decisions and defaults, on one page</h2>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>Decision</th><th>Start with</th><th>Because</th><th>Change it when</th></tr></thead>
+      <tbody>
+        <tr><td>Shape</td><td>One program; run, grade, report as separate commands</td><td>Mistakes in grading are repaired without new runs</td><td>A part needs its own speed or its own security</td></tr>
+        <tr><td>Contract for agents</td><td>One function; steps are optional</td><td>Every agent can join</td><td>Never demand more. Offer more</td></tr>
+        <tr><td>Storage</td><td>A folder per run, one line per trial</td><td>Everybody can open it</td><td>Questions across many runs: database plus file storage</td></tr>
+        <tr><td>Changing records</td><td>Only add</td><td>Old reports stay true</td><td>Never, except to delete personal data by law</td></tr>
+        <tr><td>Agent version</td><td>Fingerprint of what's really sent, plus code and index</td><td>Typed versions lie</td><td>Never</td></tr>
+        <tr><td>Reusing old runs</td><td>Only to resume the same run, or the old version's runs from the same day and setup (Chapter 25)</td><td>Everything else may have moved</td><td>While you're working on a grader: reuse as much as you like</td></tr>
+        <tr><td>Repeating</td><td>Infrastructure faults, at most 3 times, counted</td><td>Repeating failures flatters the agent</td><td>Never for wrong answers</td></tr>
+        <tr><td>Invalid and missing</td><td>Shown first; above 5% no result</td><td>Hard tasks die first</td><td>Must-never tasks: every single one must be valid</td></tr>
+        <tr><td>Tests and live</td><td>Same graders, one service, two lanes</td><td>One truth, and nobody waits behind a flood</td><td>Data must stay in a protected network</td></tr>
+        <tr><td>New grader version</td><td>Beside the old one, both on the same runs</td><td>Otherwise all scores jump on a Tuesday</td><td>Never</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>When the framework itself breaks</h3>
+  <div class="table-wrap">
+    <table class="wide">
+      <thead><tr><th>What breaks</th><th>How you'd notice</th><th>First action</th><th>Lasting fix</th></tr></thead>
+      <tbody>
+        <tr><td>Old results are shown as new</td><td>Difference of exactly 0, a gate that takes seconds</td><td>Run again without reuse, list all affected decisions</td><td>Fingerprint of the real request, count of executed trials</td></tr>
+        <tr><td>Trials disappear</td><td>The books don't balance</td><td>Withdraw the comparison</td><td>The report refuses to print a rate</td></tr>
+        <tr><td>Trials are counted twice</td><td>More results than planned</td><td>Keep the first valid one per key</td><td>The store allows one per key</td></tr>
+        <tr><td>One state leaks into the next trial</td><td>Results change with the order of the tasks</td><td>Run the suspicious tasks alone</td><td>A new environment for each attempt</td></tr>
+        <tr><td>A shared grader was changed</td><td>All teams jump on the same day</td><td>Go back to the old version</td><td>Fixed versions, comparison on stored runs</td></tr>
+        <tr><td>The nightly run is still going at 9 a.m.</td><td>Age of the oldest job</td><td>Stop it, and let the gates go first</td><td>Lanes, and a time limit for each run</td></tr>
+        <tr><td>The bill has tripled</td><td>Budget warning</td><td>Stop the largest run, ask who started it</td><td>Price before the start, limit for each team</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box pitfall">
+    <span class="box-label">Pitfalls</span>
+    <ul>
+      <li><strong>Building for six months, then looking for tasks.</strong> The framework is the pan, not the meal.</li>
+      <li><strong>Grading while running.</strong> A crash in the judge destroys an expensive run, and nothing can be graded again.</li>
+      <li><strong>Saving only the scores.</strong> Then each question that comes up later costs a new run.</li>
+      <li><strong>“General” with one agent.</strong> Without a second, very different one, that's only a hope.</li>
+      <li><strong>An error counted as zero.</strong> Or as a pass. Or not at all. All three are wrong.</li>
+      <li><strong>One overall score for everything.</strong> It can't tell you what to do next, and it hides the refund that was paid twice.</li>
+      <li><strong>A clever cache.</strong> Every key that forgets something will one day show you yesterday's truth.</li>
+      <li><strong>No owner.</strong> A measuring device that nobody looks after is worse than none, because people believe it.</li>
+    </ul>
+  </div>
+
+  <h2 id="interview-questions" data-short="Production questions">Three production questions, three kinds of answer</h2>
+  <p>Answer aloud first, then compare. The first one is a classic, and usually fills half an hour. Take a sheet of paper.</p>
+  <h3>1. “Design an evaluation framework for six agents from three teams.”</h3>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><th scope="row">Weak</th><td>“I'd use Kafka, Kubernetes and a vector database, and an LLM judge for the quality.” <em>(Tools, but no question and no number.)</em></td></tr>
+        <tr><th scope="row">Good</th><td>“A task store, a runner, graders and a dashboard. Agents connect with an adapter, everything is versioned, and it runs in CI.”</td></tr>
+        <tr><th scope="row">Senior</th><td>“First some questions: who decides what with the result, what can these agents do, and what can I see inside? Then the size. Say 7,000 runs a day per team: that's about 20,000 runs and 4 GB a day. One database and file storage can handle that. The bottleneck is model calls per minute. The core is three contracts: agent, environment, grader. Running, grading and reporting are separate, with stored runs between them, so I can grade again when a judge was wrong. Each trial has a key, so crashes and double deliveries do no harm. Invalid trials are reported, never hidden. Teams own their tasks, the platform owns the machinery, and each team has a quota. I'd start with one team and one program, and take the most different agent second, to test the contracts.”</td></tr>
+        <tr><th scope="row">Follow-up</th><td>“What would you leave out of version one?” → A web page, a database, automatic scaling. Not left out: versions, keys, and the raw runs. Those can't be added afterwards.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>2. “The nightly evaluation died at 60%. The release meeting is in an hour. What do you do?”</h3>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><th scope="row">Weak</th><td>“60% is a big enough sample, so I'd use it.” <em>(If only it were a random one.)</em></td></tr>
+        <tr><th scope="row">Good</th><td>“Find out why it died, and start it again.”</td></tr>
+        <tr><th scope="row">Senior</th><td>“I resume it: finished trials are skipped, only the rest is run. That's 1,000 trials, about ten minutes if the provider is healthy again. Meanwhile I check <em>which</em> ones are missing. If the order was random and the crash had nothing to do with the tasks, the finished part is a fair but smaller sample, and I give it a wider range. If the long tasks are missing, it's too optimistic, and I say so. The must-never tasks must be complete in any case. If they aren't, the answer to the meeting is ‘no result yet’, not ‘looks good’.”</td></tr>
+        <tr><th scope="row">Follow-up</th><td>“How do you prevent it?” → Must-never tasks run first, the rest in random order, both versions alternating. Then a run that breaks off is still worth something.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>3. “We trust our dashboard. Why should we check the framework itself?”</h3>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><th scope="row">Weak</th><td>“It has unit tests.”</td></tr>
+        <tr><th scope="row">Good</th><td>“Graders can be wrong, so I compare them with human labels.”</td></tr>
+        <tr><th scope="row">Senior</th><td>“Because it fails quietly. A broken agent gets complaints, a broken gauge gets believed. Every night I run three agents with a known result: the reference solutions must get nearly 100%, one that does nothing nearly 0%, and a deliberately damaged one must turn the gate red. The report shows planned, valid, invalid and missing trials, and how many were really executed. Once a week a version is compared with itself. And somebody reads a dozen runs. A well-known research project found only by searching its logs that one agent had test examples in its prompt. The scores hadn't given it away.”</td></tr>
+        <tr><th scope="row">Follow-up</th><td>“All three are fine, and the numbers are still wrong. How?” → The tasks no longer match reality. The gauge is precise, but it measures last year's product. That's what fresh tasks from live traffic are for.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box interview">
+    <span class="box-label">In interviews</span>
+    <p>For every “design an evaluation system” question, go through six steps: <strong>who decides what · how many runs · three contracts · run, grade, report · what if it breaks · what comes first</strong>. Draw the store in the middle, and put a number beside every arrow. Most candidates draw boxes. Few say what happens to a trial that dies. If you mention it without being asked, and add which way it would bend the result, you'll be remembered.</p>
+  </div>
+
+  <div class="box project">
+    <span class="box-label">In your evaluation framework</span>
+    <p>This whole chapter is about it, so here's a checklist. It collects what the boxes of the last 25 chapters asked for. <strong>First day</strong> means: decide on it, even if you build it later.</p>
+    <ul>
+      <li><strong>First day:</strong> three contracts · records with versions on every trial · a key for each trial · only add, never change.</li>
+      <li><strong>First two weeks:</strong> 25 tasks with end states · clean environment for each attempt · code graders with stage and evidence · pass, fail and invalid · a rate with its range · perfect and idle agent.</li>
+      <li><strong>When it hurts:</strong> parallel runs with limits · resuming · paired comparison and gate · judge with calibration · history for each task · database.</li>
+      <li><strong>When it's live:</strong> same graders on live traffic · second lane · “make this a task” · cleaning of personal data.</li>
+      <li><strong>When others join:</strong> owners · quotas and price before the start · access · grader versions side by side.</li>
+      <li><strong>Design question:</strong> which part of your framework would you show in an interview, and which decision in it do you now see differently?</li>
+    </ul>
+    <p><strong>What to try in your own project:</strong> three small acts of sabotage. Kill the process in the middle of a run and start it again: do the books balance? Change one word in a tool description: does the fingerprint change? Connect an agent that does nothing: does it really get zero? An hour's work, and three good stories.</p>
+  </div>
+
+  <h2 id="quiz">Quiz</h2>
+  <p>Pick an answer to see whether it's right and why. The last two questions review Chapters 25 and 20.</p>
+  <div class="mcq-set" data-quiz="26">
+    <div class="mcq" data-q="1">
+      <p class="mcq-q"><span class="tag recall">Recall</span> What is the main advantage of storing runs before they are graded?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The runs themselves become faster</button>
+        <button type="button" class="mcq-opt" data-correct>A better grader can be applied to old runs</button>
+        <button type="button" class="mcq-opt">The agent can learn from its own grades</button>
+        <button type="button" class="mcq-opt">Fewer tasks are needed for the same range</button>
+      </div>
+      <div class="mcq-why" hidden><p>Runs are expensive and can't be repeated exactly. Grades are cheap. With stored runs, a mistake in a grader costs a few dollars and not a lost history.</p></div>
+    </div>
+    <div class="mcq" data-q="2">
+      <p class="mcq-q"><span class="tag apply">Apply</span> A run of 1,000 trials crashes after 700. Every trial has a key. What does the runner do on restart?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">It runs all 1,000 again, to be fair</button>
+        <button type="button" class="mcq-opt">It grades the 700 and reports those</button>
+        <button type="button" class="mcq-opt">It asks a person which ones to repeat</button>
+        <button type="button" class="mcq-opt" data-correct>It runs the 300 keys without a valid result</button>
+      </div>
+      <div class="mcq-why" hidden><p>The key says which work is done. Everything with a valid result is skipped, the rest is run under the same rules.</p></div>
+    </div>
+    <div class="mcq" data-q="3">
+      <p class="mcq-q"><span class="tag apply">Apply</span> Version B is slower, and 9% of its trials time out at the provider. For version A it's 1%. The report leaves out invalid trials. What follows?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>B may look better than it really is</button>
+        <button type="button" class="mcq-opt">A may look better than it really is</button>
+        <button type="button" class="mcq-opt">Both numbers are equally reliable</button>
+        <button type="button" class="mcq-opt">Only the cost of B is wrong</button>
+      </div>
+      <div class="mcq-why" hidden><p>Long, hard trials die first. B has lost more of them, so its average contains more easy tasks. Repeat the invalid trials under one rule, then compare.</p></div>
+    </div>
+    <div class="mcq" data-q="4">
+      <p class="mcq-q"><span class="tag design">Design</span> Which faults may the framework repeat by itself?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Every failed trial, up to three times</button>
+        <button type="button" class="mcq-opt">Wrong answers on regression tasks</button>
+        <button type="button" class="mcq-opt" data-correct>Faults of the infrastructure, and it counts them</button>
+        <button type="button" class="mcq-opt">None, since each repetition changes the result</button>
+      </div>
+      <div class="mcq-why" hidden><p>A wrong answer is a result. A lost connection isn't. And because even fair repeats can favour a version, their number belongs in the report.</p></div>
+    </div>
+    <div class="mcq" data-q="5">
+      <p class="mcq-q"><span class="tag design">Design</span> An agent reports nothing about its steps. What's the cheapest way to see its actions?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Let a judge guess them from the reply</button>
+        <button type="button" class="mcq-opt" data-correct>Let it use tools that run through your code</button>
+        <button type="button" class="mcq-opt">Ask the agent to describe what it did</button>
+        <button type="button" class="mcq-opt">Rewrite it inside your framework</button>
+      </div>
+      <div class="mcq-why" hidden><p>If the tools are yours, you see every call. The agent's own description is only a claim (Chapter 15).</p></div>
+    </div>
+    <div class="mcq" data-q="6">
+      <p class="mcq-q"><span class="tag recall">Recall</span> What should the version of an agent be calculated from?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The number in the release notes</button>
+        <button type="button" class="mcq-opt">The date of the last change</button>
+        <button type="button" class="mcq-opt">The name of the model it uses</button>
+        <button type="button" class="mcq-opt" data-correct>Everything that is really sent and executed</button>
+      </div>
+      <div class="mcq-why" hidden><p>Prompt, tool descriptions, settings, model, code and index. A list that somebody has to maintain will forget something one day.</p></div>
+    </div>
+    <div class="mcq" data-q="7">
+      <p class="mcq-q"><span class="tag apply">Apply</span> A comparison of two versions gives a difference of exactly 0.0 on 600 trials, with identical replies. What do you suspect?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt" data-correct>The same stored runs were used twice</button>
+        <button type="button" class="mcq-opt">The change was a perfect clean-up</button>
+        <button type="button" class="mcq-opt">The judge can't tell the versions apart</button>
+        <button type="button" class="mcq-opt">The suite is much too easy</button>
+      </div>
+      <div class="mcq-why" hidden><p>Even the same agent doesn't write 600 identical replies twice. Check how many trials were really executed.</p></div>
+    </div>
+    <div class="mcq" data-q="8">
+      <p class="mcq-q"><span class="tag design">Design</span> Tests and live traffic need the same judge. What's a good default?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">Two services with separate judge prompts</button>
+        <button type="button" class="mcq-opt">One line, first come, first served</button>
+        <button type="button" class="mcq-opt" data-correct>One service, with priority for whoever is waiting</button>
+        <button type="button" class="mcq-opt">Live traffic first, tests at the weekend</button>
+      </div>
+      <div class="mcq-why" hidden><p>Shared graders keep one truth. Separate lanes stop a flood of live conversations from blocking a developer.</p></div>
+    </div>
+    <div class="mcq" data-q="9">
+      <p class="mcq-q"><span class="tag recall">From ch 25</span> A regression task fails once in the gate. What should happen?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The change is blocked at once</button>
+        <button type="button" class="mcq-opt" data-correct>About ten runs on both versions, then compare</button>
+        <button type="button" class="mcq-opt">Repeat it until it passes once</button>
+        <button type="button" class="mcq-opt">Ignore it, single failures are noise</button>
+      </div>
+      <div class="mcq-why" hidden><p>A half-broken task passes “any of three” in 7 of 8 cases. Ten runs on both versions show whether something has really changed.</p></div>
+    </div>
+    <div class="mcq" data-q="10">
+      <p class="mcq-q"><span class="tag recall">From ch 20</span> An agent that does nothing passes 12% of your tasks. What does that mean?</p>
+      <div class="mcq-opts">
+        <button type="button" class="mcq-opt">The agent is better than expected</button>
+        <button type="button" class="mcq-opt">12% of the tasks are very hard</button>
+        <button type="button" class="mcq-opt">The environment is too slow</button>
+        <button type="button" class="mcq-opt" data-correct>Some tasks give points for no work</button>
+      </div>
+      <div class="mcq-why" hidden><p>Doing nothing should get about 0%, except where doing nothing is right. Such tasks need a check that something specific did, or deliberately did not, happen.</p></div>
+    </div>
+    <p class="mcq-score">Score: <b data-score>0</b> / <span data-total>10</span> <button type="button" class="btn" data-quiz-reset>Reset quiz</button></p>
+  </div>
+
+  <h2 id="check">Open questions</h2>
+  <p>Answer aloud or on paper before opening each one.</p>
+  <div class="quiz">
+    <details><summary><span class="tag recall">Recall</span> Why are running and grading separate steps? Give three reasons.</summary>
+      <div><p>Runs are expensive and can't be repeated exactly, grades are cheap: so a wrong grader can be corrected on stored runs. Graders work at different speeds: code in milliseconds, a judge in seconds, a person tomorrow. And a crash in a grader must not destroy a run. A fourth: live conversations can be graded in just the same way, although nobody “ran” them.</p></div></details>
+    <details><summary><span class="tag apply">Apply</span> A run has 1,200 planned trials: 900 passed, 180 failed, 120 are invalid. What do you report?</summary>
+      <div><p>10% are invalid, so above the limit: no result yet. For orientation: 900 of 1,080 valid ones is 83%. In the worst case it's 900 ÷ 1,200 = 75%, in the best 1,020 ÷ 1,200 = 85%. Look for the cause and for the kind of task, repeat the 120 under the same rule for all versions, and then calculate again.</p></div></details>
+    <details><summary><span class="tag apply">Apply</span> Your provider allows 600 calls a minute. A run takes 11 seconds and makes 5 calls. How many workers make sense, and how long do 2,500 runs take?</summary>
+      <div><p>One worker makes 5 calls in 11 seconds, about 27 a minute. So 600 ÷ 27 ≈ 22 workers. 2,500 runs need 12,500 calls, which takes about 21 minutes at 600 a minute. More workers would only produce “too many requests”. In practice, stay a little below the limit, and leave room for the judge if it uses the same quota.</p></div></details>
+    <details><summary><span class="tag design">Design</span> An outside company supplies an agent. You can only send it messages and get replies. It works on your order system. How do you evaluate it?</summary>
+      <div><p>An adapter with a single function: message in, reply out. The trace stays empty and the report says “black box”. But the order system is yours, so give the agent a test copy, and compare the state before and after. Then you can check the end result, must-never rules and the reply, including whether it's true. If its actions go through your interface, record those calls, and you've got a grey box. Not visible: planning, reasoning, tokens. Cost only from the bill. For the contract, ask for a fixed version and notice before changes. Otherwise it will move under you.</p></div></details>
+    <details><summary><span class="tag interview">Interview</span> “Why don't you just buy a platform?” How do you answer?</summary>
+      <div><p>“For some parts I would. Web page, trace storage and label queue are the same everywhere, so I'd rent them. What I'd keep are tasks, graders, must-never rules, and the format of the records, because that's our knowledge. I'd check two things before signing: can our agent be connected without changing it, and can I export everything and run a suite from the export within a day? With one team and one agent, a library and a folder are enough for the first months. The money is better spent on somebody who reads conversations.”</p></div></details>
+  </div>
+
+  <h2 id="sources">Sources</h2>
+  <p class="muted small">Read in December 2026. The architecture in this chapter is a synthesis: it collects what these systems have in common, and isn't copied from any one of them.</p>
+  <ul class="sources">
+    <li><strong>Sayash Kapoor et al., “Holistic Agent Leaderboard: The Missing Infrastructure for AI Agent Evaluation”</strong> (2025).<span class="why">A framework for any agent, described honestly: silent rate limits, bugs in borrowed tools, and an agent with test examples in its prompt. Read the appendix on challenges.</span></li>
+    <li><strong>Inspect AI, documentation</strong>: eval sets, errors and retries, log files, caching, agent bridge (UK AI Security Institute and Meridian Labs).<span class="why">The best open design to compare your own with. The warning about retries and distribution shift is there.</span></li>
+    <li><strong>Anthropic, “Demystifying evals for AI agents”</strong> (2026).<span class="why">Starting with 20 to 50 tasks, clean environments, and who should own what.</span></li>
+    <li><strong>Harbor, documentation</strong> (2026; only looked at briefly).<span class="why">Agents in containers, with one format for tasks and graders.</span></li>
+    <li><strong>Google, <em>Site Reliability Engineering</em>, “Handling Overload”</strong>, and <strong><em>The Site Reliability Workbook</em>, “Data Processing Pipelines”</strong>.<span class="why">Quotas, levels of importance, and pipelines that can be run twice without harm.</span></li>
+    <li><strong>Brandur Leach, “Designing robust and predictable APIs with idempotency”</strong> (Stripe, 2017).<span class="why">The clearest explanation of keys, waiting and chance.</span></li>
+    <li><strong>Marc Brooker, “Exponential Backoff and Jitter”</strong> (AWS Architecture Blog, 2015).<span class="why">Why waiting longer isn't enough, with pictures.</span></li>
+    <li><strong>Amazon SQS, documentation</strong>: visibility timeout and at-least-once delivery.<span class="why">Borrowed jobs, and why they sometimes come twice.</span></li>
+    <li><strong>Martin Fowler, “MonolithFirst”</strong> (2015).<span class="why">Why to begin with one program.</span></li>
+  </ul>
+
+  <section class="recall-card" aria-labelledby="recall-26">
+    <h2 id="recall-26" data-short="Recall card">Recall card</h2>
+    <p class="muted small">Six lines to rehearse. If you can expand each into a minute of explanation, you know this chapter.</p>
+    <ol>
+      <li>Run, grade, report: three steps around one store. Keep the runs, and every later mistake can be repaired.</li>
+      <li>Three contracts (agent, environment, grader) make it general. The adapter never helps the agent. The second, very different agent is the test.</li>
+      <li>Only add, never change. Versions are fingerprints of what was really sent, and they sit on every trial.</li>
+      <li>Every trial has a key: resume after a crash, ignore doubles. Repeat faults of the infrastructure, never wrong answers. Planned = valid + invalid + missing.</li>
+      <li>Same graders for tests and live traffic, one service, two lanes. Teams own tasks, the platform owns the machinery.</li>
+      <li>Check the gauge every night: perfect, idle and damaged agent. Start with one program, a folder and 25 tasks, and add a part when its absence hurts.</li>
+    </ol>
+  </section>
+
+  <div class="done">
+    <input type="checkbox" id="done-toggle" data-chapter="26">
+    <label for="done-toggle">I can explain this chapter without notes<small>Saved in this browser only. It updates the count on the guide's home page.</small></label>
+  </div>
+
+  <nav class="pager" aria-label="Chapter navigation">
+    <a class="prev" href="25-eval-driven-development.html"><small>Previous · Chapter 25</small>Eval-driven development and CI</a>
+    <span class="soon"><small>Next · Chapter 27 · coming soon</small>Frontier and research</span>
+  </nav>
+</main>
+<aside class="toc-rail" aria-label="On this page"><p class="toc-title">In this chapter</p><nav data-toc></nav></aside>
+</div>
+<script>
+/* How big is the system? 600 runs per pull request, 22 working days, 30 nights; 2.75 cents, 0.2 MB and 5 calls of the agent's model per run. */
+(function () {
+  var p = document.getElementById("sz-p"), n = document.getElementById("sz-n"), l = document.getElementById("sz-l");
+  if (!p) return;
+  var N = [0, 500, 1000, 2500, 10000, 50000], L = [100, 300, 1000, 3000, 10000, 30000];
+  function th(x) { return String(Math.round(x)).replace(/\B(?=(\d{3})+$)/g, ","); }
+  function put(id, t) { document.getElementById(id).textContent = t; }
+  function render() {
+    var pr = +p.value, night = N[+n.value], lim = L[+l.value], runs = 22 * pr * 600 + 30 * night, gb = runs * 0.2 / 1000, min = night * 5 / lim, par = Math.floor(lim * 11 / 300);
+    put("sz-p-out", pr); put("sz-n-out", th(night)); put("sz-l-out", th(lim));
+    put("sz-c", "$" + th(Math.round(runs * 0.0275 / 10) * 10));
+    put("sz-g", gb < 1000 ? Math.round(gb) + " GB" : (gb / 1000).toFixed(1) + " TB");
+    put("sz-t", !night ? "none" : min < 1 ? "< 1 min" : min < 120 ? Math.round(min) + " min" : (min / 60).toFixed(1) + " h");
+    put("sz-out", th(runs) + " runs a month. The limit allows about " + th(par) + " runs at the same time, however many machines you have. " +
+      (min > 480 ? "The night is too short for this suite: ask for a higher limit, or run less." : runs > 1000000 ? "Now a proper database and several workers are worth their trouble. Look at the bill first." : "One database and a file store are plenty."));
+  }
+  [p, n, l].forEach(function (x) { x.addEventListener("input", render); });
+  render();
+})();
+
+/* Dead trials: 80% normal tasks (95% pass), 20% long ones (50% pass). Only long ones die. */
+(function () {
+  var l = document.getElementById("ms-l");
+  if (!l) return;
+  var btns = document.querySelectorAll("#missing [data-m]"), mode = "drop";
+  function render() {
+    var d = +l.value / 100, miss = 20 * d, ok = 76 + 10 * (1 - d), drop = 100 * ok / (100 - miss), r = document.getElementById("ms-r"), t;
+    document.getElementById("ms-l-out").textContent = Math.round(100 * d) + "%";
+    document.getElementById("ms-i").textContent = Math.round(miss) + "%";
+    if (!d) { r.textContent = mode === "both" ? "86.0%, 0% missing" : "86.0%"; t = "Nothing is missing, so all three ways give the same, correct result."; }
+    else if (mode === "drop") { r.textContent = drop.toFixed(1) + "%"; t = "Left out, the dead trials make the agent look " + (drop - 86).toFixed(1) + " points better than it is. The hard tasks have disappeared from the average."; }
+    else if (mode === "fail") { r.textContent = ok.toFixed(1) + "%"; t = "Counted as failed, they make the agent look " + (86 - ok).toFixed(1) + " points worse. It's being blamed for a network fault."; }
+    else { r.textContent = ok.toFixed(0) + "–" + (ok + miss).toFixed(0) + "%"; t = "Honest: the truth is somewhere in this range. " + (miss > 5 ? "With " + Math.round(miss) + "% missing, the right headline is “no result”: find the cause and repeat them." : "With " + Math.round(miss) + "% missing, you can work with it. Repeat them anyway."); }
+    document.getElementById("ms-out").textContent = t;
+    Array.prototype.forEach.call(btns, function (x) { x.setAttribute("aria-pressed", x.getAttribute("data-m") === mode ? "true" : "false"); });
+  }
+  Array.prototype.forEach.call(btns, function (x) { x.addEventListener("click", function () { mode = x.getAttribute("data-m"); render(); }); });
+  l.addEventListener("input", render);
+  render();
+})();
+
+/* One line, two lanes or two services: 120 grades a minute, 600 for each pull request. */
+(function () {
+  var b = document.getElementById("ln-b"), g = document.getElementById("ln-g");
+  if (!b) return;
+  var B = [0, 1600, 5000, 10000, 40000], btns = document.querySelectorAll("#lanes [data-q]"), mode = "one";
+  function th(x) { return String(x).replace(/\B(?=(\d{3})+$)/g, ","); }
+  function tm(m) { return m < 100 ? Math.round(m) + " min" : (m / 60).toFixed(1) + " h"; }
+  function render() {
+    var live = B[+b.value], n = +g.value, G = 600 * n, all = (live + G) / 120, dev = mode === "one" ? all : mode === "lanes" ? G / 120 : G / 60, lv = !live ? 0 : mode === "one" ? live / 120 : mode === "lanes" ? all : live / 60, t;
+    document.getElementById("ln-b-out").textContent = th(live);
+    document.getElementById("ln-g-out").textContent = n;
+    document.getElementById("ln-d").textContent = tm(dev);
+    document.getElementById("ln-v").textContent = live ? tm(lv) : "none";
+    if (mode === "one") t = !live ? "One line: on a quiet day there's nothing wrong with it." : "One line: " + (n === 1 ? "a developer with a two-line change waits" : n + " developers wait") + " behind " + th(live) + " conversations. " + (dev > 60 ? "By then the change will have been merged without an answer." : "Annoying, but bearable.");
+    else if (mode === "lanes") t = "Two lanes: the developers go first and use the full speed." + (live ? " The live grades are done " + Math.round(G / 120) + " minutes later than without them, and nobody will notice." : "");
+    else t = "Two services: the flood can't reach the developers, but they only ever have half the speed" + (live ? ", and the live grades take " + tm(lv) + " because the other half can't help." : ", even now, when the other half has nothing to do.");
+    document.getElementById("ln-out").textContent = t;
+    Array.prototype.forEach.call(btns, function (x) { x.setAttribute("aria-pressed", x.getAttribute("data-q") === mode ? "true" : "false"); });
+  }
+  Array.prototype.forEach.call(btns, function (x) { x.addEventListener("click", function () { mode = x.getAttribute("data-q"); render(); }); });
+  b.addEventListener("input", render);
+  g.addEventListener("input", render);
+  render();
+})();
+
+/* A difference of exactly zero: three checks, then a diagnosis. */
+(function () {
+  var ev = document.querySelectorAll("#zero [data-ev]"), dg = document.querySelectorAll("#zero [data-dx]"), log = document.getElementById("zr-log"), out = document.getElementById("zr-out");
+  if (!ev.length) return;
+  var E = {"time": "9 seconds. On other days about six minutes.", "judge": "grades on the frozen pile are the same as last week.", "support": "the agent refunds the whole order, although only one item is faulty. It began with 3.11.", "dates": "all 600 trials shown for 3.11 were started on 17 December. The gate ran today.", "suite": "46 of the 200 tasks end with a refund, 19 of them for a single item.", "finger": "version 3.10: 9f3a61. Version 3.11: 9f3a61.", "books": "for each version: planned 600, valid 600, invalid 0, missing 0."}, X = {"suite": "Not the suite. It has 19 tasks with exactly this kind of refund. They just weren't run with the new version.", "judge": "Not the judge. Its grades on old conversations haven't moved, and a lenient judge would still not give a difference of exactly zero.", "other": "No. The complaints began with 3.11, and the description that was changed belongs to the very tool that goes wrong.", "env": "Not the test shop. No trial was invalid, and a broken shop would hurt both versions, but never give exactly the same result 600 times.", "reuse": "Yes. The gate compared old runs of 3.10 with themselves. Version 3.11 was never tested."}, KEY = ["time", "dates", "finger"], used = [];
+  function press(btns, attr, test) { Array.prototype.forEach.call(btns, function (b) { b.setAttribute("aria-pressed", test(b.getAttribute(attr)) ? "true" : "false"); }); }
+  Array.prototype.forEach.call(ev, function (b) {
+    b.addEventListener("click", function () {
+      var k = b.getAttribute("data-ev"), left = 3 - used.length;
+      if (used.indexOf(k) >= 0) return;
+      if (!left) { out.textContent = "No time left for “" + b.textContent + "”. Choose a diagnosis, or start again."; return; }
+      used.push(k);
+      var li = document.createElement("li"), s = document.createElement("strong");
+      s.textContent = b.textContent + ": ";
+      li.appendChild(s);
+      li.appendChild(document.createTextNode(E[k]));
+      log.appendChild(li);
+      press(ev, "data-ev", function (x) { return used.indexOf(x) >= 0; });
+      out.textContent = used.length + " of 3 checks used. " + (left > 1 ? "What next?" : "Now choose a diagnosis.");
+    });
+  });
+  Array.prototype.forEach.call(dg, function (b) {
+    b.addEventListener("click", function () {
+      var k = b.getAttribute("data-dx"), hits = used.filter(function (x) { return KEY.indexOf(x) >= 0; }).length;
+      press(dg, "data-dx", function (x) { return x === k; });
+      out.textContent = X[k] + (k === "reuse" ? " " + (hits >= 2 ? "And you had the evidence: " + hits + " of your checks prove it." : "But with your checks so far it's a guess. Which two would have proved it?") : "");
+    });
+  });
+  document.getElementById("zr-reset").addEventListener("click", function () {
+    used = []; log.textContent = "";
+    press(ev, "data-ev", function () { return false; });
+    press(dg, "data-dx", function () { return false; });
+    out.textContent = "Fresh start. 0 of 3 checks used.";
+  });
+})();
+</script>
+</body>
+</html>

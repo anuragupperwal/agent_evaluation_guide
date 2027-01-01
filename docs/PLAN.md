@@ -1,6 +1,6 @@
 # Plan: Evalcraft, a visual study guide to agent evaluation
 
-Status: **confirmed and in progress** (2026-11-27). Sessions 1–25 are done: the design system, the home page, and Chapters 01–25 (Parts 1–4 complete; Part 5 in progress). The guide lives at the repository root; this `docs/` folder sits next to it.
+Status: **confirmed and in progress** (2026-11-27). Sessions 1–26 are done: the design system, the home page, and Chapters 01–26 (Parts 1–4 complete; Part 5 in progress). The guide lives at the repository root; this `docs/` folder sits next to it.
 
 The detailed, per-chapter contract (scope of every chapter, template rules, release steps, how to run the checks) is in **`PROGRESS.md`** at the repository root. This file is the high-level plan and the decisions behind it.
 
@@ -78,7 +78,8 @@ Header with level chip, reading time, part strip and lifecycle mini-map → **Is
 - **Session 23 (done, 2026-12-30):** Chapter 23, The benchmark landscape. Part 4 is complete.
 - **Session 24 (done, 2026-12-30):** Chapter 24, From observability to online evals. Part 5 begins.
 - **Session 25 (done, 2026-12-30):** Chapter 25, Eval-driven development and CI.
-- **Sessions 26–28:** chapters 26–28, one each, in order, to the "Production standard for Part 5" in `PROGRESS.md`.
+- **Session 26 (done, 2026-12-31):** Chapter 26, Designing an agentic evaluation framework.
+- **Sessions 27–28:** chapters 27–28, one each, in order, to the "Production standard for Part 5" in `PROGRESS.md`.
 - **Then:** the practice pack, the coverage check (60+ production questions, gaps filled in earlier chapters), Chapter 29 (interview bank), glossary and cheat sheet. To start one, say "build the next chapter".
 - **Sessions 29–30:** glossary and cheat sheet.
 - **Separate project, planned:** accounts and sync between devices, in `docs/sync/PLAN.md`. To start, say "read docs/sync/PLAN.md and do Phase 1".

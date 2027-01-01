@@ -135,6 +135,21 @@ Writing a chapter, in order: re-read its scope paragraph → list 8–10 section
 
 ---
 
+### 4.1 Extra standard for practical chapters (added at the user's request, 2026-12-30)
+
+The user wants to answer production-level interview questions that theory alone can't, and to build a production-quality project from the guide. Apply this to every chapter about running things for real, without being reminded:
+
+- **Real decisions,** as a table, each with a default and its reason.
+- **How it fails:** for each failure, how you'd notice it, what to do first, and the lasting fix.
+- **Worked numbers** for cost, time and sample size.
+- **One simulated problem** to solve, with a limited number of checks and a diagnosis to commit to.
+- **At least three production interview questions,** each with a weak, a good and a senior answer and a follow-up question.
+- **Real public post-mortems,** cited.
+
+Beyond the chapters, plan: a chapter of production incidents; a **practice pack** of simulated problems (`practice/`); a **coverage check** that puts 60 or more production questions to the whole guide and fills the gaps in earlier chapters; then the interview bank, glossary and cheat sheet. The user builds their own project; the guide supplies the information and the problems.
+
+If a reader may want this, ask about it at intake: retrofitting it costs a coverage check over every chapter.
+
 ## 5. Page template (HTML skeleton)
 
 Copy the latest finished chapter rather than this skeleton when one exists; this is the minimal complete shape, with every part `tools/check.py` requires. `NN` is the two-digit chapter number. Replace "Evalcraft", the brand mark, the favicon and the `t2v-` storage prefix for a new guide.
@@ -551,6 +566,11 @@ When the context grows long, the user may say "summarise and compact the context
    - **Scroll-spy** in the "In this chapter" rail: highlight the section being read. "It should be a standard design" in every chapter.
    - **This playbook**: everything needed to build a resource like this again on another topic from just a topic description, including every improvement made along the way.
 
+9. **Production readiness** (2026-12-30): see §4.1. *"Building the project part I will do that. You provide me with all info I can read and try to simulate real problems as well."* Done as the chapters go, without reminders.
+10. **Highlights and notes:** three colours, a small pen in the margin in place of a bar that opens on selection, one page listing them all, export and import.
+11. **Accounts and sync** (2026-12-31): see §18.
+12. **"Add to it, don't replace it"** (2026-12-31): asked to *complete* a plan, the assistant rewrote it much shorter and deleted its drafts. The user noticed.
+
 ---
 
 ## 15. Lessons learned (mistakes made once, not to repeat)
@@ -588,6 +608,21 @@ Quizzes and content:
 - The page reader stopped working in the middle of a chapter → download the public pages with curl and read the passages there. Never fall back on memory.
 - A diagnosis exercise needs every clue checked against the cause: would this instrument really have noticed? In Chapter 24 a "fix" would not have caught the fault it was meant for.
 - Benchmark facts age within months → give the date with every score, and look for the authors' own later corrections.
+
+
+The user's documents and instructions:
+- Asked to complete or update a document, **add to it**. Never replace it with a shorter version, or delete files, unless asked. A status note and short additions keep the history readable.
+- Step-by-step help in someone else's web console, for a beginner: give **direct links** and the **exact words on the screen**, never "click the icon". Check the menu names against current documentation first, and say which ones are from memory.
+
+Numbers and figures (from chapter 26):
+- An exercise and its solution are often written at different times. After building, **compare every number that appears in both**, and check them against the chapter the example came from.
+- The figure checker looks at text, not at boxes. A box can stick out of its container and still pass, so look at each picture.
+
+Accounts, sync and testing:
+- A test that can pass without doing anything is worse than none: one "it was sent" check matched a leftover from an earlier step.
+- Test sign-in with a **real mouse click**. Time how long the sign-in window takes to open: browsers block it a few seconds after the click.
+- A page opened from disk and the website keep **separate browser storage**. Plan how a reader moves highlights and progress across.
+- Check every privacy claim against the provider's own page. The database had a chosen region, but the sign-in service processed data in one country only.
 
 ---
 
@@ -638,4 +673,23 @@ built as a static website (HTML/CSS/JS, no build step), one chapter per session.
 - Language: simple but technical; concepts first, code only as short sketches; teach every
   supporting concept in place; never invent facts; hedge and report numbers quoted from memory;
   label illustrative numbers.
+- Asked to complete or update a document, add to it. Don't replace or delete what exists unless asked.
+- Practical chapters follow playbook §4.1 (decisions, failures, numbers, a simulated problem, interview
+  answers, real post-mortems).
 ```
+
+---
+
+## 18. Accounts and sync (optional)
+
+Only if the reader asks to keep highlights and progress across devices. Full design and checks: `docs/sync/PLAN.md`.
+
+1. **Talk about the work first, then write a plan,** then build when asked.
+2. **Browser first.** The stores stay in the browser; a separate script merges them with one cloud document per reader. Per item the later change wins, and deletions are remembered.
+3. **An off switch.** With an empty config there is no button, no new wording and nothing loaded from the provider. Pages reword "saved in this browser" by script, so chapters need no edits.
+4. **Test against local emulators** with two browsers as two devices: offline, a second person on the same browser, the security rules, account deletion.
+5. **The owner's part** (create the project, turn on sign-in, authorize the domains, create the database, publish the rules) can't be done for them. Guide it as in §15, then check from outside: domains, provider, strangers refused, the sign-in page reached.
+6. **A privacy page** published together with the config, with a contact address from the owner.
+7. Ask the owner to confirm on real devices and other browsers, and record what hasn't been reported.
+
+Extra files: `assets/sync-config.js`, `sync-core.js`, `sync.js`, `account.js`, `firebase/`, `privacy.html`, `tools/synccore.test.mjs`, `tools/synccheck.mjs`.

@@ -1,6 +1,6 @@
 # Accounts and sync: implementation plan
 
-**Update, 2026-12-31: all phases are built. The owner set up the Firebase project (`evalcraft-guide`, database in `asia-south1`) and the config is filled in, so sync is on as soon as this is published. What's left: the owner's checks under Phase 4.** The plan below is kept as written. Lines marked **Done** or **Changed** were added after the build, and "What the build added" is at the end. The line under this one is the status from before the build.
+**Update, 2026-12-31: all phases are built. The owner set up the Firebase project (`evalcraft-guide`, database in `asia-south1`) and the config is filled in, so sync is on as soon as this is published. What's left: the owner's checks under Phase 4.** Later the same day: published; the owner signed in on the local copy and it showed up to date. The two-device, Safari and second-account checks haven't been reported yet. The plan below is kept as written. Lines marked **Done** or **Changed** were added after the build, and "What the build added" is at the end. The line under this one is the status from before the build.
 
 Status: **planned, not built** (2026-12-29). Written so that a smaller model can build it.
 Goal: a reader signs in with Google, and their highlights, notes, quiz answers and progress follow them to every device. Signing in is optional. Signed out, the guide works exactly as today.

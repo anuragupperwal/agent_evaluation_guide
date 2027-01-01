@@ -594,3 +594,35 @@ It has five interactives (closest benchmark, time horizon, broken tasks, six con
 **Done:** filled in the config, the privacy page and the README. Checked against the real project: sign-in provider on, domains authorized, strangers refused, and the button reaches Google's sign-in page. The privacy page now says that sign-in details are processed in the United States (Firebase's privacy page).
 
 **Open:** a real sign-in and copy between two devices, Safari, and a phone.
+
+## 2026-12-31: Sign-in works, published
+
+**Owner:** signed in on the local copy (it showed up to date), moved the progress from the copy opened from disk into the account, committed and pushed.
+
+**Checked:** the live site reaches Google's sign-in page. The local server was stopped.
+
+**Still to be reported:** a highlight made and removed across laptop and phone, Safari, and a second account.
+
+**Next:** Chapter 26. Prompt: "build the next chapter".
+
+**Playbook check (the user asked whether it was up to date).** It was not: the production standard of 2026-12-30 was missing, and accounts and sync had two lines. Added as §4.1, new items in §14.2, lessons in §15, two lines in the §17 block and a new §18. Nothing removed.
+
+## 2026-12-31: Session 26, Chapter 26
+
+**Request:** "build the next chapter".
+
+**Built:** Chapter 26, Designing an agentic evaluation framework. It joins the earlier chapters into one system, gives a default for each design decision, and ends with a two-week plan and a checklist for the owner's own project.
+
+**Decisions:**
+- **Open questions became defaults.** The scope of 2026-11 wanted the design decisions as questions. Since 2026-12-30 the guide gives options and a default. The home page's description was changed to match.
+- **One service or two (left open in Chapter 24):** same graders and format, one service, two lanes.
+- **Length:** about 11,300 words, above the 10,000 at which the scope said to split. Kept as one chapter, with a break in the middle. The owner decides whether to split it.
+- **The simulated problem** is an incident in the framework itself: a difference of exactly zero, because old runs were reused. It is invented and not presented as real. The real case in the chapter is the Holistic Agent Leaderboard, which found test examples in an agent's prompt by searching its logs.
+
+**Sources:** read online in December 2026; Harbor's documentation only briefly. The architecture is a synthesis and says so. OrderDesk's loads and the storage and machine prices are invented or rough, and marked.
+
+**Found in review and fixed:** a box sticking out of its lane in Figure 26.5 (the automatic check missed it); the exercise first counted 1,200 trials where the solution said 600; a trial numbered "2 of 3" in a suite with five.
+
+**Suggestion for the owner's project:** three small acts of sabotage: kill a run halfway and resume it, change one word in a tool description, and connect an agent that does nothing.
+
+**Next:** Chapter 27, Frontier and research. Prompt: "build the next chapter".

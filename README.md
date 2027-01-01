@@ -22,7 +22,7 @@ Evalcraft puts it into one path, in plain language. You need basic programming a
 | 4. Rigour | Advanced | 18–23 | Statistics, datasets, environments, safety, cost and latency, benchmarks |
 | 5. Production | Expert | 24–29 | Online evaluation, CI, framework design, research, production incidents, interview questions |
 
-**Status:** chapters 01–25 are published. Chapters 26–29, a glossary and a cheat sheet are on the way.
+**Status:** chapters 01–26 are published. Chapters 27–29, a glossary and a cheat sheet are on the way.
 
 ## What's inside
 
